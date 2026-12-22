@@ -60,4 +60,9 @@ describe("markers + years", () => {
     expect(findExpectationMarkers("Its opening was planned for late 2020")).toContain("planned for"); // past tense
     expect(findExpectationMarkers("unplanned for the most part")).toEqual([]); // 'planned for' inside 'unplanned for'
   });
+  it("detects 'expected in' without false-matching a word boundary", () => {
+    expect(findExpectationMarkers("Its introduction is expected in 2017")).toContain("expected in"); // present tense
+    expect(findExpectationMarkers("Initial capability was expected in 2013")).toContain("expected in"); // past tense
+    expect(findExpectationMarkers("a result unexpected in the trade")).toEqual([]); // 'expected in' inside 'unexpected in'
+  });
 });
