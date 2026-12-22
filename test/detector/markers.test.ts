@@ -65,4 +65,11 @@ describe("markers + years", () => {
     expect(findExpectationMarkers("Initial capability was expected in 2013")).toContain("expected in"); // past tense
     expect(findExpectationMarkers("a result unexpected in the trade")).toEqual([]); // 'expected in' inside 'unexpected in'
   });
+  it("detects present-tense intention verbs but not their past or plural forms", () => {
+    expect(findExpectationMarkers("The company expects to deliver units into early 2025")).toContain("expects to");
+    expect(findExpectationMarkers("The Navy intends to field the weapon by 2025")).toContain("intends to");
+    expect(findExpectationMarkers("The agency hopes to begin in 2016")).toContain("hopes to");
+    expect(findExpectationMarkers("The hull was intended to replace steel")).toEqual([]); // purpose, not a schedule
+    expect(findExpectationMarkers("dashing hopes today")).toEqual([]); // 'hopes to' inside 'hopes today'
+  });
 });
