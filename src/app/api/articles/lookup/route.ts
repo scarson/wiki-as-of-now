@@ -1,9 +1,10 @@
 // ABOUTME: POST /api/articles/lookup — title in, fetch+detect+persist, candidate summary out.
-// ABOUTME: Thin glue: resolves the D1 binding, delegates to lookupAndPersist, maps typed errors to status codes.
+// ABOUTME: Thin glue: origin guard + the per-IP budget shared with capture → lookupAndPersist → typed errors to status codes.
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { d1Executor } from "@/db/client";
 import { lookupAndPersist } from "@/ingest/lookup";
 import { ArticleNotFoundError, WikimediaUnavailableError } from "@/ingest/wikimedia";
+import { fetchBudgetRefusal } from "@/app/api/fetch-budget";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +16,9 @@ function json(body: unknown, status: number): Response {
 }
 
 export async function POST(request: Request): Promise<Response> {
+  const refusal = await fetchBudgetRefusal(request, "Too many lookup requests from this address — try again shortly");
+  if (refusal) return refusal;
+
   let parsed: unknown;
   try {
     parsed = await request.json();
