@@ -173,10 +173,16 @@ export function suppressionScore(sentence: string, year: number): number {
   // that it was delayed or cancelled (SETBACK_REGEX), i.e. the article already
   // records what became of it ("was planned to enter service in 2011 but was
   // delayed until October 2013"). The marker must come first: after "was delayed,
-  // but is scheduled for 2025" the claim is the live one.
+  // but is scheduled for 2025" the claim is the live one. Only the semicolon clause
+  // the contrast answers is searched, so a setback to one item does not veto a
+  // claim about another.
   const setback = SETBACK_REGEX.exec(sentence);
-  if (setback && findExpectationMarkers(sentence.slice(0, setback.index)).length > 0) {
-    rulesHit++;
+  if (setback) {
+    const before = sentence.slice(0, setback.index).replace(/[;,\s]+$/, "");
+    const contrastedClause = before.slice(before.lastIndexOf(";") + 1);
+    if (findExpectationMarkers(contrastedClause).length > 0) {
+      rulesHit++;
+    }
   }
 
   return SUPPRESSION_PENALTY * rulesHit;

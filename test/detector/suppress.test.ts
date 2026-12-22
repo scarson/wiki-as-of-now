@@ -103,6 +103,10 @@ describe("suppression", () => {
     // "moved to" counts only for a date.
     expect(suppressionScore("The plant is expected to open in 2022, but its owner moved to Texas.", 2022)).toBe(0);
     expect(suppressionScore("A sale was planned to close in 2021 but was moved to 2022.", 2021)).toBeGreaterThan(0);
+    // The setback belongs to a different semicolon clause than the claim.
+    expect(
+      suppressionScore("The line is expected to open in 2022; a branch was proposed as well, but was cancelled.", 2022)
+    ).toBe(0);
     // No contrast: the delay is background to a claim still asserted.
     expect(suppressionScore("The line is expected to open in 2022 after it was delayed by floods.", 2022)).toBe(0);
   });
