@@ -33,6 +33,19 @@ export function quotaEntryFor(
   });
 }
 
+/** How many more packs `userId` may commit on `nowIso`'s UTC day: the smaller of the user and global headroom. */
+export async function remainingDailyQuota(
+  db: SqlExecutor,
+  userId: string,
+  nowIso: string,
+  config: QuotaConfig,
+): Promise<number> {
+  const day = utcDayKey(nowIso);
+  const userRemaining = config.perUserDailyCap - (await countPacksForUserOnDay(db, userId, day));
+  const globalRemaining = config.globalDailyCap - (await countPacksGlobalOnDay(db, day));
+  return Math.max(0, Math.min(userRemaining, globalRemaining));
+}
+
 /**
  * Advisory pre-enqueue fast-fail. Throws QuotaExceededError if the user or global UTC-day cap is
  * already reached. NOT a hard guarantee against concurrent enqueues (count-then-act — testing-pitfalls §5):
