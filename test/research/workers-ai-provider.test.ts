@@ -1,6 +1,7 @@
 // ABOUTME: Tests WorkersAiResearchProvider — query-gen, triage, and full research() orchestration via injected fakes.
 // ABOUTME: Exercises REAL parsing/orchestration/JSON-retry/propose logic; no live LLM or network (project rule).
 import { describe, it, expect, vi } from "vitest";
+import { allowConsole } from "../setup/pristine";
 import { WorkersAiResearchProvider } from "../../src/research/workers-ai-provider";
 import type { AiTextClient } from "../../src/research/ai-client";
 import type { SearchProvider, SearchHit } from "../../src/research/search-provider";
@@ -361,5 +362,42 @@ describe("WorkersAiResearchProvider.research (full orchestration)", () => {
     const overhead = 8_000;
     expect(triagePrompt.length).toBeLessThan(MODEL_CONFIG.maxTriagePages * MODEL_CONFIG.perPageChars + overhead);
     expect(out.proposals).toEqual([]);
+  });
+});
+
+describe("WorkersAiResearchProvider.research — no candidate page could be read", () => {
+  const twoHits: SearchProvider = { search: async () => [{ url: "https://a.gov/1" }, { url: "https://b.gov/2" }] };
+  const failing = (byUrl: Record<string, SourceFetchResult>) => async (url: string) => byUrl[url];
+  const ai = () => scriptedAi([JSON.stringify({ queries: ["q1"] }), JSON.stringify({ proposals: [] })]);
+
+  it("is unavailable (retryable) when every candidate failed for a transient reason, so no permanent empty pack is stored", async () => {
+    const { ProviderUnavailableError } = await import("../../src/research/provider");
+    const p = new WorkersAiResearchProvider({
+      ai: ai(), search: twoHits,
+      fetchSource: failing({ "https://a.gov/1": { ok: false, reason: "timeout" }, "https://b.gov/2": { ok: false, reason: "network_error" } }),
+    });
+    allowConsole();
+    const warn = vi.spyOn(console, "warn");
+    await expect(p.research(INPUT)).rejects.toBeInstanceOf(ProviderUnavailableError);
+    expect(warn).toHaveBeenCalledExactlyOnceWith("research.fetch.failed", { status: "all_candidates_unreachable", candidates: 2 });
+  });
+
+  it.each(["http_error", "redirect_not_allowed", "unsupported_content_type"] as const)(
+    "is a terminal empty result when any candidate failed for a lasting reason (%s)",
+    async (reason) => {
+      const p = new WorkersAiResearchProvider({
+        ai: ai(), search: twoHits,
+        fetchSource: failing({ "https://a.gov/1": { ok: false, reason: "timeout" }, "https://b.gov/2": { ok: false, reason } }),
+      });
+      expect((await p.research(INPUT)).proposals).toEqual([]);
+    },
+  );
+
+  it("is a normal result when at least one candidate was read", async () => {
+    const p = new WorkersAiResearchProvider({
+      ai: ai(), search: twoHits,
+      fetchSource: failing({ "https://a.gov/1": { ok: false, reason: "timeout" }, "https://b.gov/2": { ok: true, text: "Body text." as UntrustedSourceText } }),
+    });
+    expect((await p.research(INPUT)).proposals).toEqual([]);
   });
 });
