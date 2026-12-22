@@ -19,7 +19,18 @@ frontmatter includes `source_url`, `fetched`, `http_status`, and `content_hash_s
 | `2013-04-11-wikipedia-reliable-sources-wikipedia.md` | Wikipedia:Reliable sources | "generally unreliable" ML-output passage; hallucinated-citations |
 | `2026-04-29-wikipedia-llm-use-disclosure-wikipedia.md` | Wikipedia:LLM use disclosure | disclosure is highly encouraged; identify AI name + version in the edit summary |
 
-(Filename dates come from each page's extracted publish/last-modified metadata, not the
+A second set was captured on 2026-12-22 for the
+[policy re-verification](../2026-12-22-policy-reverification.md), which compares every quotation in the
+contract with the live pages. Those files are prefixed `2026-12-22-` and name the page in the rest of
+the filename:
+
+- `…-wikipedia.md` files come from the `url-to-markdown` skill. On these pages it dropped headings,
+  banners, tables and some paragraphs while still reporting a complete capture.
+- `…-wikitext.md` files are raw page source from the MediaWiki API. Where the two differ, trust these.
+- Pages added in this set: the AI agent policy, presumptive removal of AI-generated content, responsibly
+  using large language models, and excerpts from the policy discussions.
+
+(Filename dates in the June set come from each page's extracted publish/last-modified metadata, not the
 fetch date; the fetch timestamp is in each file's frontmatter.)
 
 **Maintenance:** Wikipedia pages evolve. Re-run `url-to-markdown` on these URLs on a
