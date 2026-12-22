@@ -1,6 +1,7 @@
 // ABOUTME: Year-eligibility filter — returns the past years a forward marker grammatically governs.
 // ABOUTME: Deterministic and LLM-free; drops incidental years (side-clause asides, noun/label/range years).
-import { DATELINE_DATE_TOKEN, DATELINE_REGEX } from "./suppress";
+import { findExpectationMarkers } from "./markers";
+import { DATELINE_DATE_TOKEN, DATELINE_REGEX, NOT_FORWARD_PASSIVE } from "./suppress";
 
 /** A 4-digit year with its character span in the sentence. */
 export interface YearOccurrence {
@@ -53,6 +54,7 @@ function isIncidental(sentence: string, markerIndex: number, occ: YearOccurrence
   if (isLeadingDatelineYear(sentence, occ)) return false; // §2.2 — defer to suppress Rule 1
   return (
     isAsOfDate(sentence, occ) ||
+    isPastEventDate(sentence, markerIndex, occ) ||
     isCrossClauseAside(sentence, markerIndex, occ) ||
     isNounModifier(sentence, markerIndex, occ) ||
     isNamedEntity(sentence, markerIndex, occ) ||
@@ -82,6 +84,28 @@ const AS_OF_BEFORE = new RegExp(`\\bas of\\s+(?:${DATELINE_DATE_TOKEN}){0,3}$`, 
  */
 function isAsOfDate(sentence: string, occ: YearOccurrence): boolean {
   return AS_OF_BEFORE.test(sentence.slice(0, occ.start));
+}
+
+/** Past-tense verbs for a start, finish, or opening — events an article states as having happened. */
+const PAST_EVENT_VERB = "began|commenced|started|opened|launched|completed|concluded|ended|built";
+
+/** A past event with its date running up to the year ("construction began on 1 October 2020"). */
+const PAST_EVENT_BEFORE = new RegExp(
+  `${NOT_FORWARD_PASSIVE}\\b(?:${PAST_EVENT_VERB})\\b[^.,;]{0,60}?\\b(?:in|on|by)\\s+(?:${DATELINE_DATE_TOKEN}){0,3}$`,
+  "i"
+);
+
+/**
+ * True when `occ` dates a completed event stated ahead of the marker
+ * ("Construction began in 2020 and is scheduled to finish in 2031"): the year
+ * belongs to what already happened, not to what the marker predicts. A year that
+ * an earlier marker may point at ("will have opened in 2022 and is expected to …")
+ * is not a past event and is kept.
+ */
+function isPastEventDate(sentence: string, markerIndex: number, occ: YearOccurrence): boolean {
+  if (occ.start > markerIndex) return false;
+  const before = sentence.slice(0, occ.start);
+  return PAST_EVENT_BEFORE.test(before) && findExpectationMarkers(before).length === 0;
 }
 
 /**

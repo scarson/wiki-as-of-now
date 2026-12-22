@@ -338,3 +338,45 @@ describe("governedYears — as-of reference date", () => {
     ]);
   });
 });
+
+describe("governedYears — dated past event before the marker", () => {
+  it("DROPS the date of a completed event that precedes the marker", () => {
+    expect(
+      governedYears(
+        "Construction of the first vessel began on 1 October 2020, and is scheduled to enter service in 2031",
+        "is scheduled to",
+        [2020]
+      )
+    ).toEqual([]);
+    expect(
+      governedYears("The factory opened in April 2024 and is planned to make five satellites per day", "planned to", [
+        2024,
+      ])
+    ).toEqual([]);
+    expect(governedYears("The orbiter, launched in 2016, will operate as a relay", "will", [2016])).toEqual([]);
+  });
+  it("KEEPS the marker's own target when a past event is dated first", () => {
+    expect(
+      governedYears("Construction of unit 3 began in 2007 with its introduction scheduled for 2012", "scheduled for", [
+        2007, 2012,
+      ])
+    ).toEqual([2012]);
+  });
+  it("KEEPS a forward passive before the marker ('to be launched in 2021')", () => {
+    expect(
+      governedYears("The probe, to be launched in 2021, will study the pole", "will", [2021])
+    ).toEqual([2021]);
+  });
+  it("KEEPS a year that an earlier marker points at", () => {
+    expect(
+      governedYears(
+        "The line will have opened in 2022 and is expected to reach capacity in 2035",
+        "is expected to",
+        [2022]
+      )
+    ).toEqual([2022]);
+  });
+  it("KEEPS an event year that follows the marker", () => {
+    expect(governedYears("Boeing plans to have the line opened in 2024", "plans to", [2024])).toEqual([2024]);
+  });
+});

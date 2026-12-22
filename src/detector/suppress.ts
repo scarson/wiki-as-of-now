@@ -64,7 +64,7 @@ const REPORTING_VERB =
  * selected", "will be formally awarded"). There the verb is the predicted event
  * itself, so a date after it is the claim's target rather than an attribution.
  */
-const NOT_FORWARD_PASSIVE = "(?<!\\bbe\\s+(?:\\w+ly\\s+)?)";
+export const NOT_FORWARD_PASSIVE = "(?<!\\bbe\\s+(?:\\w+ly\\s+)?)";
 
 /**
  * Veto-strength penalty applied when a suppression rule fires.
