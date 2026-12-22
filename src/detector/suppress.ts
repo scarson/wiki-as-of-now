@@ -59,6 +59,13 @@ const REPORTING_VERB =
   "claimed|predicted|estimated|warned|suggested|indicated|wrote|forecast|projected";
 
 /**
+ * Asserts that the verb which follows is not in the forward passive ("to be
+ * selected", "will be formally awarded"). There the verb is the predicted event
+ * itself, so a date after it is the claim's target rather than an attribution.
+ */
+const NOT_FORWARD_PASSIVE = "(?<!\\bbe\\s+(?:\\w+ly\\s+)?)";
+
+/**
  * Veto-strength penalty applied when a suppression rule fires.
  *
  * Magnitude is calibrated to out-weigh `temporalRisk` in score.ts's
@@ -138,9 +145,11 @@ export function suppressionScore(sentence: string, year: number): number {
   // (e.g. "X announced plans to acquire ... in January 2010", "Reuters reported
   // on 1 June 2022 that ... plans to ..."). Tying the date to the claim year and
   // requiring the verb to PRECEDE the date keeps it precise — a directly-asserted
-  // forward target ("will be delivered in 2019") has no reporting verb before it.
+  // forward target ("will be delivered in 2019") has no reporting verb before it,
+  // and one whose own verb is on the list ("to be selected in 2018") is excluded by
+  // NOT_FORWARD_PASSIVE.
   const attributionRegex = new RegExp(
-    `\\b(?:${REPORTING_VERB})\\b[^.]{0,80}?\\b(?:on|in)\\s+(?:${DATELINE_DATE_TOKEN}){0,3}${year}\\b`,
+    `${NOT_FORWARD_PASSIVE}\\b(?:${REPORTING_VERB})\\b[^.]{0,80}?\\b(?:on|in)\\s+(?:${DATELINE_DATE_TOKEN}){0,3}${year}\\b`,
     "i"
   );
   if (attributionRegex.test(sentence)) {

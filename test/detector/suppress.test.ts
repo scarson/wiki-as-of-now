@@ -70,6 +70,17 @@ describe("suppression", () => {
     // not a dateline. ("signed" appears only AFTER the year, so the verb-then-date shape fails.)
     expect(suppressionScore("The radar will be delivered in 2019, years after the contract was signed.", 2019)).toBe(0);
   });
+  it("does not read a forward passive (a verb that is itself the claim) as attribution", () => {
+    // "to be selected in 2018" / "will be awarded ... in August 2024" ARE the forward claim:
+    // the year is the target of the event, not the date of a past announcement.
+    expect(suppressionScore("A winner is planned to be selected in 2018 to build 204 vehicles.", 2018)).toBe(0);
+    expect(suppressionScore("The contracts were expected to be awarded in September 2013.", 2013)).toBe(0);
+    expect(suppressionScore("It was expected that the contract will be formally signed in August 2024.", 2024)).toBe(0);
+    // A completed passive still dates a past event.
+    expect(suppressionScore("The plan was approved in 2015 and will be funded by tolls.", 2015)).toBeGreaterThan(0);
+    // A past verb elsewhere in the sentence still attributes, even beside a forward passive.
+    expect(suppressionScore("Reuters reported in 2022 that the ship is to be ordered and will be large.", 2022)).toBeGreaterThan(0);
+  });
   it("covers more speech verbs in attribution and schedule-change verbs in resolution", () => {
     // Rule 4: 'claimed/predicted' are reporting verbs (policy/biomedical prose).
     expect(suppressionScore("Avalere claimed in July 2022 that revenue would be lost and the program will end.", 2022)).toBeGreaterThan(0);
