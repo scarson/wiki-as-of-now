@@ -75,6 +75,16 @@ const INLINE_TAGS = new Set([
 // Subtrees whose text content must be completely suppressed (not just skipped).
 const SKIP_SUBTREES = new Set(["script", "style", "head"]);
 
+// Elements the HTML standard allows inside <head>. Any other start tag ends the head implicitly,
+// so a page that omits </head> and <body> still yields its body text.
+const HEAD_CONTENT_TAGS = new Set([
+  "base", "basefont", "bgsound", "link", "meta", "noframes", "noscript", "script", "style",
+  "template", "title",
+]);
+
+// Elements that render the line breaks in their source text.
+const PREFORMATTED_TAGS = new Set(["pre", "textarea"]);
+
 // ---------------------------------------------------------------------------
 // Charset helpers
 // ---------------------------------------------------------------------------
@@ -86,33 +96,35 @@ function charsetFromContentType(ct: string): string | null {
   return m ? m[1].toLowerCase() : null;
 }
 
-/** Normalize a charset name to a canonical alias accepted by TextDecoder. */
-function normalizeCharset(name: string): string {
-  // Common aliases that TextDecoder accepts directly; just lower-case and return.
-  return name.toLowerCase().replace(/_/g, "-");
+// Labels seen in the wild that the Encoding Standard does not register.
+const CHARSET_ALIASES: Record<string, string> = {
+  "latin-1": "iso-8859-1",
+  "usascii": "us-ascii",
+  "win1252": "windows-1252",
+};
+
+/**
+ * Resolve a charset label to the encoding TextDecoder would use for it, or null when no decoder
+ * recognizes it. Different labels for one encoding (iso-8859-1 and windows-1252) resolve alike.
+ */
+function resolveEncoding(label: string): string | null {
+  const lower = label.toLowerCase();
+  const dashed = lower.replace(/_/g, "-");
+  for (const candidate of [lower, dashed, CHARSET_ALIASES[dashed]]) {
+    if (candidate === undefined) continue;
+    try {
+      return new TextDecoder(candidate).encoding;
+    } catch {
+      // Not a registered label — try the next spelling.
+    }
+  }
+  return null;
 }
 
-/** Return true if two charset names refer to the same encoding (case/alias-insensitive). */
+/** Return true unless both charset labels resolve to the same encoding. */
 function charsetsConflict(a: string, b: string): boolean {
-  const normalize = (s: string) =>
-    s.toLowerCase().replace(/_/g, "-").replace(/\s/g, "");
-  const na = normalize(a);
-  const nb = normalize(b);
-  if (na === nb) return false;
-  // Common alias pairs
-  const aliases: Record<string, string> = {
-    "latin1": "iso-8859-1",
-    "latin-1": "iso-8859-1",
-    "iso8859-1": "iso-8859-1",
-    "iso88591": "iso-8859-1",
-    "utf8": "utf-8",
-    "ascii": "us-ascii",
-    "usascii": "us-ascii",
-    "win1252": "windows-1252",
-    "cp1252": "windows-1252",
-  };
-  const resolve = (s: string) => aliases[s] ?? s;
-  return resolve(na) !== resolve(nb);
+  const encoding = resolveEncoding(a);
+  return encoding === null || encoding !== resolveEncoding(b);
 }
 
 // ---------------------------------------------------------------------------
@@ -173,6 +185,11 @@ function isHiddenByAttrs(attrs: Record<string, string>): boolean {
   return false;
 }
 
+/** True when an element renders the line breaks in its source text, by tag or by inline style. */
+function preservesLineBreaks(name: string, attrs: Record<string, string>): boolean {
+  return PREFORMATTED_TAGS.has(name) || /white-space\s*:\s*(?:pre|break-spaces)/i.test(attrs["style"] ?? "");
+}
+
 /**
  * Extract readable text from an HTML string using htmlparser2.
  * - Emits TEXT-NODE text only (never attribute values or comment text).
@@ -180,6 +197,8 @@ function isHiddenByAttrs(attrs: Record<string, string>): boolean {
  * - Inserts a block boundary (\n) around block-level elements.
  * - Unknown/custom elements default to block-separator behavior.
  * - Drops text inside elements with hidden/aria-hidden/display:none/visibility:hidden.
+ * - Collapses source whitespace inside text to one space, as a browser renders it, except where the
+ *   element preserves line breaks. A line wrap in the source is therefore not a block boundary.
  * - htmlparser2 decodes HTML entities automatically in text nodes.
  */
 function extractTextFromHtml(html: string): string {
@@ -189,10 +208,17 @@ function extractTextFromHtml(html: string): string {
   let skipDepth = 0;
   // hiddenDepth > 0: inside a hidden subtree (hidden attr, aria-hidden, display:none, etc.).
   let hiddenDepth = 0;
+  // preformattedDepth > 0: inside a subtree whose source line breaks are visible to readers.
+  let preformattedDepth = 0;
+  // True while the outermost skipped subtree is <head>.
+  let skippingHead = false;
 
   const parser = new HtmlParser(
     {
       onopentag(name: string, attrs: Record<string, string>) {
+        if (skipDepth === 1 && skippingHead && !HEAD_CONTENT_TAGS.has(name)) {
+          skipDepth = 0;
+        }
         // If already inside a skip subtree, extend it.
         if (skipDepth > 0) {
           skipDepth++;
@@ -200,6 +226,7 @@ function extractTextFromHtml(html: string): string {
         }
         if (SKIP_SUBTREES.has(name)) {
           skipDepth++;
+          skippingHead = name === "head";
           return;
         }
 
@@ -213,6 +240,10 @@ function extractTextFromHtml(html: string): string {
           return;
         }
 
+        if (preformattedDepth > 0 || preservesLineBreaks(name, attrs)) {
+          preformattedDepth++;
+        }
+
         // Block-level (or unknown) → insert separator before.
         if (!INLINE_TAGS.has(name)) {
           parts.push("\n");
@@ -221,7 +252,7 @@ function extractTextFromHtml(html: string): string {
 
       ontext(text: string) {
         if (skipDepth > 0 || hiddenDepth > 0) return;
-        parts.push(text);
+        parts.push(preformattedDepth > 0 ? text : text.replace(/[ \t\n\f\r]+/g, " "));
       },
 
       onclosetag(name: string) {
@@ -232,6 +263,9 @@ function extractTextFromHtml(html: string): string {
         if (hiddenDepth > 0) {
           hiddenDepth--;
           return;
+        }
+        if (preformattedDepth > 0) {
+          preformattedDepth--;
         }
         // Block-level (or unknown) → insert separator after.
         if (!INLINE_TAGS.has(name)) {
@@ -479,9 +513,11 @@ export async function fetchSourceText(
   }
 
   // Decode with the resolved charset in fatal mode (malformed sequences → throw → decode_error).
+  const encoding = resolveEncoding(finalCharset);
+  if (encoding === null) return { ok: false, reason: "decode_error" };
   let decoded: string;
   try {
-    decoded = new TextDecoder(normalizeCharset(finalCharset), { fatal: true }).decode(raw);
+    decoded = new TextDecoder(encoding, { fatal: true }).decode(raw);
   } catch {
     return { ok: false, reason: "decode_error" };
   }

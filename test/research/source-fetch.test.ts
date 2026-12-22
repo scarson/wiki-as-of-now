@@ -3,7 +3,8 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { allowConsole } from "../setup/pristine";
 import { fetchSourceText } from "../../src/research/source-fetch";
-import type { FetchImpl, SourceFetchResult } from "../../src/research/source-fetch";
+import type { FetchImpl, SourceFetchResult, UntrustedSourceText } from "../../src/research/source-fetch";
+import { evaluateQuote } from "../../src/research/verbatim-check";
 import ssrfCorpus from "../fixtures/research/ssrf-corpus.json";
 import extractionCorpus from "../fixtures/research/extraction-corpus.json";
 
@@ -882,5 +883,126 @@ describe("fetchSourceText — body read failure", () => {
     });
     const r = await fetchSourceText("https://example.com/", { fetchImpl });
     expect(r).toEqual({ ok: false, reason: "network_error" });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Source line wrapping vs. block boundaries
+// ---------------------------------------------------------------------------
+
+describe("fetchSourceText — whitespace inside HTML text", () => {
+  async function extract(html: string): Promise<UntrustedSourceText> {
+    const fetchImpl: FetchImpl = async () => ({
+      status: 200,
+      headers: new Headers({ "content-type": "text/html; charset=utf-8" }),
+      body: makeStream([new TextEncoder().encode(html)]),
+    });
+    const r = await fetchSourceText("https://example.com/", { fetchImpl });
+    if (!r.ok) throw new Error(`expected a readable page, got ${r.reason}`);
+    return r.text;
+  }
+
+  it.each(["\n   ", "\r\n", "\n\n", "\t", "&#10;"])(
+    "a source line wrap (%j) inside a paragraph reads as a space, so a quote across it verifies",
+    async (wrap) => {
+      const text = await extract(`<p>The bridge was formally${wrap}opened to traffic in May 2021.</p>`);
+      expect(evaluateQuote(text, "The bridge was formally opened to traffic in May 2021.")).toBe("matched");
+    },
+  );
+
+  it("a wrap at an inline-tag edge still reads as a space", async () => {
+    const text = await extract("<p>The bridge was\n<b>formally\nopened</b>\nin May 2021.</p>");
+    expect(evaluateQuote(text, "The bridge was formally opened in May 2021.")).toBe("matched");
+  });
+
+  it("separate paragraphs still cannot be bridged by one quote", async () => {
+    const text = await extract("<p>The bridge was formally</p>\n<p>opened to traffic in May 2021.</p>");
+    expect(evaluateQuote(text, "The bridge was formally opened to traffic in May 2021.")).toBe("quote_not_found");
+  });
+
+  it.each(["pre", "textarea"])("line breaks a reader sees inside <%s> remain boundaries", async (tag) => {
+    const text = await extract(`<${tag}>The bridge was formally\nopened to traffic.</${tag}>`);
+    expect(evaluateQuote(text, "The bridge was formally opened to traffic.")).toBe("quote_not_found");
+  });
+
+  it("line breaks an inline white-space style makes visible remain boundaries", async () => {
+    const text = await extract('<div style="white-space: pre-line"><b>The</b> bridge was formally\nopened to traffic.</div>');
+    expect(evaluateQuote(text, "The bridge was formally opened to traffic.")).toBe("quote_not_found");
+  });
+
+  it("whitespace collapses again after a <pre> ends", async () => {
+    const text = await extract("<pre>a\nb</pre><p>The bridge was formally\nopened to traffic.</p>");
+    expect(evaluateQuote(text, "The bridge was formally opened to traffic.")).toBe("matched");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Optional head/body tags
+// ---------------------------------------------------------------------------
+
+describe("fetchSourceText — omitted head and body tags", () => {
+  async function textOf(html: string): Promise<SourceFetchResult> {
+    const fetchImpl: FetchImpl = async () => ({
+      status: 200,
+      headers: new Headers({ "content-type": "text/html; charset=utf-8" }),
+      body: makeStream([new TextEncoder().encode(html)]),
+    });
+    return fetchSourceText("https://example.com/", { fetchImpl });
+  }
+
+  it.each([
+    ["<html><head><title>T</title><p>Readable text.</p>"],
+    ["<html><head><meta charset=utf-8><title>T</title><body><p>Readable text.</p></body></html>"],
+  ])("reads the body when the head is never closed: %s", async (html) => {
+    const r = await textOf(html);
+    expect(r.ok && r.text.trim()).toBe("Readable text.");
+  });
+
+  it("still drops the title, scripts, styles and noscript of an unclosed head", async () => {
+    const r = await textOf(
+      "<head><title>Secret title</title><script>var a='<p>s</p>'</script><style>p{}</style><noscript><p>No script</p></noscript><p>Readable text.</p>",
+    );
+    expect(r.ok && r.text.trim()).toBe("Readable text.");
+  });
+
+  it("still honors hidden markup after an unclosed head", async () => {
+    const r = await textOf("<head><title>T</title><div hidden><p>Hidden</p></div><p>Readable text.</p>");
+    expect(r.ok && r.text.trim()).toBe("Readable text.");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Charset labels
+// ---------------------------------------------------------------------------
+
+describe("fetchSourceText — charset labels that name one encoding", () => {
+  function page(headerCharset: string | null, html: string): FetchImpl {
+    const contentType = headerCharset === null ? "text/html" : `text/html; charset=${headerCharset}`;
+    return async () => ({
+      status: 200,
+      headers: new Headers({ "content-type": contentType }),
+      body: makeStream([new TextEncoder().encode(html)]),
+    });
+  }
+
+  it("ISO-8859-1 header with a windows-1252 meta is not a conflict (one encoding per the Encoding Standard)", async () => {
+    const r = await fetchSourceText("https://example.com/", {
+      fetchImpl: page("ISO-8859-1", "<meta charset=windows-1252><p>Plain text.</p>"),
+    });
+    expect(r.ok).toBe(true);
+  });
+
+  it("decodes a page whose registered label contains underscores", async () => {
+    const r = await fetchSourceText("https://example.com/", {
+      fetchImpl: page("ks_c_5601-1987", "<p>Plain text.</p>"),
+    });
+    expect(r.ok).toBe(true);
+  });
+
+  it("a label no decoder recognizes still fails closed against a known header", async () => {
+    const r = await fetchSourceText("https://example.com/", {
+      fetchImpl: page("utf-8", "<meta charset=not-a-charset><p>Plain text.</p>"),
+    });
+    expect(r).toEqual({ ok: false, reason: "decode_error" });
   });
 });
