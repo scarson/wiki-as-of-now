@@ -30,8 +30,8 @@ This document serves three audiences. Start here, then go directly to the sectio
 | 2 | [Detector (deterministic stale-claim detection)](#section-2-detector-deterministic-stale-claim-detection) | `src/detector/*` — markers, suppression, scoring, orchestration, fixtures | DET-1 – DET-3 | §2.C |
 | 3 | [Safe-lane / untrusted-content scanning](#section-3-safe-lane--untrusted-content-scanning) | `src/safelane/*` — wikitext signal scans running on attacker-controllable article content | SAFE-1 | §3.C |
 | 4 | [Deploy / CI (wrangler, GitHub Actions, OpenNext)](#section-4-deploy--ci-wrangler-github-actions-opennext) | `wrangler.jsonc`, `workers/research/wrangler.jsonc`, `.github/workflows/*`, OpenNext build | CI-1 – CI-4 | §4.C |
-| 5 | [Research enqueue gating & metered spend](#section-5-research-enqueue-gating--metered-spend) | every path onto the metered/G11 research lane; per-user + global quota | GATE-1 – GATE-2 | §5.C |
-| 6 | [Workers AI model integration](#section-6-workers-ai-model-integration) | `src/research/ai-client.ts`, model-config, anything calling `env.AI.run()` | AI-1 – AI-2 | §6.C |
+| 5 | [Research enqueue gating & metered spend](#section-5-research-enqueue-gating--metered-spend) | every path onto the metered/G11 research lane; per-user + global quota | GATE-1 – GATE-4 | §5.C |
+| 6 | [Workers AI model integration](#section-6-workers-ai-model-integration) | `src/research/ai-client.ts`, model-config, anything calling `env.AI.run()` | AI-1 – AI-3 | §6.C |
 | — | [Orchestration](#orchestration) | Parallel subagent dispatch and output persistence | ORCH-1 – ORCH-3 | §Orchestration.C |
 | A | [Historical Changelog](#appendix-a-historical-changelog) | Provenance, validation dates, review process meta-observations | — | — |
 | B | [Unified Summary Table](#appendix-b-unified-summary-table) | All pitfalls at a glance, with severity and status | — | — |
@@ -287,9 +287,33 @@ The working fix is NOT whole-sentence suppression but a **year-eligibility filte
 
 **Why It Matters:** "Write-once ledger committed atomically with the pack" gives idempotency (no double-charge for the *same* claim), NOT a daily-count bound. The advisory pre-check is racy by construction. Together these made the documented per-user budget guarantee false.
 
-**The Fix:** Thread the enqueuer's real `userId` end-to-end (gate → `ResearchMessage` → `commitTerminal` → `quota_ledger`, seeding that user in the same atomic batch). Enforce the cap at the **sequential consumer's commit** (`handleResearchMessage`): count committed packs for the pack's UTC day (per-user + global) and if at/over cap, do not insert — ACK with a codes-only `quota_exceeded` audit (drop, don't retry-loop). The consumer is sequential (CC-16), so count-then-insert there is race-free; the pre-check stays as advisory fast-fail UX.
+**The Fix:** Thread the enqueuer's real `userId` end-to-end (gate → `ResearchMessage` → `commitTerminal` → `quota_ledger`, seeding that user in the same atomic batch). Enforce the cap at the **sequential consumer's commit** (`handleResearchMessage`): count committed packs for the pack's UTC day (per-user + global) and if at/over cap, do not insert — ACK with a codes-only `quota_exceeded` audit (drop, don't retry-loop). The consumer is sequential **only because `max_concurrency` is 1** (GATE-3), so count-then-insert there is race-free; the pre-check stays as advisory fast-fail UX. A cap checked only at commit bounds stored packs, not spend: check it **before** the metered call as well, and keep the commit-time check as the authority.
 
 **The Lesson:** A cap is only as strong as its most-serialized enforcement point. Don't claim a hard bound from a pre-check that reads state written after the action it gates. Enforce at the single serialized writer (here, the sequential queue consumer), and make sure the identity the cap is keyed to actually travels to that writer — a metered unit charged to the wrong user is an uncapped user.
+
+---
+
+### GATE-3: A Queue Consumer Is Concurrent Unless `max_concurrency` Is 1, and `retry()` Spends `max_retries`
+
+**The Flaw:** Two Cloudflare Queues defaults contradicted what the code and its comments asserted. (1) The consumer was called "sequential", but only `max_batch_size: 1` was set. That bounds one invocation; with `max_concurrency` unset the platform runs up to its maximum number of invocations at once. (2) The kill switch paused work by calling `message.retry()` on every delivery. An explicit retry counts against `max_retries`, so paused messages reached the dead-letter queue, which has no consumer here, in under a second.
+
+**Why It Matters:** Overlapping consumers all read the same committed count before any of them inserts, so the daily cap (GATE-2) is overrun, per-host politeness (G14) is lost, and a redelivered message is researched twice. The kill switch, the control used during an incident, silently discarded work users had been told was queued. Unit tests cannot see either: they drive the handler directly.
+
+**The Fix:** Set `max_concurrency: 1` in every consumer block and assert it in `test/config/wrangler-config.test.ts`. To pause, send a delayed copy of the message back to the queue and ack the original (`holdMessages` in `src/queue/research-jobs.ts`).
+
+**The Lesson:** When correctness rests on a platform setting, put the assertion in a config test, not in a comment. Read what a disposition call costs: "retry" means "count one more failure", not "later".
+
+---
+
+### GATE-4: Never Store a Transient Failure as a Terminal, Write-Once Result
+
+**The Flaw:** Research packs are write-once, and an empty result is a terminal `no_proposals` pack. Failures that said nothing about the evidence took that path: every candidate page timing out, a connection dropped mid-page, and a filter that discarded every query all ended as "no evidence found".
+
+**Why It Matters:** The stored pack blocks real research for that claim and revision for good, and the worksheet tells the editor that nothing was found when nothing was read.
+
+**The Fix:** Return a typed failure where the fault occurs, and map "nothing could be read" to `ProviderUnavailableError`, which stores nothing and is retried. Keep lasting failures (an HTTP error, a redirect, an unsupported type) terminal, so a dead page cannot cause endless retries.
+
+**The Lesson:** Before writing a permanent "none", ask whether the code looked and found nothing, or never looked.
 
 ---
 
@@ -300,6 +324,9 @@ The working fix is NOT whole-sentence suppression but a **year-eligibility filte
 - [ ] **G11 lives in ONE shared helper** used by every gate, never a divergent copy (GATE-1)
 - [ ] **The metered cap is enforced at the sequential consumer's commit**, not only by the advisory producer-side pre-check (GATE-2)
 - [ ] **The enqueuer's real `userId` travels on `ResearchMessage` to the ledger row** — a hardcoded/wrong owner makes the per-user cap unenforceable; a coupled test must drive the real commit as a non-admin user and assert the per-user cap trips (GATE-2)
+- [ ] **The cap is also checked before the metered call**, and a test asserts how many times that call ran, not only how many rows were stored (GATE-2)
+- [ ] **Every queue consumer block sets `max_concurrency: 1`**, pinned by the config test; pausing never uses `retry()` (GATE-3)
+- [ ] **No transient failure can end as a stored terminal result** (GATE-4)
 
 ---
 
@@ -333,6 +360,18 @@ The working fix is NOT whole-sentence suppression but a **year-eligibility filte
 
 ---
 
+### AI-3: `fetch` Follows Redirects Unless Told Not To — Guards on the Requested URL Then Check the Wrong Page
+
+**The Flaw:** `fetchSourceText` rejected any 3xx status, but passed no `redirect` option, so the platform followed the redirect and the check only ever saw the final 200. Every test handed it a fake 3xx response and passed.
+
+**Why It Matters:** The scheme, SSRF, per-host and circular-source checks all run on the URL that was requested. A redirect to Wikipedia produced a verified evidence card that named a different site.
+
+**The Fix:** Pass `redirect: "manual"`. The design says `"error"`, but workerd rejects that value with a `TypeError`. `test/workers/source-fetch.test.ts` proves the behaviour with workerd's own `fetch` against `upstreamFixture` in `vitest.workers.config.mts`.
+
+**The Lesson:** An injected transport returns what the design assumes, not what the platform does. Any guard that depends on a platform default needs one test against the real platform implementation.
+
+---
+
 ### Review Checklist
 
 - [ ] **Chat models are called via `messages`, never raw `prompt`** — prompt mode skips the chat template and an instruction-tuned model free-continues the text (AI-1)
@@ -340,6 +379,7 @@ The working fix is NOT whole-sentence suppression but a **year-eligibility filte
 - [ ] **`maxTokens` budgets for reasoning burn on thinking models** — content starved to null with `finish_reason: length` is the symptom (AI-1)
 - [ ] **Any new/changed model id was probed live (raw envelope inspected) before deploy, and the observed envelope is a committed test fixture** (AI-1)
 - [ ] **No detached global `fetch` (or other platform global) is stored and invoked through a property** — wrap in a lambda or detach to a local before calling; receiver-contract tests pin the seams (AI-2)
+- [ ] **Every fetch whose URL was checked passes `redirect: "manual"`**, or re-checks each hop (AI-3)
 
 ---
 
@@ -395,6 +435,10 @@ Pitfalls that arise when a session dispatches parallel subagents and consolidate
 <!-- - Added PREFIX-N (<title>) — <what and why> -->
 <!-- - Updated PREFIX-M — <what changed> -->
 
+## 2026-12-22 — Full-codebase bug hunt (`docs/bug-hunts/2026-12-22-full-codebase-*.md`)
+- Added GATE-3 (queue concurrency and retry accounting), GATE-4 (transient failures stored as terminal results) and AI-3 (redirects followed by default).
+- Updated GATE-2: the cap is also checked before the metered call, and "sequential" depends on GATE-3.
+
 ## 2026-07-18 — Claim-referent-context slice (migration 0010)
 - Added DB-3 (`ALTER TABLE ADD COLUMN` forces a specific splice in `schema.sql`) — the byte-parity test compares `sqlite_master` stored DDL, and SQLite splices `, col TYPE)` before the closing paren; the "pretty" formatting instinct fails parity. Discovered adding `stale_candidates.surrounding_text` ([PR #53](https://github.com/scarson/wiki-as-of-now/pull/53)).
 
@@ -443,6 +487,11 @@ Pitfalls that arise when a session dispatches parallel subagents and consolidate
 | CI-1 | GitHub Actions Rejects the `secrets` Context in ANY `if:` — Guard on env-Mapped Values Instead | HIGH | VALIDATED | Deploy / CI |
 | AI-1 | Validate the LIVE Model's Envelope, Input Mode, and Reasoning Budget — Fixtures Can't | HIGH | VALIDATED | Workers AI model integration |
 | AI-2 | Never Pass a Detached Global `fetch` — workerd Validates the Receiver | HIGH | VALIDATED | Workers AI model integration |
+| AI-3 | `fetch` Follows Redirects Unless Told Not To | HIGH | VALIDATED | Workers AI model integration |
+| GATE-1 | EVERY enqueue path onto the metered lane must go through the composed gate | CRITICAL | VALIDATED | Research enqueue gating & metered spend |
+| GATE-2 | Bound metered spend at the sequential consumer's commit | HIGH | VALIDATED | Research enqueue gating & metered spend |
+| GATE-3 | A Queue Consumer Is Concurrent Unless `max_concurrency` Is 1, and `retry()` Spends `max_retries` | HIGH | VALIDATED | Research enqueue gating & metered spend |
+| GATE-4 | Never Store a Transient Failure as a Terminal, Write-Once Result | HIGH | VALIDATED | Research enqueue gating & metered spend |
 | CI-2 | The OpenNext Build Shells Out to `pnpm build`; `--env=""` Silences the Multi-Env Dry-Run Warning | LOW | VALIDATED | Deploy / CI |
 | CI-3 | `remote: true` Bindings Open a Login-Gated Proxy in Credential-Free Contexts | MEDIUM | VALIDATED | Deploy / CI |
 | CI-4 | The Deployed Worker Bundle Has No Filesystem Outside the App Tree | HIGH | VALIDATED | Deploy / CI |

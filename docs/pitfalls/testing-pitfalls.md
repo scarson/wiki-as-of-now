@@ -47,6 +47,7 @@ Silent error swallowing is one of the largest bug categories in any codebase. Ev
 - [ ] **Information leakage via error codes checked.** When a handler must return the same status code regardless of whether a resource exists (anti-enumeration), test that ALL error paths return the same status — including DB errors on post-lookup queries that leak existence.
 - [ ] **Error-path side effects verified.** If an error path is supposed to roll back state / release a lock / clear a cache, assert that it did.
 - [ ] **Error-path resource cleanup verified.** Acquired resources (file handles, DB connections, semaphores) must be released even on error. Test with `defer`-equivalent patterns or explicit cleanup assertions.
+- [ ] **What the write path accepts, the read path can read.** When both sides validate, test the round trip with inputs near every bound. **🔥 Found in the 2026-12-22 bug hunt:** the quote cap was checked on normalized text at write time and on raw text at read time, so an accepted quote made its write-once pack permanently unreadable.
 
 ---
 
@@ -70,6 +71,7 @@ If the code can be executed concurrently, test it concurrently. Single-threaded 
 - [ ] **Multi-step flows under concurrent access.** When a flow reads state then writes state (check-then-act), test two callers racing through the same flow simultaneously. Use a barrier / sync primitive to ensure they hit the critical section at the same time — `WaitGroup` / `Promise.all` alone doesn't guarantee simultaneity.
 - [ ] **"Use once" tokens consumed correctly.** Any token that should be single-use (password reset, verification code, invitation) must be tested with two concurrent consumers. Exactly one must succeed.
 - [ ] **Rate-limit enforcement under concurrency.** Count-then-insert rate limits can be bypassed by concurrent requests that all read the same count before any insert. Test with burst requests.
+- [ ] **Metered calls are counted, not only their results.** A quota test must assert how many times the paid call ran. **🔥 Found in the 2026-12-22 bug hunt:** the stored-pack count respected the cap while over-cap claims still ran full research and were discarded (implementation-pitfalls GATE-2).
 - [ ] **Idempotency under retry/concurrency.** If an operation should be idempotent (accepting an invitation twice, retrying a failed payment), test concurrent execution — the second attempt must not produce a 500 from a constraint violation.
 - [ ] **Bootstrap / first-time races.** First-user, first-org, or any "only if none exist" flow tested with concurrent attempts. Exactly one must win.
 
@@ -84,6 +86,8 @@ Configuration errors, bad boundaries, and missing validation are a surprisingly 
 - [ ] **Environment-specific behavior.** If code behaves differently in dev vs. prod (feature flags, degraded modes), test both paths. Don't assume dev-tested code works in prod.
 - [ ] **Feature flag flip behavior.** Test both flag-on and flag-off paths. A feature behind a flag that's never tested with the flag off can't be safely rolled back.
 - [ ] **Timeout and retry boundaries.** If a caller retries 3 times with 5s timeouts, test what happens on the 4th call and on a request that takes 4.9s. The edges matter.
+- [ ] **Guards that rely on a platform default run once on the real platform.** A faked response shows only that the code handles what the fake returns. **🔥 Found in the 2026-12-22 bug hunt:** the redirect guard passed every test with a hand-built 302 while the production `fetch` followed redirects (implementation-pitfalls AI-3). Use the workerd pool.
+- [ ] **Platform settings that correctness depends on are asserted in the config test.** **🔥 Found in the 2026-12-22 bug hunt:** comments called the queue consumer sequential while `max_concurrency` was unset (implementation-pitfalls GATE-3).
 
 ---
 
