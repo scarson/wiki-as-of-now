@@ -45,6 +45,14 @@ const RESOLUTION_REGEX =
   /\b(?:later|subsequently|ultimately)\s+(?:was\s+|were\s+|been\s+)?(?:completed|cancell?ed|abandoned|withdrawn|terminated|scrapped|halted|shelved|delivered|finished|resolved|retired|decommissioned|dropped|suspended|postponed|delayed|moved|pushed|slipped|revised|rescheduled|deferred)\b/i;
 
 /**
+ * Past-tense verbs that report a statement ("announced", "said"). A date attached to
+ * one is the date of the statement, whichever side of the verb it stands on.
+ */
+export const STATEMENT_VERB =
+  "announced|reported|stated|said|revealed|disclosed|noted|explained|pledged|confirmed|published|" +
+  "claimed|predicted|warned|suggested|indicated|wrote";
+
+/**
  * Past-tense speech/announcement/acquisition-event verbs. When one of these is
  * followed (within the same clause) by an "on/in <date>" of the claim's year,
  * the sentence is narrating a past event and attributing the forward claim to
@@ -55,9 +63,8 @@ const RESOLUTION_REGEX =
  * target ("will be delivered in 2019") is never mistaken for a dateline.
  */
 const REPORTING_VERB =
-  "announced|reported|stated|said|revealed|disclosed|noted|explained|pledged|confirmed|" +
-  "unveiled|released|awarded|ordered|signed|allocated|published|selected|approved|adopted|" +
-  "claimed|predicted|estimated|warned|suggested|indicated|wrote|forecast|projected";
+  `${STATEMENT_VERB}|unveiled|released|awarded|ordered|signed|allocated|selected|approved|adopted|` +
+  "estimated|forecast|projected";
 
 /**
  * Asserts that the verb which follows is not in the forward passive ("to be

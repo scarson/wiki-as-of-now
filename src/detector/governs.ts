@@ -1,7 +1,7 @@
 // ABOUTME: Year-eligibility filter — returns the past years a forward marker grammatically governs.
 // ABOUTME: Deterministic and LLM-free; drops incidental years (side-clause asides, noun/label/range years).
 import { findExpectationMarkers } from "./markers";
-import { DATELINE_DATE_TOKEN, DATELINE_REGEX, NOT_FORWARD_PASSIVE } from "./suppress";
+import { DATELINE_DATE_TOKEN, DATELINE_REGEX, NOT_FORWARD_PASSIVE, STATEMENT_VERB } from "./suppress";
 
 /** A 4-digit year with its character span in the sentence. */
 export interface YearOccurrence {
@@ -56,6 +56,7 @@ function isIncidental(sentence: string, markerIndex: number, occ: YearOccurrence
     isBeforeLeadingDateline(sentence, occ) ||
     isAsOfDate(sentence, occ) ||
     isPastEventDate(sentence, markerIndex, occ) ||
+    isStatementDate(sentence, markerIndex, occ) ||
     isCrossClauseAside(sentence, markerIndex, occ) ||
     isNounModifier(sentence, markerIndex, occ) ||
     isNamedEntity(sentence, markerIndex, occ) ||
@@ -118,6 +119,29 @@ function isPastEventDate(sentence: string, markerIndex: number, occ: YearOccurre
   if (occ.start > markerIndex) return false;
   const before = sentence.slice(0, occ.start);
   return PAST_EVENT_BEFORE.test(before) && findExpectationMarkers(before).length === 0;
+}
+
+/** An "in|on <date>" frame running up to the year ("in December 2024", "on October 4, 2024"). */
+const POINT_DATE_BEFORE = new RegExp(`\\b(?:in|on)\\s+(?:${DATELINE_DATE_TOKEN}){0,3}$`, "i");
+
+/** A statement verb reached from the year without leaving its clause ("…, it was announced"). */
+const STATEMENT_AFTER = new RegExp(`^[^.;]{0,80}?\\b(?:${STATEMENT_VERB})\\b`, "i");
+
+/**
+ * True when `occ` dates a reported statement that introduces the marker
+ * ("in December 2024, the minister stated that the station will …"): date, then
+ * statement verb, then marker. This mirrors suppress.ts Rule 4 (verb, then date),
+ * but removes the year rather than the sentence, so a later target the marker
+ * governs still anchors the claim.
+ */
+function isStatementDate(sentence: string, markerIndex: number, occ: YearOccurrence): boolean {
+  if (occ.start > markerIndex) return false;
+  const before = sentence.slice(0, occ.start);
+  return (
+    POINT_DATE_BEFORE.test(before) &&
+    STATEMENT_AFTER.test(sentence.slice(occ.end, markerIndex)) &&
+    findExpectationMarkers(before).length === 0
+  );
 }
 
 /**

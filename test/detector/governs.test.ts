@@ -417,3 +417,42 @@ describe("governedYears — non-leading full-date dateline", () => {
     ).toEqual([]);
   });
 });
+
+describe("governedYears — date of a reported statement before the marker", () => {
+  it("DROPS a date that is followed by a statement verb and then the marker", () => {
+    expect(
+      governedYears(
+        "Speaking in the House of Lords in December 2024, the minister stated that the station will have six platforms",
+        "will",
+        [2024]
+      )
+    ).toEqual([]);
+    expect(
+      governedYears("A month later, in December 2025, it was announced that the design will be reused", "will", [2025])
+    ).toEqual([]);
+  });
+  it("KEEPS the marker's own target when the statement is dated first", () => {
+    expect(
+      governedYears(
+        "During a broadcast on October 4, 2024, ULA announced a stage, scheduled to launch in 2025",
+        "scheduled to",
+        [2024, 2025]
+      )
+    ).toEqual([2025]);
+  });
+  it("KEEPS a deadline frame ('by <year>') even beside a statement verb", () => {
+    expect(
+      governedYears("Officials said that by 2023 the company, which reported a loss, will fly", "will", [2023])
+    ).toEqual([2023]);
+  });
+  it("KEEPS a target year beside an adjectival 'estimated'", () => {
+    expect(
+      governedYears("A second line, opening in 2022 at an estimated cost of $2bn, will serve the port", "will", [2022])
+    ).toEqual([2022]);
+  });
+  it("KEEPS a year whose statement verb belongs to a separate clause", () => {
+    expect(
+      governedYears("The port is to open in 2022; the operator stated that it will grow", "will", [2022])
+    ).toEqual([2022]);
+  });
+});
