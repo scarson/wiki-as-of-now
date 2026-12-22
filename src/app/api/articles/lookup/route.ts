@@ -4,6 +4,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { d1Executor } from "@/db/client";
 import { lookupAndPersist } from "@/ingest/lookup";
 import { ArticleNotFoundError, WikimediaUnavailableError } from "@/ingest/wikimedia";
+import { wikimediaRequestRefusal } from "@/app/api/wikimedia-rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +16,10 @@ function json(body: unknown, status: number): Response {
 }
 
 export async function POST(request: Request): Promise<Response> {
+  const { env } = getCloudflareContext();
+  const refusal = await wikimediaRequestRefusal(request, env);
+  if (refusal) return refusal;
+
   let parsed: unknown;
   try {
     parsed = await request.json();
@@ -27,7 +32,6 @@ export async function POST(request: Request): Promise<Response> {
     return json({ error: "A non-empty 'title' is required" }, 400);
   }
 
-  const { env } = getCloudflareContext();
   const db = d1Executor(env.DB);
 
   try {
