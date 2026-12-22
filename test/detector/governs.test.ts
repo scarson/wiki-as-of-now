@@ -456,3 +456,14 @@ describe("governedYears — date of a reported statement before the marker", () 
     ).toEqual([2022]);
   });
 });
+
+describe("governedYears — cost on crafted input", () => {
+  it("stays fast on a very long sentence that repeats dated events and statements", () => {
+    for (const unit of ["began in 2019 ", "in 2019 said "]) {
+      const sentence = `Work ${unit.repeat(6000)}it will open`;
+      const start = performance.now();
+      expect(governedYears(sentence, "will", [2019])).toEqual([]);
+      expect(performance.now() - start).toBeLessThan(2000);
+    }
+  });
+});

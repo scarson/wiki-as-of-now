@@ -31,9 +31,10 @@ export function yearOccurrences(sentence: string): YearOccurrence[] {
  */
 export function governedYears(sentence: string, marker: string, pastYears: number[]): number[] {
   const markerIndex = markerPosition(sentence, marker);
+  const firstMarkerIndex = Math.min(...findExpectationMarkers(sentence).map(m => markerPosition(sentence, m)));
   const past = new Set(pastYears);
   const eligible = yearOccurrences(sentence).filter(
-    occ => past.has(occ.value) && !isIncidental(sentence, markerIndex, occ)
+    occ => past.has(occ.value) && !isIncidental(sentence, markerIndex, firstMarkerIndex, occ)
   );
   return [...new Set(eligible.map(o => o.value))];
 }
@@ -50,13 +51,18 @@ function markerPosition(sentence: string, marker: string): number {
 }
 
 /** Composes the role discriminators. Built up across Phase 2. */
-function isIncidental(sentence: string, markerIndex: number, occ: YearOccurrence): boolean {
+function isIncidental(
+  sentence: string,
+  markerIndex: number,
+  firstMarkerIndex: number,
+  occ: YearOccurrence
+): boolean {
   if (isLeadingDatelineYear(sentence, occ)) return false; // §2.2 — defer to suppress Rule 1
   return (
     isBeforeLeadingDateline(sentence, occ) ||
     isAsOfDate(sentence, occ) ||
-    isPastEventDate(sentence, markerIndex, occ) ||
-    isStatementDate(sentence, markerIndex, occ) ||
+    isPastEventDate(sentence, firstMarkerIndex, occ) ||
+    isStatementDate(sentence, markerIndex, firstMarkerIndex, occ) ||
     isCrossClauseAside(sentence, markerIndex, occ) ||
     isNounModifier(sentence, markerIndex, occ) ||
     isNamedEntity(sentence, markerIndex, occ) ||
@@ -87,6 +93,21 @@ function isBeforeLeadingDateline(sentence: string, occ: YearOccurrence): boolean
   return m !== null && occ.value < Number(m[1]);
 }
 
+/**
+ * The text running up to `occ`, cut to `length` characters. Every pattern that
+ * looks back from a year reads a bounded window: a crafted sentence can hold
+ * thousands of years, so an unbounded look-back would cost quadratic time.
+ */
+function textBefore(sentence: string, occ: YearOccurrence, length: number): string {
+  return sentence.slice(Math.max(0, occ.start - length), occ.start);
+}
+
+/** Look-back that holds a date frame ("as of early May "). */
+const DATE_FRAME_WINDOW = 40;
+
+/** Look-back that holds a past event verb, up to 60 characters of detail, and a date frame. */
+const PAST_EVENT_WINDOW = 140;
+
 /** An "as of <date>" frame running up to the year ("as of 2024", "as of early May 2021"). */
 const AS_OF_BEFORE = new RegExp(`\\bas of\\s+(?:${DATELINE_DATE_TOKEN}){0,3}$`, "i");
 
@@ -96,7 +117,7 @@ const AS_OF_BEFORE = new RegExp(`\\bas of\\s+(?:${DATELINE_DATE_TOKEN}){0,3}$`, 
  * sentence-initial form is a dateline and is left to `isLeadingDatelineYear`.
  */
 function isAsOfDate(sentence: string, occ: YearOccurrence): boolean {
-  return AS_OF_BEFORE.test(sentence.slice(0, occ.start));
+  return AS_OF_BEFORE.test(textBefore(sentence, occ, DATE_FRAME_WINDOW));
 }
 
 /** Past-tense verbs for a start, finish, or opening — events an article states as having happened. */
@@ -115,10 +136,8 @@ const PAST_EVENT_BEFORE = new RegExp(
  * an earlier marker may point at ("will have opened in 2022 and is expected to …")
  * is not a past event and is kept.
  */
-function isPastEventDate(sentence: string, markerIndex: number, occ: YearOccurrence): boolean {
-  if (occ.start > markerIndex) return false;
-  const before = sentence.slice(0, occ.start);
-  return PAST_EVENT_BEFORE.test(before) && findExpectationMarkers(before).length === 0;
+function isPastEventDate(sentence: string, firstMarkerIndex: number, occ: YearOccurrence): boolean {
+  return occ.start < firstMarkerIndex && PAST_EVENT_BEFORE.test(textBefore(sentence, occ, PAST_EVENT_WINDOW));
 }
 
 /** An "in|on <date>" frame running up to the year ("in December 2024", "on October 4, 2024"). */
@@ -134,13 +153,16 @@ const STATEMENT_AFTER = new RegExp(`^[^.;]{0,80}?\\b(?:${STATEMENT_VERB})\\b`, "
  * but removes the year rather than the sentence, so a later target the marker
  * governs still anchors the claim.
  */
-function isStatementDate(sentence: string, markerIndex: number, occ: YearOccurrence): boolean {
-  if (occ.start > markerIndex) return false;
-  const before = sentence.slice(0, occ.start);
+function isStatementDate(
+  sentence: string,
+  markerIndex: number,
+  firstMarkerIndex: number,
+  occ: YearOccurrence
+): boolean {
   return (
-    POINT_DATE_BEFORE.test(before) &&
-    STATEMENT_AFTER.test(sentence.slice(occ.end, markerIndex)) &&
-    findExpectationMarkers(before).length === 0
+    occ.start < firstMarkerIndex &&
+    POINT_DATE_BEFORE.test(textBefore(sentence, occ, DATE_FRAME_WINDOW)) &&
+    STATEMENT_AFTER.test(sentence.slice(occ.end, markerIndex))
   );
 }
 
