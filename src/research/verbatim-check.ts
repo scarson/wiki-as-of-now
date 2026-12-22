@@ -24,9 +24,11 @@ export type QuoteResult = "matched" | "quote_too_short" | "quote_too_long" | "qu
 export function evaluateQuote(pageText: UntrustedSourceText, quote: string): QuoteResult {
   const q = normalizeForVerbatim(quote);
   if (q.length === 0) return "quote_not_found";
-  const qLen = [...q].length;
-  if (qLen < MIN_QUOTE_LEN) return "quote_too_short";
-  if (qLen > MAX_QUOTE_LEN) return "quote_too_long";
+  // The bounds hold for both the compared and the stored form: the card keeps the raw quote, and the
+  // research-packs read path rejects a whole pack whose raw quote is out of bounds.
+  const lengths = [[...q].length, [...quote].length];
+  if (Math.min(...lengths) < MIN_QUOTE_LEN) return "quote_too_short";
+  if (Math.max(...lengths) > MAX_QUOTE_LEN) return "quote_too_long";
   if (q.includes("\n")) return "quote_not_found"; // spans a block boundary → never matches a single segment
   const raw = pageText as unknown as string;
   const page = normalizeForVerbatim(raw.length > MAX_PAGE_CHARS ? raw.slice(0, MAX_PAGE_CHARS) : raw);

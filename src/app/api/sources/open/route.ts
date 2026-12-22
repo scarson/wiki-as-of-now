@@ -16,7 +16,7 @@ const HEX64 = /^[0-9a-f]{64}$/;
 export async function POST(request: Request): Promise<Response> {
   let body: Partial<ConfirmInput>;
   try {
-    body = (await request.json()) as Partial<ConfirmInput>;
+    body = ((await request.json()) ?? {}) as Partial<ConfirmInput>;
   } catch {
     return json({ error: "Body must be JSON" }, 400);
   }

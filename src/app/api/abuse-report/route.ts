@@ -14,7 +14,7 @@ function json(body: unknown, status: number): Response {
 export async function POST(request: Request): Promise<Response> {
   let body: { category?: string; claimKey?: string };
   try {
-    body = (await request.json()) as { category?: string; claimKey?: string };
+    body = ((await request.json()) ?? {}) as { category?: string; claimKey?: string };
   } catch {
     return json({ error: "Body must be JSON" }, 400);
   }

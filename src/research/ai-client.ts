@@ -45,10 +45,10 @@ export function makeAiTextClient(ai: AiRunner): AiTextClient {
       const shaped = raw as {
         response?: unknown;
         choices?: { text?: unknown; message?: { content?: unknown } }[];
-      };
-      const first = shaped.choices?.[0];
+      } | null | undefined;
+      const first = shaped?.choices?.[0];
       const response =
-        typeof shaped.response === "string" ? shaped.response
+        typeof shaped?.response === "string" ? shaped.response
         : typeof first?.message?.content === "string" ? first.message.content
         : first?.text;
       if (typeof response !== "string" || response.length === 0) {

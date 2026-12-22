@@ -1,4 +1,4 @@
-// ABOUTME: Persistence for articles and their stale candidates — upsert, replace-on-detect, read-back.
+// ABOUTME: Persistence for articles and their stale candidates — upsert, replace-on-detect (stable ids), read-back.
 // ABOUTME: Engine-neutral via the async SqlExecutor port; the natural key (page_id) is never fabricated.
 import type { SqlExecutor } from "./client";
 import { DETECTOR_VERSION } from "../detector/detect";
@@ -59,20 +59,54 @@ export async function upsertArticle(db: SqlExecutor, article: ArticleRecord): Pr
     .run();
 }
 
+/** Marks a row awaiting a match while a replacement batch runs. Real revision ids are positive, and the mark never commits. */
+const UNMATCHED_REVISION = -1;
+
+/** The columns that say which claim a row is; every other column is detector output about that claim. */
+interface ClaimIdentity {
+  sectionHeading: string;
+  sentenceText: string;
+  year: number;
+}
+const identityKey = (c: ClaimIdentity): string => JSON.stringify([c.sectionHeading, c.sentenceText, c.year]);
+
+/** The ids a page's stored claims hold, lowest first per claim (a claim can occur more than once). */
+async function storedIdsByClaim(db: SqlExecutor, pageId: number, maxId: number): Promise<Map<string, number[]>> {
+  const rows = await db
+    .prepare(
+      "SELECT id, section_heading AS sectionHeading, sentence_text AS sentenceText, year " +
+        "FROM stale_candidates WHERE page_id = ? AND id <= ? ORDER BY id ASC"
+    )
+    .bind(pageId, maxId)
+    .all<ClaimIdentity & { id: number }>();
+  const ids = new Map<string, number[]>();
+  for (const row of rows) {
+    const key = identityKey(row);
+    ids.set(key, [...(ids.get(key) ?? []), row.id]);
+  }
+  return ids;
+}
+
 /**
- * Replaces the persisted candidate set for a page with the supplied set: deletes
- * the page's existing candidates, then inserts the fresh detector output. This
- * keeps the stored set equal to the latest run (idempotent re-detection) — a
- * re-run on a newer revision never leaves stale rows from a prior run.
+ * Replaces the persisted candidate set for a page with the supplied set, keeping the
+ * stored set equal to the latest detector run: a re-run on a newer revision never
+ * leaves stale rows from a prior run.
+ *
+ * A claim that is still present keeps its row id, because worksheet links and lane
+ * selections address candidates by id. A claim is identified by (page, section,
+ * sentence, year) — the same fields `computeClaimKey` hashes, so a kept id always
+ * points at the same claim and research pack. Ids are AUTOINCREMENT, so the id of a
+ * removed claim is never issued to another one.
  *
  * `sourceRevisionId` is the article revision the candidates were detected from;
  * `detector_version` is stamped from the detector's own version constant.
  *
- * Note: the delete + inserts are sequential statements, not a single atomic
- * transaction (the SqlExecutor port is intentionally minimal and engine-neutral;
- * D1 batching is an extension we don't need yet). Because the operation is a
- * full per-page replace, a re-run fully reconciles any partial state from an
- * interrupted prior call.
+ * The write is one atomic batch, so a failure changes nothing and overlapping captures
+ * of a page serialize: every row of the page is marked unmatched, each supplied claim
+ * takes over its row or is inserted, and rows still marked are deleted. The ids known
+ * before the batch are bound directly; a claim without one also looks among rows added
+ * since (id > maxId), so it adopts the row an overlapping capture has just inserted.
+ * That bound keeps the lookup off the full table, which has no page_id index.
  */
 export async function insertCandidates(
   db: SqlExecutor,
@@ -80,29 +114,48 @@ export async function insertCandidates(
   sourceRevisionId: number,
   candidates: StaleCandidate[]
 ): Promise<void> {
-  await db.prepare("DELETE FROM stale_candidates WHERE page_id = ?").bind(pageId).run();
+  const [{ maxId }] = await db
+    .prepare("SELECT COALESCE(MAX(id), 0) AS maxId FROM stale_candidates")
+    .all<{ maxId: number }>();
+  const storedIds = await storedIdsByClaim(db, pageId, maxId);
 
-  for (const c of candidates) {
-    await db
-      .prepare(
-        "INSERT INTO stale_candidates " +
-          "(page_id, section_heading, sentence_text, year, marker, score, explanation, detector_version, source_revision_id, surrounding_text) " +
-          "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-      )
-      .bind(
-        pageId,
-        c.sectionHeading,
-        c.sentenceText,
-        c.year,
-        c.marker,
-        c.score.total,
-        c.explanation,
-        DETECTOR_VERSION,
-        sourceRevisionId,
-        c.surroundingText
-      )
-      .run();
-  }
+  await db.batch([
+    db.prepare("UPDATE stale_candidates SET source_revision_id = ? WHERE page_id = ?").bind(UNMATCHED_REVISION, pageId),
+    ...candidates.map(c =>
+      db
+        .prepare(
+          "INSERT INTO stale_candidates " +
+            "(id, page_id, section_heading, sentence_text, year, marker, score, explanation, detector_version, source_revision_id, surrounding_text) " +
+            "VALUES (COALESCE(?, (SELECT id FROM stale_candidates WHERE id > ? AND page_id = ? AND section_heading = ? " +
+            "AND sentence_text = ? AND year = ? AND source_revision_id = ? ORDER BY id LIMIT 1)), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) " +
+            "ON CONFLICT(id) DO UPDATE SET marker = excluded.marker, score = excluded.score, explanation = excluded.explanation, " +
+            "detector_version = excluded.detector_version, source_revision_id = excluded.source_revision_id, " +
+            "surrounding_text = excluded.surrounding_text"
+        )
+        .bind(
+          storedIds.get(identityKey(c))?.shift() ?? null,
+          maxId,
+          pageId,
+          c.sectionHeading,
+          c.sentenceText,
+          c.year,
+          UNMATCHED_REVISION,
+          pageId,
+          c.sectionHeading,
+          c.sentenceText,
+          c.year,
+          c.marker,
+          c.score.total,
+          c.explanation,
+          DETECTOR_VERSION,
+          sourceRevisionId,
+          c.surroundingText
+        )
+    ),
+    db
+      .prepare("DELETE FROM stale_candidates WHERE page_id = ? AND source_revision_id = ?")
+      .bind(pageId, UNMATCHED_REVISION),
+  ]);
 }
 
 /** Reads a page's persisted candidates, highest score first (stable on id). */

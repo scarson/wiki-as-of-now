@@ -12,7 +12,7 @@ import { makeAuditLog } from "../../src/db/audit-log";
 import { computeClaimKey, packExists } from "../../src/db/research-packs";
 import { upsertArticle } from "../../src/db/articles";
 import { upsertUser } from "../../src/db/users";
-import { assertQuotaAvailable, QuotaExceededError } from "../../src/quota/reconcile";
+import { assertQuotaAvailable, remainingDailyQuota, QuotaExceededError } from "../../src/quota/reconcile";
 import { freshTestExecutor } from "../helpers/db";
 import { allowConsole } from "../setup/pristine";
 import type { ResearchOutcome } from "../../src/research/pipeline";
@@ -171,5 +171,64 @@ describe("Fix 3 — the consumer enforces the daily cap at commit (the only race
     };
     await handleResearchMessage(overflow, dTomorrow);
     expect(await packExists(db, overflow.claimKey, overflow.sourceRevisionId)).toBe(true);
+  });
+});
+
+describe("the daily cap bounds metered research runs, not only stored packs", () => {
+  it.each([
+    ["user", { perUserDailyCap: 2, globalDailyCap: 50 }],
+    ["global", { perUserDailyCap: 50, globalDailyCap: 2 }],
+  ])("once the %s cap is reached, further claims are dropped without running research", async (scope, quota) => {
+    const db = freshTestExecutor();
+    await seedUser(db, "u_alice");
+    const d = deps(db, quota);
+
+    for (let i = 0; i < 5; i++) {
+      await seedArticle(db, 9100 + i, 1);
+      await handleResearchMessage(await msgFor(9100 + i, 1, "u_alice"), d);
+    }
+
+    expect(d.researchClaim).toHaveBeenCalledTimes(2);
+    const dropped = (await makeAuditLog(db).read()).filter((r) => r.eventType === "research.quota_exceeded");
+    expect(dropped).toHaveLength(3);
+    for (const row of dropped) {
+      expect(Object.keys(row.payload as object).sort()).toEqual(["claimKey", "scope"]);
+      expect((row.payload as { scope: string }).scope).toBe(scope);
+    }
+  });
+
+  it("a cap reached while research is running still drops the pack at commit", async () => {
+    const db = freshTestExecutor();
+    await seedUser(db, "u_alice");
+    await seedArticle(db, 9201, 1);
+    await seedArticle(db, 9202, 1);
+    const quota = { perUserDailyCap: 1, globalDailyCap: 50 };
+    const first = await msgFor(9201, 1, "u_alice");
+    const second = await msgFor(9202, 1, "u_alice");
+    const outer = deps(db, quota);
+    outer.researchClaim = vi.fn(async () => {
+      await handleResearchMessage(second, deps(db, quota));
+      return noProposals();
+    });
+
+    await handleResearchMessage(first, outer);
+
+    expect(await packExists(db, second.claimKey, 1)).toBe(true);
+    expect(await packExists(db, first.claimKey, 1)).toBe(false);
+  });
+});
+
+describe("remainingDailyQuota", () => {
+  it("is the smaller of the user's and the global headroom, and never negative", async () => {
+    const db = freshTestExecutor();
+    await seedUser(db, "u_alice");
+    const now = FIXED_NOW.toISOString();
+    for (let i = 0; i < 3; i++) {
+      await seedArticle(db, 9300 + i, 1);
+      await handleResearchMessage(await msgFor(9300 + i, 1, "u_alice"), deps(db, { perUserDailyCap: 50, globalDailyCap: 50 }));
+    }
+    expect(await remainingDailyQuota(db, "u_alice", now, { perUserDailyCap: 10, globalDailyCap: 50 })).toBe(7);
+    expect(await remainingDailyQuota(db, "u_bob", now, { perUserDailyCap: 10, globalDailyCap: 4 })).toBe(1);
+    expect(await remainingDailyQuota(db, "u_alice", now, { perUserDailyCap: 2, globalDailyCap: 50 })).toBe(0);
   });
 });

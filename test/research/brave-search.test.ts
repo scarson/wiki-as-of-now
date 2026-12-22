@@ -2,6 +2,7 @@
 // ABOUTME: Injected fetch fake (no live Brave call); asserts only url is retained (Brave title/snippet dropped per ToS §3.2).
 import { describe, it, expect, vi } from "vitest";
 import { BraveSearchProvider } from "../../src/research/brave-search";
+import { MODEL_CONFIG } from "../../src/research/model-config";
 import { ProviderUnavailableError } from "../../src/research/provider";
 
 const braveBody = JSON.stringify({
@@ -64,5 +65,39 @@ describe("BraveSearchProvider", () => {
     const fetchFn = vi.fn(async () => ({ ok: true, status: 200, json: async () => body }));
     const p = new BraveSearchProvider("k", fetchFn as never);
     expect(await p.search("q")).toEqual([{ url: "https://a.gov/x" }]);
+  });
+  it("throws ProviderUnavailableError when a 200 body is not a JSON object, and warns codes only (G13)", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const notJson = async () => { throw new SyntaxError("Unexpected token '<', \"<html>\" is not valid JSON"); };
+    for (const json of [notJson, async () => null]) {
+      const p = new BraveSearchProvider("k", (async () => ({ ok: true, status: 200, json })) as never);
+      await expect(p.search("q")).rejects.toBeInstanceOf(ProviderUnavailableError);
+    }
+    expect(warn.mock.calls).toEqual([
+      ["research.search.failed", { status: "invalid_body" }],
+      ["research.search.failed", { status: "invalid_body" }],
+    ]);
+    warn.mockRestore();
+  });
+  it("gives up on a search that never answers, whether it hangs before or during the body", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.useFakeTimers();
+    try {
+      const hang = (signal: AbortSignal) =>
+        new Promise<never>((_res, rej) => { signal.addEventListener("abort", () => rej(new Error("aborted"))); });
+      const beforeHeaders = (_url: string, init: { signal: AbortSignal }) => hang(init.signal);
+      const duringBody = async (_url: string, init: { signal: AbortSignal }) =>
+        ({ ok: true, status: 200, json: () => hang(init.signal) });
+      for (const fetchFn of [beforeHeaders, duringBody]) {
+        const outcome = expect(new BraveSearchProvider("k", fetchFn as never).search("q"))
+          .rejects.toBeInstanceOf(ProviderUnavailableError);
+        await vi.advanceTimersByTimeAsync(MODEL_CONFIG.searchTimeoutMs);
+        await outcome;
+      }
+      expect(warn).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+      warn.mockRestore();
+    }
   });
 });

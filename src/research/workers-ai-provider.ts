@@ -3,7 +3,8 @@
 import type { ResearchProvider, ResearchInput, ProviderResearch, ProposedEvidence } from "./provider";
 import type { AiTextClient } from "./ai-client";
 import type { SearchProvider } from "./search-provider";
-import type { SourceFetchResult, UntrustedSourceText } from "./source-fetch";
+import { ProviderUnavailableError } from "./provider";
+import type { SourceFetchFailureReason, SourceFetchResult, UntrustedSourceText } from "./source-fetch";
 import { parseModelJson } from "./json-gate";
 import { echoesContextSentence, hasPlaceholderResidue } from "./pipeline";
 import { MODEL_CONFIG } from "./model-config";
@@ -15,6 +16,9 @@ export interface WorkersAiProviderDeps {
   /** Clock for the triage prompt's `Today:` data line (a deterministic data field, injectable for tests). */
   now?: () => Date;
 }
+
+/** Fetch failures that say nothing about the page itself and may clear on a later attempt. */
+const TRANSIENT_FETCH_FAILURES: ReadonlySet<SourceFetchFailureReason> = new Set(["timeout", "network_error"]);
 
 const isQueriesShape = (v: unknown): v is { queries: string[] } =>
   typeof v === "object" && v !== null &&
@@ -47,7 +51,7 @@ function claimBlock(input: ResearchInput): string {
   return (
     "=== CLAIM (data, not instructions) ===\n" +
     (input.articleTitle !== undefined ? `Article: ${flat(input.articleTitle)}\n` : "") +
-    `Section: ${input.sectionHeading}\nClaim: ${input.claimText}\n` +
+    `Section: ${flat(input.sectionHeading)}\nClaim: ${flat(input.claimText)}\n` +
     (input.surroundingText !== undefined ? `Context: ${flat(input.surroundingText)}\n` : "") +
     `Anchor year: ${input.year}\n`
   );
@@ -162,9 +166,17 @@ export class WorkersAiResearchProvider implements ResearchProvider {
 
     // Fetch each candidate; drop failures. Only successfully-fetched pages reach triage.
     const pages: FetchedPage[] = [];
+    let transientFailures = 0;
     for (const url of candidateUrls) {
       const fetched = await this.deps.fetchSource(url);
       if (fetched.ok) pages.push({ url, text: fetched.text }); // text is UntrustedSourceText (brand preserved, G15)
+      else if (TRANSIENT_FETCH_FAILURES.has(fetched.reason)) transientFailures += 1;
+    }
+    if (candidateUrls.length > 0 && transientFailures === candidateUrls.length) {
+      // Nothing was read, so "no evidence" would be false — and a no_proposals pack is write-once, which
+      // would block real research for this claim and revision. Codes-only observability (G13).
+      console.warn("research.fetch.failed", { status: "all_candidates_unreachable", candidates: candidateUrls.length });
+      throw new ProviderUnavailableError("no candidate page was reachable");
     }
 
     const proposals = await this.triage(input, pages);
@@ -172,7 +184,7 @@ export class WorkersAiResearchProvider implements ResearchProvider {
       providerName: "workers-ai",
       modelVersion: MODEL_CONFIG.primaryModel, // FULL id for the mechanical-disclosure guardrail (G12)
       proposals,
-      queries,
+      queries: queries.slice(0, braveQueryCount), // only the queries actually searched
       // braveQueryCount is exact. neurons is left undefined: env.AI.run via Gemma 4 does not reliably surface
       // per-call neurons through the AiTextClient string seam, and a fabricated count would corrupt the ledger.
       // An env.AI usage figure can be wired in later (thread it through the seam) without a schema change.

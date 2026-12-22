@@ -1103,3 +1103,30 @@ describe("enqueueResearch", () => {
     expect(sent[0].claimKey).toMatch(/^[0-9a-f]{64}$/);
   });
 });
+
+describe("enqueueResearchBatch — sizes are measured in bytes", () => {
+  const cjkMessage = (chars: number): ResearchMessage => ({
+    claimKey: "a".repeat(64),
+    pageId: PAGE_ID,
+    sourceRevisionId: SOURCE_REVISION_ID,
+    input: makeInput({ claimText: "\u6a4b".repeat(chars) }), // 3 UTF-8 bytes per character
+  });
+
+  it("skips a message under the character limit but over the byte limit", async () => {
+    const sendBatch = vi.fn().mockResolvedValue(undefined);
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await enqueueResearchBatch({ sendBatch }, [cjkMessage(60_000)]);
+    expect(sendBatch).not.toHaveBeenCalled();
+    expect(warnSpy).toHaveBeenCalledWith("research.batch.message_skipped", {
+      claimKey: "a".repeat(64),
+      reason: "oversized_message_skipped",
+    });
+    warnSpy.mockRestore();
+  });
+
+  it("splits a chunk by bytes, not characters", async () => {
+    const sendBatch = vi.fn().mockResolvedValue(undefined);
+    await enqueueResearchBatch({ sendBatch }, [cjkMessage(30_000), cjkMessage(30_000), cjkMessage(30_000)]);
+    expect(sendBatch.mock.calls.map((c) => c[0].length)).toEqual([2, 1]);
+  });
+});

@@ -10,9 +10,6 @@ The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "S
 
 ## Project Overview
 
-<!-- TODO: 1-3 sentence description; list the major subsystems; link the top-priority
-design docs and pitfalls. -->
-
 WikiAsOfNow — a deterministic stale-claim finder for Wikipedia paired with a selective, metered Workers-AI-backed (Gemma) research assistant, built on Cloudflare Workers + D1.
 
 **Design spec:** [docs/design/WikiAsOfNow_design_spec.md](docs/design/WikiAsOfNow_design_spec.md) — the authoritative product, architecture, and implementation document. Read it before non-trivial work; §26 ("Implementation Recommendations for a Coding Agent") lists the architectural invariants.
@@ -83,8 +80,7 @@ When presenting options to Sam, prefer the complete option over the shortcut. Wh
     4. Run the test to confirm success
     5. Refactor if needed while keeping tests green
 - **Scope.** "Feature or bugfix" means production code (typically under `src/`). TDD does NOT apply to: documentation (`docs/`, `*.md`), configuration (`*.json`, `*.yml`, `.editorconfig`), scripts, CI (`.github/`), or spike/prototype code.
-  <!-- TODO: Adjust the scope to this project's layout. Exclude generated-code
-  directories (Kiota, protobuf, OpenAPI/GraphQL codegen, etc.) explicitly. -->
+  Generated files are also excluded: `cloudflare-env.d.ts`, `next-env.d.ts` and `test/fixtures/nfc-golden-workerd.json`.
 
 ## Writing code
 
@@ -124,8 +120,7 @@ When presenting options to Sam, prefer the complete option over the shortcut. Wh
  - All code files MUST start with a brief 2-line comment explaining what the file does. Each line MUST start with "ABOUTME: " to make them easily greppable.
    - Precedence: in an existing codebase whose files lack ABOUTME headers, add them to files you create, but don't retrofit them onto files you're merely editing — the smallest-reasonable-change rule in §Writing code wins.
  - **Exception for generated code:** The rules in this section — comment preservation, ABOUTME headers, prohibitions on temporal/change-tracking comments — do NOT apply to auto-generated code.
-   <!-- TODO: Name the generated-code directories + the regen command. Delete
-   this bullet if the project has no codegen. -->
+   Here that means `cloudflare-env.d.ts` (`pnpm cf-typegen`), `next-env.d.ts` (written by Next.js) and the NFC golden fixture (`pnpm gen:nfc-golden`).
 
   Examples:
   <!-- TODO: 3 BAD examples + 1 GOOD example using this project's actual stack.
@@ -314,39 +309,73 @@ This project's memory/journal mechanism is the private journal (the `private-jou
 
 ## Build & Dev Commands
 
-<!-- TODO: Copy-paste-ready one-liners for build / test / lint / publish.
-Group by subsystem if the project has multiple (e.g., backend + frontend).
-
 ```bash
-[BUILD COMMAND]
-[TEST COMMAND]
-[LINT COMMAND]
-[PUBLISH COMMAND]
+pnpm install --frozen-lockfile         # Node version comes from .nvmrc
+pnpm dev                               # local app
+
+pnpm exec tsc --noEmit                 # type check
+pnpm lint
+pnpm test                              # unit tests in Node, better-sqlite3 standing in for D1
+pnpm test:workers                      # tests inside workerd with a local D1
+pnpm check:bundle                      # research worker must not import test or Node-only code
+pnpm exec opennextjs-cloudflare build  # production build
+
+pnpm exec vitest run test/queue        # one directory
+pnpm exec vitest run -c vitest.workers.config.mts test/workers/source-fetch.test.ts
 ```
--->
+
+CI (`.github/workflows/ci.yml`) runs all the checks above plus a dry-run deploy of both workers. **Do not deploy by hand:** a push to `dev` or `main` applies D1 migrations and deploys both workers to that environment. If `better-sqlite3` reports a `NODE_MODULE_VERSION` mismatch after a Node change, run `pnpm rebuild better-sqlite3`. A few tests assert time limits and can fail when the machine is busy; re-run them alone before treating that as a regression.
 
 ## Tech Stack
 
-<!-- TODO: Concise table — language, framework, testing, CI/CD, packaging. -->
+| Area | Choice |
+|---|---|
+| Language | TypeScript (strict), ES modules, pnpm |
+| Web app | Next.js App Router and React, on Cloudflare Workers through OpenNext |
+| Styling | Tailwind CSS 4; visual rules in `DESIGN.md` |
+| Data | Cloudflare D1 (SQLite), numbered SQL files in `migrations/` |
+| Background work | Cloudflare Queues and a cron trigger, in a second worker |
+| Model and search | Workers AI (Gemma) and the Brave Search API |
+| Sign-in | Google OAuth, with signed session cookies |
+| Tests | Vitest: one suite in Node, one in workerd |
 
 **Runtime version policy:** target the **latest stable** line. Node.js **26** (pinned in `.nvmrc`, which CI and deploy both read) — per Sam 2026-07-18, this app doesn't justify pinning LTS over latest stable. Bump the pin when a newer stable line lands and both test pools pass under it.
 
 ## Architecture (Key Points)
 
-<!-- TODO: Major layers/components, how they connect, key design decisions
-(auth pipeline, error model, serialization approach). Brief > verbose. -->
+Two workers share one D1 database: the web app (`wrangler.jsonc`) and the research worker (`workers/research/`).
+
+1. **Ingest** (`src/ingest`) fetches an article from Wikimedia.
+2. **Detect** (`src/detector`) finds stale claims by rule. No model is involved, ever.
+3. **Gate** (`src/safelane`) decides whether the article may enter the research lane. It fails closed: biographies of living people and unclear cases stay human-only.
+4. **Enqueue**: a signed-in user or the cron trigger sends eligible claims to the queue. Every route goes through the same composed gate (`src/app/api/research/gate.ts`).
+5. **Research** (`src/queue`, `src/research`): the consumer searches, fetches pages, and asks the model to point at passages. The model only proposes. Code outside the provider then checks that each quote is really on the page.
+6. **Store and show**: the result is one write-once research pack per claim and article revision (`src/db/research-packs.ts`), shown on the worksheet and on the show-your-work page.
+
+Decisions that constrain most changes:
+
+- **Research packs are never overwritten.** A wrong result stored once blocks that claim and revision for good, so a temporary failure must store nothing.
+- **Money is spent only in the research consumer.** The daily cap holds because one consumer runs at a time (`max_concurrency: 1`).
+- **The audit log is append-only.** It records codes and identifiers, never content.
+- **Fetched pages and article text are hostile input.** They are data to the model, and every scan over them must run in linear time.
 
 ## Conventions
 
-<!-- TODO: Project-specific conventions that don't fit elsewhere (test project
-layout, generated-code directories, naming conventions, domain grouping). -->
+- **Tests mirror `src/`.** `src/queue/seed.ts` is tested in `test/queue/seed.test.ts`. Tests that need the real Workers runtime go in `test/workers/`.
+- **Routes stay thin.** Logic lives in functions that take their database, clock and fetch as arguments, so tests can call them directly.
+- **Database access goes through `SqlExecutor`** (`src/db/client.ts`). Tests build theirs with `freshTestExecutor()`, which applies the real migrations.
+- **A schema change is a new migration file**, with `src/db/schema.sql` kept in step.
+- **Expected warnings and errors in tests** need `allowConsole()` and an assertion on what was logged. Any other console output fails the test.
 
 ## Language / Framework Gotchas
 
 READ `docs/pitfalls/implementation-pitfalls.md` for the full list. <!-- Run `pitfalls-docs-init` if docs/pitfalls/ does not exist. --> Critical items:
 
-<!-- TODO: Top 3-5 non-obvious traps with tag references (e.g., `(AOT-1)`).
-Example: "**No anonymous types in JSON under AOT.** Use concrete types. (AOT-1)" -->
+- **Queue consumers are concurrent by default, and `retry()` uses up `max_retries`.** Never use retry to mean "later". (GATE-3)
+- **Every path onto the paid research lane needs the full gate.** A new route is ungated until you gate it. (GATE-1)
+- **Never store a temporary failure as a final result.** (GATE-4)
+- **`fetch` follows redirects unless told not to,** which bypasses checks made on the original URL. (AI-3)
+- **Never store the global `fetch` and call it as a property.** It works in Node and throws in workerd. (AI-2)
 
 ### Universal Gotchas
 
@@ -372,29 +401,27 @@ generated-artifact regen cadence, post-phase pitfall updates, etc. -->
 
 ## Project Layout
 
-<!-- TODO: Choose ONE of two shapes depending on project size.
-
-Shape A — small/medium project: inline top-level directory tree with one-line
-purpose annotations. Focus on STRUCTURAL ROLES, not file lists — Claude can
-`ls` for details.
-
 ```
-WikiAsOfNow/
-  src/                             # production code
-  test/                            # test projects
-  docs/                            # plans, pitfalls, design docs
-  scripts/                         # automation
+src/
+  app/            pages and API routes
+  detector/       stale-claim rules (no model)
+  ingest/         Wikimedia clients, lookup, seed lists, easy-win lane
+  safelane/       eligibility gate
+  research/       search, fetch, triage, quote checks
+  queue/          enqueue, consume, seed
+  quota/          daily caps
+  db/             queries, schema, SqlExecutor
+  auth/           sign-in, sessions, origin guard
+  worksheet/      what the editor sees for one claim
+  transparency/   the show-your-work view
+  wikipedia/      links back to Wikipedia
+  about/ abuse/ domain/
+workers/research/ the queue consumer and cron worker
+migrations/       D1 migrations
+test/             mirrors src/, plus workers/, fixtures/ (saved articles) and gold/ (known answers)
+docs/             design/, plans/, policy/, pitfalls/, bug-hunts/, git-strategy.md
+scripts/          one-off tools and checks
 ```
-
-Shape B — larger project: externalize the full tree to a root `INDEX.md`
-(agent-oriented recursive index with a last-regeneration-date header) and
-keep only a ~7-line headline skeleton here plus a pointer. Saves ~600-1000
-tokens per session load and keeps the authoritative tree in one place. If
-you pick Shape B, include a self-correcting rule in the pointer: "If
-verification surfaces any discrepancy between INDEX.md and the filesystem,
-YOU MUST update INDEX.md to reflect reality — don't route around the drift
-silently. Update the regeneration-date header on the same edit."
--->
 
 ## Skills & Subagents
 

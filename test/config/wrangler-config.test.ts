@@ -17,6 +17,7 @@ interface QueueConsumer {
   queue: string;
   max_batch_size?: number;
   max_retries?: number;
+  max_concurrency?: number;
   dead_letter_queue?: string;
 }
 interface QueuesBlock {
@@ -54,6 +55,7 @@ interface EnvBlock {
   ratelimits?: RateLimitBinding[];
 }
 interface WranglerConfig {
+  queues?: QueuesBlock;
   ai?: { binding: string; remote?: boolean };
   compatibility_flags?: string[];
   triggers?: { crons?: string[] };
@@ -155,6 +157,15 @@ describe("wrangler config — per-env blocks (Task 7.2)", () => {
     const cfg = readJsonc("workers/research/wrangler.jsonc");
     expect(envOf(cfg, "dev").queues?.consumers?.[0].max_batch_size).toBe(1);
     expect(envOf(cfg, "production").queues?.consumers?.[0].max_batch_size).toBe(1);
+  });
+
+  it("every research consumer block caps concurrency at 1 (count-at-commit quota and per-host politeness assume one consumer)", () => {
+    // max_batch_size bounds one invocation; without max_concurrency the platform runs up to its
+    // maximum number of invocations at once.
+    const cfg = readJsonc("workers/research/wrangler.jsonc");
+    for (const block of [cfg, envOf(cfg, "dev"), envOf(cfg, "production")]) {
+      expect(block.queues?.consumers?.map((c) => c.max_concurrency)).toEqual([1]);
+    }
   });
 
   it("research worker per-env names are distinct", () => {

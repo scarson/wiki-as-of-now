@@ -15,6 +15,8 @@ export function reasonLabel(code: string): string {
       return "metadata could not be confirmed";
     case "blp_wikitext":
       return "living-person category in source";
+    case "no_verdict":
+      return "eligibility has not been checked for this revision";
     default:
       return code;
   }

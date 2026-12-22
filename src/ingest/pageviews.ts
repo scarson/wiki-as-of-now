@@ -1,6 +1,6 @@
 // ABOUTME: Wikimedia Pageviews REST client + pure pageview-ranking over a trailing 30-day window.
 // ABOUTME: Window math takes an injected `now` (testable); fetch is sequential and UA-tagged (G14).
-import { DEFAULT_USER_AGENT } from "./wikimedia";
+import { DEFAULT_USER_AGENT, WikimediaResponseError, httpStatusError } from "./wikimedia";
 import type { FetchLike } from "./wikimedia";
 
 const PAGEVIEWS_BASE =
@@ -25,7 +25,13 @@ export function pageviewWindow(now: Date): PageviewWindow {
   return { start: isoDay(start), end: isoDay(end) };
 }
 
-/** Sum of daily views for one article over the window. A 404 (never-viewed) returns 0. */
+/**
+ * Sum of daily views for one article over the window. A 404 (never-viewed) returns 0; every other
+ * failure throws, because a count of 0 would be stored as real data and rank the article last.
+ *
+ * @throws WikimediaUnavailableError throttled (429) or a server error
+ * @throws WikimediaResponseError    any other non-ok status, or an unexpectedly shaped body
+ */
 export async function fetchPageviewCount(
   title: string,
   window: PageviewWindow,
@@ -37,8 +43,15 @@ export async function fetchPageviewCount(
   const url = `${PAGEVIEWS_BASE}/${enc}/daily/${window.start.replace(/-/g, "")}/${window.end.replace(/-/g, "")}`;
   const res = await fetchFn(url, { headers: { "User-Agent": userAgent } });
   if (res.status === 404) return 0;
-  const body = (await res.json()) as { items?: { views?: number }[] };
-  return (body.items ?? []).reduce((s, i) => s + (typeof i.views === "number" ? i.views : 0), 0);
+  if (!res.ok) throw httpStatusError("pageviews", res.status);
+  let body: { items?: { views?: number }[] };
+  try {
+    body = (await res.json()) as typeof body;
+  } catch {
+    throw new WikimediaResponseError(`pageviews non-JSON body (HTTP ${res.status})`);
+  }
+  if (!Array.isArray(body.items)) throw new WikimediaResponseError("pageviews response has no items array");
+  return body.items.reduce((s, i) => s + (typeof i.views === "number" ? i.views : 0), 0);
 }
 
 export interface RankableArticle {

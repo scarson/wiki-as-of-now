@@ -6,6 +6,7 @@ import { makeAuditLog } from "../../src/db/audit-log";
 import { selectResearchSeeds } from "../../src/queue/seed";
 import {
   enqueueResearchBatch,
+  holdMessages,
   makeResearchPackStore,
   SEED_BATCH_LIMIT,
   type ResearchMessage,
@@ -18,6 +19,8 @@ import { selectResearchProvider } from "../../src/research/select-provider";
 import { fetchSourceText, type FetchImpl } from "../../src/research/source-fetch";
 import { GATE_VERSION } from "../../src/safelane/eligibility";
 import { loadQuotaConfig } from "../../src/quota/config";
+import { remainingDailyQuota } from "../../src/quota/reconcile";
+import { SINGLE_ADMIN_USER_ID } from "../../src/auth/mode";
 import type { ResearchInput } from "../../src/research/provider";
 
 // ---------------------------------------------------------------------------
@@ -87,7 +90,11 @@ export default {
     // Kill-switch: when research is paused, the scheduler enqueues nothing (no new work to drain).
     if (isResearchKillSwitchOn(env)) return;
     const db = d1Executor(env.DB);
-    const msgs = await selectResearchSeeds(db, { gateVersion: GATE_VERSION, limit: SEED_BATCH_LIMIT });
+    // Seeded packs are owned by the single-admin user; seeding past its remaining quota would only queue
+    // messages the consumer drops.
+    const remaining = await remainingDailyQuota(db, SINGLE_ADMIN_USER_ID, new Date().toISOString(), loadQuotaConfig(env));
+    if (remaining === 0) return;
+    const msgs = await selectResearchSeeds(db, { gateVersion: GATE_VERSION, limit: Math.min(SEED_BATCH_LIMIT, remaining) });
     // Adapt Queue.sendBatch (returns QueueSendBatchResponse) to the void-return contract enqueueResearchBatch expects.
     const queueAdapter = {
       sendBatch: async (messages: { body: ResearchMessage }[]) => { await env.RESEARCH_QUEUE.sendBatch(messages); },
@@ -95,10 +102,10 @@ export default {
     await enqueueResearchBatch(queueAdapter, msgs);
   },
   async queue(batch: MessageBatch<ResearchMessage>, env: ResearchWorkerEnv, _ctx: ExecutionContext): Promise<void> {
-    // Kill-switch: pause in-flight research. Retry (not ack) every message so paused work is not lost —
-    // it resumes when the switch is turned off. Nothing is researched or persisted while paused.
+    // Kill-switch: pause in-flight research. Every message is held (re-queued with a delay) so paused work
+    // is not lost — it resumes when the switch is turned off. Nothing is researched or persisted while paused.
     if (isResearchKillSwitchOn(env)) {
-      for (const m of batch.messages) m.retry();
+      await holdMessages(env.RESEARCH_QUEUE, batch.messages);
       return;
     }
     await processBatch(batch, makeDeps(env));

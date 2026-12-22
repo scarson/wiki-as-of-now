@@ -11,7 +11,7 @@ describe("isCircularSource", () => {
     }
   });
   it("excludes known mirrors and Wikipedia-derived datasets", () => {
-    for (const h of ["wikiwand.com", "www.wikiwand.com", "dbpedia.org", "wikidata.org", "commons.wikimedia.org"]) {
+    for (const h of ["wikiwand.com", "www.wikiwand.com", "handwiki.org", "dbpedia.org", "wikidata.org", "commons.wikimedia.org"]) {
       expect(isCircularSource(h)).toBe(true);
     }
   });
