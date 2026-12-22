@@ -353,6 +353,9 @@ const HEX64_PATTERN = /^[0-9a-f]{64}$/;
  * blocks the rest of the seed fan-out.
  */
 export async function enqueueResearchBatch(
+/** How long a message is held before it is looked at again while the admin kill-switch is on. */
+export const KILL_SWITCH_HOLD_SECONDS = 15 * 60;
+
   queue: { sendBatch(msgs: { body: ResearchMessage }[]): Promise<void> },
   msgs: ResearchMessage[],
 ): Promise<void> {
@@ -391,5 +394,36 @@ export async function enqueueResearchBatch(
 
   for (const chunk of chunks) {
     await queue.sendBatch(chunk);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Producer: holdMessages
+// ---------------------------------------------------------------------------
+
+/** The slice of a delivered queue message holdMessages needs. */
+interface HoldableMessage {
+  readonly body: ResearchMessage;
+  ack(): void;
+  retry(options?: { delaySeconds?: number }): void;
+}
+
+/**
+ * Parks delivered messages while research is paused: each body is sent back to the queue with a delay and
+ * the delivered copy is ACKed. retry() alone would count against max_retries and move paused work to the
+ * dead-letter queue. If the delayed copy cannot be sent, the original is retried after the same delay
+ * rather than lost.
+ */
+export async function holdMessages(
+  queue: { send(message: ResearchMessage, options: { delaySeconds: number }): Promise<unknown> },
+  messages: readonly HoldableMessage[],
+): Promise<void> {
+  for (const m of messages) {
+    try {
+      await queue.send(m.body, { delaySeconds: KILL_SWITCH_HOLD_SECONDS });
+      m.ack();
+    } catch {
+      m.retry({ delaySeconds: KILL_SWITCH_HOLD_SECONDS });
+    }
   }
 }

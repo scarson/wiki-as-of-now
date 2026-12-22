@@ -1,12 +1,12 @@
 // ABOUTME: Workers-pool test — kill-switch blocks the consumer; quota ledger commits atomically with the pack on real D1.
-// ABOUTME: Asserts the ledger row lands once per committed pack, and that an ON-kill-switch batch persists nothing and retries.
+// ABOUTME: Asserts the ledger row lands once per committed pack, and that an ON-kill-switch batch persists nothing and is held.
 import { describe, it, expect, vi } from "vitest";
 import worker from "../../workers/research/index";
 import { testEnv } from "./test-env";
 import { d1Executor } from "../../src/db/client";
 import { upsertArticle } from "../../src/db/articles";
 import { computeClaimKey, getPack } from "../../src/db/research-packs";
-import type { ResearchMessage } from "../../src/queue/research-jobs";
+import { KILL_SWITCH_HOLD_SECONDS, type ResearchMessage } from "../../src/queue/research-jobs";
 
 const PAGE_ID = 5252;
 const REV_ID = 7007;
@@ -47,21 +47,38 @@ describe("consumer — quota ledger + kill-switch on real Miniflare D1", () => {
     expect(stats[0]).toEqual({ neurons: 0, brave_query_count: 0 });
   });
 
-  it("kill-switch ON: the consumer does NOT process — no pack, no ledger row, message retried", async () => {
+  it("kill-switch ON: the consumer does NOT process — no pack, no ledger row, message held for later", async () => {
     const db = d1Executor(testEnv.DB);
     await upsertArticle(db, { pageId: PAGE_ID + 1, title: "T2", revisionId: REV_ID, fetchedAt: "2026-06-13T00:00:00.000Z" });
     const claimKey = await computeClaimKey(PAGE_ID + 1, SECTION, SENTENCE, YEAR);
     const body: ResearchMessage = { claimKey, pageId: PAGE_ID + 1, sourceRevisionId: REV_ID, input: { claimText: SENTENCE, sectionHeading: SECTION, year: YEAR, sourceRevisionId: REV_ID } };
     const { batch, message } = makeBatch(body);
 
+    const sendSpy = vi.spyOn(testEnv.RESEARCH_QUEUE, "send");
     await worker.queue(batch as unknown as MessageBatch<ResearchMessage>, { ...workerEnv, RESEARCH_KILL_SWITCH: "1" }, ctx);
 
-    // Paused, not dropped: the message is retried so it resumes when the switch is turned off.
-    expect(message.retry).toHaveBeenCalledTimes(1);
-    expect(message.ack).not.toHaveBeenCalled();
+    // Paused, not dropped: the same message goes back on the queue with a delay, so it resumes when the
+    // switch is turned off. retry() would spend max_retries and dead-letter it within seconds.
+    expect(sendSpy).toHaveBeenCalledTimes(1);
+    expect(sendSpy).toHaveBeenCalledWith(body, { delaySeconds: KILL_SWITCH_HOLD_SECONDS });
+    expect(message.ack).toHaveBeenCalledTimes(1);
+    expect(message.retry).not.toHaveBeenCalled();
+    sendSpy.mockRestore();
     const read = await getPack(db, claimKey, REV_ID);
     expect(read.state).toBe("not_found");
     const ledger = await db.prepare("SELECT COUNT(*) AS n FROM quota_ledger WHERE claim_key = ?").bind(claimKey).all<{ n: number }>();
     expect(ledger[0].n).toBe(0);
+  });
+
+  it("kill-switch ON and the hold cannot be enqueued: the original message is retried after the same delay, never acked", async () => {
+    const body: ResearchMessage = { claimKey: "b".repeat(64), pageId: PAGE_ID, sourceRevisionId: REV_ID, input: { claimText: SENTENCE, sectionHeading: SECTION, year: YEAR, sourceRevisionId: REV_ID } };
+    const { batch, message } = makeBatch(body);
+    const sendSpy = vi.spyOn(testEnv.RESEARCH_QUEUE, "send").mockRejectedValue(new Error("Too Many Requests"));
+
+    await worker.queue(batch as unknown as MessageBatch<ResearchMessage>, { ...workerEnv, RESEARCH_KILL_SWITCH: "1" }, ctx);
+
+    expect(message.ack).not.toHaveBeenCalled();
+    expect(message.retry).toHaveBeenCalledWith({ delaySeconds: KILL_SWITCH_HOLD_SECONDS });
+    sendSpy.mockRestore();
   });
 });

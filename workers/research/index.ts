@@ -6,6 +6,7 @@ import { makeAuditLog } from "../../src/db/audit-log";
 import { selectResearchSeeds } from "../../src/queue/seed";
 import {
   enqueueResearchBatch,
+  holdMessages,
   makeResearchPackStore,
   SEED_BATCH_LIMIT,
   type ResearchMessage,
@@ -98,7 +99,7 @@ export default {
     // Kill-switch: pause in-flight research. Retry (not ack) every message so paused work is not lost —
     // it resumes when the switch is turned off. Nothing is researched or persisted while paused.
     if (isResearchKillSwitchOn(env)) {
-      for (const m of batch.messages) m.retry();
+      await holdMessages(env.RESEARCH_QUEUE, batch.messages);
       return;
     }
     await processBatch(batch, makeDeps(env));
