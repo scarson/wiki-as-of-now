@@ -7,7 +7,8 @@ import {
   getCandidatesByPageId,
 } from "../../src/db/articles";
 import { DETECTOR_VERSION } from "../../src/detector/detect";
-import { freshTestExecutor } from "../helpers/db";
+import { betterSqliteExecutor } from "../../src/db/local-db";
+import { freshTestDb, freshTestExecutor } from "../helpers/db";
 import type { StaleCandidate } from "../../src/domain/types";
 
 function candidate(overrides: Partial<StaleCandidate> = {}): StaleCandidate {
@@ -128,5 +129,138 @@ describe("insertCandidates / getCandidatesByPageId", () => {
   it("rejects inserting candidates before the parent article exists (FK ordering)", async () => {
     const exec = freshTestExecutor();
     await expect(insertCandidates(exec, 42, 100, [candidate()])).rejects.toThrow(/FOREIGN KEY/i);
+  });
+});
+
+describe("insertCandidates — candidate ids across re-detection", () => {
+  const ARTICLE = { pageId: 42, title: "T", revisionId: 100, fetchedAt: "2026-06-05T00:00:00.000Z" };
+
+  /** sentenceText → ids, in read order. */
+  async function idsByText(exec: ReturnType<typeof freshTestExecutor>): Promise<Record<string, number[]>> {
+    const out: Record<string, number[]> = {};
+    for (const r of await getCandidatesByPageId(exec, 42)) (out[r.sentenceText] ??= []).push(r.id);
+    return out;
+  }
+
+  it("keeps every id when the same revision is captured again", async () => {
+    const exec = freshTestExecutor();
+    await upsertArticle(exec, ARTICLE);
+    const set = [candidate({ sentenceText: "a" }), candidate({ sentenceText: "b" })];
+    await insertCandidates(exec, 42, 100, set);
+    const before = await getCandidatesByPageId(exec, 42);
+    await insertCandidates(exec, 42, 100, set);
+    expect(await getCandidatesByPageId(exec, 42)).toEqual(before);
+  });
+
+  it("keeps an unchanged claim's id on a newer revision, refreshing its detector output", async () => {
+    const exec = freshTestExecutor();
+    await upsertArticle(exec, ARTICLE);
+    await insertCandidates(exec, 42, 100, [candidate({ sentenceText: "stays" })]);
+    const [before] = await getCandidatesByPageId(exec, 42);
+    await insertCandidates(exec, 42, 200, [
+      candidate({
+        sentenceText: "stays",
+        marker: "expected to",
+        explanation: "Revised.",
+        surroundingText: "New neighbor. stays",
+        score: { temporalRisk: 9, futureTenseConfidence: 1, suppression: 0, total: 7 },
+      }),
+    ]);
+    expect(await getCandidatesByPageId(exec, 42)).toEqual([
+      {
+        ...before,
+        sourceRevisionId: 200,
+        marker: "expected to",
+        explanation: "Revised.",
+        surroundingText: "New neighbor. stays",
+        score: 7,
+      },
+    ]);
+  });
+
+  it("never hands a removed claim's id to another claim", async () => {
+    const exec = freshTestExecutor();
+    await upsertArticle(exec, ARTICLE);
+    await insertCandidates(exec, 42, 100, [candidate({ sentenceText: "kept" }), candidate({ sentenceText: "removed" })]);
+    const before = await idsByText(exec);
+    await insertCandidates(exec, 42, 200, [candidate({ sentenceText: "kept" }), candidate({ sentenceText: "added" })]);
+    const after = await idsByText(exec);
+    expect(after.kept).toEqual(before.kept);
+    expect(after.removed).toBeUndefined();
+    expect(after.added[0]).toBeGreaterThan(before.removed[0]);
+    // Also after the page's set was emptied entirely, when no live row holds the highest id.
+    await insertCandidates(exec, 42, 300, []);
+    await insertCandidates(exec, 42, 400, [candidate({ sentenceText: "later" })]);
+    expect((await idsByText(exec)).later[0]).toBeGreaterThan(after.added[0]);
+  });
+
+  it("treats the same sentence with another section or year as a different claim", async () => {
+    const exec = freshTestExecutor();
+    await upsertArticle(exec, ARTICLE);
+    await insertCandidates(exec, 42, 100, [candidate({ sectionHeading: "History", year: 2017 })]);
+    const [original] = await getCandidatesByPageId(exec, 42);
+    await insertCandidates(exec, 42, 200, [
+      candidate({ sectionHeading: "Design", year: 2017 }),
+      candidate({ sectionHeading: "History", year: 2018 }),
+    ]);
+    const ids = (await getCandidatesByPageId(exec, 42)).map(r => r.id);
+    expect(ids).toHaveLength(2);
+    expect(ids).not.toContain(original.id);
+  });
+
+  it("keeps a claim that occurs twice as two rows, each with its own stable id", async () => {
+    const exec = freshTestExecutor();
+    await upsertArticle(exec, ARTICLE);
+    const twice = [candidate({ sentenceText: "dup" }), candidate({ sentenceText: "dup" })];
+    await insertCandidates(exec, 42, 100, twice);
+    const before = (await idsByText(exec)).dup;
+    expect(new Set(before).size).toBe(2);
+    await insertCandidates(exec, 42, 200, twice);
+    expect((await idsByText(exec)).dup).toEqual(before);
+    await insertCandidates(exec, 42, 300, [candidate({ sentenceText: "dup" })]);
+    expect((await idsByText(exec)).dup).toEqual([before[0]]);
+  });
+
+  it("leaves the stored set untouched when an insert fails partway", async () => {
+    const raw = freshTestDb();
+    const exec = betterSqliteExecutor(raw);
+    await upsertArticle(exec, ARTICLE);
+    await insertCandidates(exec, 42, 100, [candidate({ sentenceText: "a" }), candidate({ sentenceText: "b" })]);
+    const before = await getCandidatesByPageId(exec, 42);
+    raw.exec(
+      "CREATE TRIGGER fail_poison BEFORE INSERT ON stale_candidates WHEN NEW.sentence_text = 'poison' " +
+        "BEGIN SELECT RAISE(ABORT, 'injected insert failure'); END"
+    );
+    await expect(
+      insertCandidates(exec, 42, 200, [candidate({ sentenceText: "a" }), candidate({ sentenceText: "poison" })])
+    ).rejects.toThrow("injected insert failure");
+    expect(await getCandidatesByPageId(exec, 42)).toEqual(before);
+  });
+
+  it("stores each claim once when two captures overlap", async () => {
+    const exec = freshTestExecutor();
+    await upsertArticle(exec, ARTICLE);
+    const set = [candidate({ sentenceText: "a" }), candidate({ sentenceText: "b" })];
+    await Promise.all([insertCandidates(exec, 42, 100, set), insertCandidates(exec, 42, 100, set)]);
+    expect((await getCandidatesByPageId(exec, 42)).map(r => r.sentenceText)).toEqual(["a", "b"]);
+  });
+
+  it("an overlapping capture adopts the ids another capture stored after it had read the page", async () => {
+    const exec = freshTestExecutor();
+    await upsertArticle(exec, ARTICLE);
+    const set = [candidate({ sentenceText: "a" }), candidate({ sentenceText: "b" }), candidate({ sentenceText: "b" })];
+    let idsFromFirst: Record<string, number[]> = {};
+    // Runs a complete capture between the second capture's reads and its write.
+    const interleaved = {
+      ...exec,
+      batch: async (statements: Parameters<typeof exec.batch>[0]) => {
+        await insertCandidates(exec, 42, 100, set);
+        idsFromFirst = await idsByText(exec);
+        await exec.batch(statements);
+      },
+    };
+    await insertCandidates(interleaved, 42, 100, set);
+    expect(idsFromFirst.b).toHaveLength(2);
+    expect(await idsByText(exec)).toEqual(idsFromFirst);
   });
 });
