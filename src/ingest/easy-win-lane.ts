@@ -2,7 +2,7 @@
 // ABOUTME: Positive allowlist (include iff identity + easy_win + revision match); persisted verdict is never the authority.
 import type { SqlExecutor } from "../db/client";
 import { getCandidatesByPageId, type PersistedCandidate } from "../db/articles";
-import { selectEasyWinPageIds, upsertVerdict, deleteVerdict } from "../db/eligibility-verdicts";
+import { selectEasyWinPageIds, selectIndeterminatePageIds, upsertVerdict, deleteVerdict } from "../db/eligibility-verdicts";
 import { makeAuditLog } from "../db/audit-log";
 import { fetchArticle, toArticleMetadata, type FetchLike, ArticleNotFoundError, WikimediaUnavailableError, WikimediaResponseError } from "./wikimedia";
 import { evaluateEligibility, GATE_VERSION } from "../safelane/eligibility";
@@ -93,7 +93,8 @@ async function revalidate(db: SqlExecutor, pageId: number, storedRev: StoredArti
   // Reconcile the persisted verdict with what the live article now shows so Stage-1 self-heals next read
   // (the verdict is a pre-filter, never the surfacing authority):
   //  - same revision → overwrite the stored verdict with the re-run result. A fresh easy_win→human_only
-  //    demotion drops the page out of Stage-1; an unchanged easy_win stays selectable for the surfaced path.
+  //    demotion drops the page out of Stage-1 (one that is only metadata_unavailable is still re-checked);
+  //    an unchanged easy_win stays selectable for the surfaced path.
   //  - drift (the live revision moved past the stored one) → the stored-revision verdict and its candidates
   //    are stale, so prune that verdict (R3-F8 self-heal) and record NONE at the live revision: no candidates
   //    exist for it yet and the lane never reprocesses (that is Phase-3). This applies whether the re-run is
@@ -127,7 +128,11 @@ async function revalidate(db: SqlExecutor, pageId: number, storedRev: StoredArti
 export async function getEasyWinLane(db: SqlExecutor, options: EasyWinLaneOptions = {}): Promise<EasyWinLaneResult> {
   const now = options.now ?? new Date();
   const maxPages = options.maxPages ?? DEFAULT_MAX_PAGES;
-  const all = await selectEasyWinPageIds(db, GATE_VERSION);
+  // Indeterminate pages go last: they only use slots that confirmed easy-win pages leave free.
+  const all = [
+    ...(await selectEasyWinPageIds(db, GATE_VERSION)),
+    ...(await selectIndeterminatePageIds(db, GATE_VERSION)),
+  ];
   const pageIds = all.slice(0, maxPages);
   const deferred = all.length - pageIds.length;
 

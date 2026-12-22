@@ -174,6 +174,54 @@ describe("getEasyWinLane", () => {
     expect((audits[0].payload as { reasons: string[] }).reasons).toContain("metadata_unavailable");
   });
 
+  describe("recovery from an indeterminate category probe", () => {
+    const page = { pageId: PAGE_ID, title: "Artemis program", revisionId: REVISION_ID };
+    const warned = singleFetch(envelope({ ...page, warningsCategories: true }));
+
+    it("re-checks the page on the next read and surfaces it once the full gate passes; research stays closed until then", async () => {
+      const exec = freshTestExecutor();
+      await seedEasyWin(exec);
+
+      await getEasyWinLane(exec, { fetchFn: warned, now: NOW });
+      // MUST-NOT-WEAKEN: while the probe is unconfirmed the stored verdict is closed to the enqueue gate.
+      expect(await evaluatePersistedEligibility(exec, PAGE_ID, REVISION_ID)).toEqual({
+        eligibility: "human_only",
+        reasons: ["metadata_unavailable"],
+      });
+
+      const recovered = await getEasyWinLane(exec, { fetchFn: seedFetch, now: NOW });
+      expect(recovered.items.map(i => i.pageId)).toEqual([PAGE_ID]);
+      expect(await evaluatePersistedEligibility(exec, PAGE_ID, REVISION_ID)).toEqual({ eligibility: "easy_win", reasons: [] });
+    });
+
+    it("stays excluded, and is not re-checked again, when the re-check finds a real exclusion", async () => {
+      const exec = freshTestExecutor();
+      await seedEasyWin(exec);
+      await getEasyWinLane(exec, { fetchFn: warned, now: NOW });
+
+      const blp = singleFetch(envelope({ ...page, categories: [{ ns: 14, title: "Category:Living people" }] }));
+      const recheck = await getEasyWinLane(exec, { fetchFn: blp, now: NOW });
+      expect(recheck.items).toEqual([]);
+      expect(recheck.summary.skipped).toEqual([{ pageId: PAGE_ID, outcome: "demoted" }]);
+
+      const after = await getEasyWinLane(exec, { fetchFn: seedFetch, now: NOW });
+      expect(after.summary.considered).toBe(0);
+    });
+
+    it("gives confirmed easy-win pages the lane slots first", async () => {
+      const exec = freshTestExecutor();
+      await seedEasyWin(exec);
+      await getEasyWinLane(exec, { fetchFn: warned, now: NOW });
+      const sibling = { pageId: PAGE_ID + 100, title: "Europa Clipper", revisionId: REVISION_ID + 100 };
+      const siblingFetch = singleFetch(envelope(sibling));
+      await lookupAndPersist(exec, sibling.title, { fetchFn: siblingFetch, asOfYear: AS_OF, now: NOW });
+
+      const result = await getEasyWinLane(exec, { fetchFn: siblingFetch, now: NOW, maxPages: 1 });
+      expect(result.items.map(i => i.pageId)).toEqual([sibling.pageId]);
+      expect(result.summary.deferred).toBe(1);
+    });
+  });
+
   it("EXCLUDES a page whose re-fetch resolves to a DIFFERENT pageid (identity mismatch)", async () => {
     const exec = freshTestExecutor();
     await seedEasyWin(exec);
