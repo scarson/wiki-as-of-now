@@ -85,6 +85,10 @@ const HEAD_CONTENT_TAGS = new Set([
 // Elements that render the line breaks in their source text.
 const PREFORMATTED_TAGS = new Set(["pre", "textarea"]);
 
+// The parser searches and shifts its list of open elements for each tag, so unbounded nesting takes
+// quadratic time on a hostile page. 512 is the depth at which browsers stop nesting.
+const MAX_OPEN_ELEMENTS = 512;
+
 // ---------------------------------------------------------------------------
 // Charset helpers
 // ---------------------------------------------------------------------------
@@ -200,6 +204,7 @@ function preservesLineBreaks(name: string, attrs: Record<string, string>): boole
  * - Collapses source whitespace inside text to one space, as a browser renders it, except where the
  *   element preserves line breaks. A line wrap in the source is therefore not a block boundary.
  * - htmlparser2 decodes HTML entities automatically in text nodes.
+ * - Stops at MAX_OPEN_ELEMENTS nested elements and returns the text read so far.
  */
 function extractTextFromHtml(html: string): string {
   const parts: string[] = [];
@@ -212,10 +217,16 @@ function extractTextFromHtml(html: string): string {
   let preformattedDepth = 0;
   // True while the outermost skipped subtree is <head>.
   let skippingHead = false;
+  let openElements = 0;
 
   const parser = new HtmlParser(
     {
       onopentag(name: string, attrs: Record<string, string>) {
+        openElements++;
+        if (openElements > MAX_OPEN_ELEMENTS) {
+          parser.pause();
+          return;
+        }
         if (skipDepth === 1 && skippingHead && !HEAD_CONTENT_TAGS.has(name)) {
           skipDepth = 0;
         }
@@ -256,6 +267,7 @@ function extractTextFromHtml(html: string): string {
       },
 
       onclosetag(name: string) {
+        openElements--;
         if (skipDepth > 0) {
           skipDepth--;
           return;

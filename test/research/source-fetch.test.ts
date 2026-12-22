@@ -1006,3 +1006,22 @@ describe("fetchSourceText — charset labels that name one encoding", () => {
     expect(r).toEqual({ ok: false, reason: "decode_error" });
   });
 });
+
+describe("fetchSourceText — deeply nested HTML", () => {
+  const read = (html: string) => fetchSourceText("https://example.com/", { fetchImpl: htmlFetch(html) });
+
+  it("stops reading at the nesting limit, so parse time cannot grow with the square of the depth", async () => {
+    const r = await read(`<p>Before.</p>${"<b>".repeat(20_000)}${"</x>".repeat(20_000)}<p>After.</p>`);
+    expect(r).toEqual({ ok: true, text: "Before." });
+  });
+
+  it("reads all of a page nested as deeply as real pages are", async () => {
+    const r = await read(`${"<div>".repeat(300)}Inside.${"</div>".repeat(300)}<p>After.</p>`);
+    expect(r).toEqual({ ok: true, text: "Inside.\nAfter." });
+  });
+
+  it("does not count siblings as nesting, including tags the parser closes itself", async () => {
+    const r = await read(`${"<p>x<br>".repeat(2_000)}<p>Last.</p>`);
+    expect(r.ok && r.text.endsWith("Last.")).toBe(true);
+  });
+});
