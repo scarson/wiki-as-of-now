@@ -26,6 +26,7 @@
 			{
 				"queue": "research",
 				"max_batch_size": 1,
+				"max_concurrency": 1,
 				"max_retries": 3,
 				"dead_letter_queue": "research-dlq"
 			}
@@ -39,6 +40,8 @@
 	// `d1_databases`, `queues` or the deploy silently drops them. Queues are
 	// account-global single-consumer, so dev/prod queue + DLQ names must differ (design §6.2).
 	// `max_batch_size: 1` is load-bearing — exactly one message per queue() invocation (G14).
+	// `max_concurrency: 1` is load-bearing too — unset, the platform runs many invocations at once, and the
+	// count-at-commit quota (GATE-2) and per-host politeness (G14) both assume a single consumer.
 	// The DLQ is inferred from `dead_letter_queue`, NEVER a separate binding (contract §2.6).
 	// D1 ids are PLACEHOLDERS until Sam provisions; the id MUST match the app worker per env (CC-10).
 	"env": {
@@ -53,7 +56,7 @@
 			"queues": {
 				"producers": [{ "binding": "RESEARCH_QUEUE", "queue": "research-dev" }],
 				"consumers": [
-					{ "queue": "research-dev", "max_batch_size": 1, "max_retries": 3, "dead_letter_queue": "research-dlq-dev" }
+					{ "queue": "research-dev", "max_batch_size": 1, "max_concurrency": 1, "max_retries": 3, "dead_letter_queue": "research-dlq-dev" }
 				]
 			}
 		},
@@ -75,7 +78,7 @@
 			"queues": {
 				"producers": [{ "binding": "RESEARCH_QUEUE", "queue": "research" }],
 				"consumers": [
-					{ "queue": "research", "max_batch_size": 1, "max_retries": 3, "dead_letter_queue": "research-dlq" }
+					{ "queue": "research", "max_batch_size": 1, "max_concurrency": 1, "max_retries": 3, "dead_letter_queue": "research-dlq" }
 				]
 			}
 		}
