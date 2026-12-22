@@ -1,5 +1,6 @@
 // ABOUTME: Article view (server component) — renders a page's persisted stale candidates with the rust stale marker.
 // ABOUTME: Eligibility badge + deterministic explanation per candidate; each candidate links to its research worksheet.
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
@@ -12,6 +13,13 @@ import { StaleSentence } from "@/app/worksheet/components/StaleSentence";
 import { wikipediaArticleUrl, wikipediaSectionUrl } from "@/wikipedia/article-url";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const pageId = Number((await params).id);
+  if (!Number.isInteger(pageId) || pageId <= 0) return { title: "Page not found" };
+  const article = await getArticleByPageId(d1Executor(getCloudflareContext().env.DB), pageId);
+  return article === null ? { title: "Page not found" } : { title: article.title };
+}
 
 export default async function ArticlePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

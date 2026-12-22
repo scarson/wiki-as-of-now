@@ -1,8 +1,10 @@
 // ABOUTME: Research worksheet page (server component) — assembles the WorksheetView and renders the compliance loop.
 // ABOUTME: Claim + stale marker, honesty banner, revision-drift flag, evidence cards, G5 gate, snippet assembler, G12 disclosure.
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { d1Executor } from "@/db/client";
+import { getCandidateById } from "@/db/candidate-lookup";
 import { loadWorksheetView } from "@/worksheet/load-worksheet-view";
 import { wikipediaArticleUrl, wikipediaSectionUrl } from "@/wikipedia/article-url";
 import { StaleSentence } from "@/app/worksheet/components/StaleSentence";
@@ -10,6 +12,13 @@ import { HonestyBanner } from "@/app/worksheet/components/HonestyBanner";
 import { WorksheetClient } from "@/app/worksheet/components/WorksheetClient";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ candidateId: string }> }): Promise<Metadata> {
+  const id = Number((await params).candidateId);
+  if (!Number.isInteger(id) || id <= 0) return { title: "Page not found" };
+  const candidate = await getCandidateById(d1Executor(getCloudflareContext().env.DB), id);
+  return candidate === null ? { title: "Page not found" } : { title: `Worksheet: ${candidate.articleTitle}` };
+}
 
 export default async function WorksheetPage({ params }: { params: Promise<{ candidateId: string }> }) {
   const { candidateId } = await params;

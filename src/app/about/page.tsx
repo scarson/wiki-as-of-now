@@ -1,10 +1,13 @@
 // ABOUTME: Public About/compliance page — renders the human-authored aboutContent() constants (G1).
 // ABOUTME: No model prose: server-renders static content from the compliance contract; links the canonical doc + repo.
+import type { Metadata } from "next";
 import Link from "next/link";
 import { aboutContent } from "@/about/compliance-content";
 import { AbuseReportForm } from "./AbuseReportForm";
 
 export const dynamic = "force-static";
+
+export const metadata: Metadata = { title: "About" };
 
 export default function AboutPage() {
   const c = aboutContent();

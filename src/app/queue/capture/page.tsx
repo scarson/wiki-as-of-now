@@ -1,8 +1,11 @@
 // ABOUTME: Ad-hoc capture page — wraps the CaptureForm client component in the dark-archival page shell.
 // ABOUTME: Drop a Wikipedia title or URL into the queue (reuses lookupAndPersist via /api/queue/capture).
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { CaptureForm } from "./CaptureForm";
+
+export const metadata: Metadata = { title: "Capture an article" };
 
 export default function CapturePage() {
   return (

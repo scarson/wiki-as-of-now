@@ -27,7 +27,7 @@ const sourceSerif = Source_Serif_4({
 });
 
 export const metadata: Metadata = {
-	title: "WikiAsOfNow",
+	title: { default: "WikiAsOfNow", template: "%s · WikiAsOfNow" },
 	description: "Find stale time-bound claims in Wikipedia articles with a deterministic detector.",
 };
 

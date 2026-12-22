@@ -1,8 +1,11 @@
 // ABOUTME: /privacy — renders the authoritative docs/policy/privacy-policy.md (inlined at build via next.config
 // ABOUTME: env) with markdown-to-jsx. Single source of truth is the markdown file; no runtime filesystem read.
+import type { Metadata } from "next";
 import Markdown from "markdown-to-jsx";
 
 export const dynamic = "force-static";
+
+export const metadata: Metadata = { title: "Privacy" };
 
 export default function PrivacyPage() {
   // Inlined at build by next.config.ts (env.PRIVACY_POLICY_MD ← docs/policy/privacy-policy.md).
