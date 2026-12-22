@@ -9,6 +9,7 @@ import { makeAuditLog } from "../../src/db/audit-log";
 import type { FetchLike } from "../../src/ingest/wikimedia";
 import { freshTestExecutor } from "../helpers/db";
 import { GATE_VERSION } from "../../src/safelane/eligibility";
+import { evaluatePersistedEligibility } from "../../src/safelane/persisted-eligibility";
 import type { SqlExecutor } from "../../src/db/client";
 
 const PAGE_ID = 60758751;
@@ -194,6 +195,30 @@ describe("getEasyWinLane", () => {
     expect(audits).toHaveLength(1);
     expect(audits[0].payload).toMatchObject({ pageId: PAGE_ID, outcome: "demoted" });
     expect((audits[0].payload as { reasons: string[] }).reasons).toContain("identity_mismatch");
+  });
+
+  it("prunes the verdict on an identity mismatch, so the page frees its lane slot and stays closed to research", async () => {
+    const exec = freshTestExecutor();
+    await seedEasyWin(exec);
+    let fetches = 0;
+    const reboundFetch: FetchLike = async () => {
+      fetches += 1;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => envelope({ pageId: PAGE_ID + 1, title: "Artemis program", revisionId: REVISION_ID + 7 }),
+      };
+    };
+
+    await getEasyWinLane(exec, { fetchFn: reboundFetch, now: NOW });
+    const second = await getEasyWinLane(exec, { fetchFn: reboundFetch, now: NOW });
+
+    expect(fetches).toBe(1);
+    expect(second.summary).toEqual({ considered: 0, surfaced: 0, deferred: 0, skipped: [] });
+    expect(await evaluatePersistedEligibility(exec, PAGE_ID, REVISION_ID)).toEqual({
+      eligibility: "human_only",
+      reasons: ["no_verdict"],
+    });
   });
 
   it("EXCLUDES a page whose re-fetch is a newer revision (revision drift), prunes the stale verdict, leaves articles.revision_id unchanged", async () => {

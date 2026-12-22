@@ -74,7 +74,10 @@ async function revalidate(db: SqlExecutor, pageId: number, storedRev: StoredArti
   }
 
   // Identity assertion (fail-closed): a rename/redirect rebound the title to a DIFFERENT page → never surface.
+  // The stored title no longer leads to this page, so prune its verdict as for a gone page: Stage-1 stops
+  // re-selecting it, and the enqueue gate reads "no_verdict" → human_only.
   if (fetched.pageId !== pageId) {
+    await deleteVerdict(db, pageId, storedRev.revisionId, GATE_VERSION);
     await audit("human_only", ["identity_mismatch"], fetched.revisionId, "demoted");
     return { outcome: "demoted" };
   }

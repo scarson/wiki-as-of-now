@@ -25,7 +25,7 @@ export async function upsertVerdict(db: SqlExecutor, v: VerdictRecord): Promise<
 }
 
 /** Removes a single verdict row. The lane prunes a stale (page, old_revision) verdict on
- *  revision_drift/article_gone so Stage-1 stops re-selecting a page that can no longer surface,
+ *  revision_drift/article_gone/identity_mismatch so Stage-1 stops re-selecting a page that can no longer surface,
  *  until a fresh lookup re-records it (R3-F8 self-heal). The audit log is append-only; the verdict
  *  table is mutable cache/history, so deleting here is allowed. */
 export async function deleteVerdict(db: SqlExecutor, pageId: number, revisionId: number, gateVersion: string): Promise<void> {
