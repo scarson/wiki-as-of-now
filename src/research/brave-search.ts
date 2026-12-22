@@ -1,12 +1,12 @@
 // ABOUTME: Brave Search API client (gated on BRAVE_API_KEY) — query → ranked REAL URLs.
-// ABOUTME: Retains ONLY result URLs (never Brave titles/snippets). Result-storage ToS posture + accepted-risk decision: docs/design/2026-06-21-brave-vs-tavily-search-backend-research.md §4. Transport failure → ProviderUnavailableError.
+// ABOUTME: Retains ONLY result URLs (never Brave titles/snippets). Result-storage ToS posture + accepted-risk decision: docs/design/2026-06-21-brave-vs-tavily-search-backend-research.md §4. Transport failure, timeout or an unusable body → ProviderUnavailableError.
 import { ProviderUnavailableError } from "./provider";
 import { MODEL_CONFIG } from "./model-config";
 import type { SearchProvider, SearchHit } from "./search-provider";
 
 const BRAVE_ENDPOINT = "https://api.search.brave.com/res/v1/web/search";
 
-type BraveFetch = (url: string, init: { headers: Record<string, string> }) => Promise<{
+type BraveFetch = (url: string, init: { headers: Record<string, string>; signal: AbortSignal }) => Promise<{
   ok: boolean; status: number; json(): Promise<unknown>;
 }>;
 
@@ -23,10 +23,27 @@ export class BraveSearchProvider implements SearchProvider {
   async search(query: string): Promise<SearchHit[]> {
     // URLSearchParams encodes spaces as `+` (application/x-www-form-urlencoded); Brave accepts both `+` and %20.
     const url = `${BRAVE_ENDPOINT}?${new URLSearchParams({ q: query, count: String(MODEL_CONFIG.braveCount) }).toString()}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), MODEL_CONFIG.searchTimeoutMs);
+    let results: { url?: unknown }[];
+    try {
+      results = await this.fetchResults(url, controller.signal);
+    } finally {
+      clearTimeout(timer);
+    }
+    // Retain ONLY the url — never title/description (ToS §3.2).
+    return results
+      .map((r) => r.url)
+      .filter((u): u is string => typeof u === "string" && u.length > 0)
+      .map((url) => ({ url }));
+  }
+
+  private async fetchResults(url: string, signal: AbortSignal): Promise<{ url?: unknown }[]> {
     let res: Awaited<ReturnType<BraveFetch>>;
     try {
       res = await this.fetchFn(url, {
         headers: { Accept: "application/json", "X-Subscription-Token": this.apiKey },
+        signal,
       });
     } catch (e) {
       // Codes-only observability (G13): the stage, a fixed code, and the error CLASS name —
@@ -41,12 +58,16 @@ export class BraveSearchProvider implements SearchProvider {
       console.warn("research.search.failed", { status: res.status });
       throw new ProviderUnavailableError(`brave search http ${res.status}`);
     }
-    const body = (await res.json()) as { web?: { results?: { url?: unknown }[] } };
-    const results = body.web?.results ?? [];
-    // Retain ONLY the url — never title/description (ToS §3.2).
-    return results
-      .map((r) => r.url)
-      .filter((u): u is string => typeof u === "string" && u.length > 0)
-      .map((url) => ({ url }));
+    let body: { web?: { results?: { url?: unknown }[] } } | null;
+    try {
+      body = (await res.json()) as typeof body;
+    } catch {
+      body = null;
+    }
+    if (body === null) {
+      console.warn("research.search.failed", { status: "invalid_body" });
+      throw new ProviderUnavailableError("brave search returned an unusable body");
+    }
+    return body.web?.results ?? [];
   }
 }
