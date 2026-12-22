@@ -53,6 +53,7 @@ function markerPosition(sentence: string, marker: string): number {
 function isIncidental(sentence: string, markerIndex: number, occ: YearOccurrence): boolean {
   if (isLeadingDatelineYear(sentence, occ)) return false; // §2.2 — defer to suppress Rule 1
   return (
+    isBeforeLeadingDateline(sentence, occ) ||
     isAsOfDate(sentence, occ) ||
     isPastEventDate(sentence, markerIndex, occ) ||
     isCrossClauseAside(sentence, markerIndex, occ) ||
@@ -72,6 +73,17 @@ function isLeadingDatelineYear(sentence: string, occ: YearOccurrence): boolean {
   // DATELINE_REGEX is anchored (^) and captures the frame year in group 1.
   const yearStart = m.index + m[0].lastIndexOf(m[1]);
   return occ.start === yearStart;
+}
+
+/**
+ * True when `occ` is earlier than the sentence-initial dateline year. A sentence
+ * set in 2021 ("In December 2021, … had invested since 2011 …") can only point
+ * backwards at 2011, so 2011 must not displace the dateline as the anchor and
+ * slip past suppress.ts Rule 1.
+ */
+function isBeforeLeadingDateline(sentence: string, occ: YearOccurrence): boolean {
+  const m = DATELINE_REGEX.exec(sentence);
+  return m !== null && occ.value < Number(m[1]);
 }
 
 /** An "as of <date>" frame running up to the year ("as of 2024", "as of early May 2021"). */
@@ -126,12 +138,15 @@ const CLAUSE_BOUNDARY = /[,;—]|\b(?:which|who|that|where)\b/i;
 
 /**
  * A non-leading dateline frame ("… km. In 2017, …"): a sentence-period followed
- * by an In/By/During/On/As-of frame immediately before the year. The two-sentence
+ * by an In/By/During/On/As-of date frame running up to the year. The two-sentence
  * unit the parser merged dates a SEPARATE trailing clause to that year; the period
  * is the clause boundary. Distinct from the protected sentence-INITIAL dateline
  * (§2.2), which `isLeadingDatelineYear` keeps eligible.
  */
-const NONLEADING_DATELINE = /[.]\s+(?:In|By|During|On|As of)\s+$/i;
+const NONLEADING_DATELINE = new RegExp(
+  `[.]\\s+(?:In|By|During|On|As of)\\s+(?:${DATELINE_DATE_TOKEN}){0,3}$`,
+  "i"
+);
 
 /**
  * Subordinating conjunctions that open a leading status clause ("Though tunneling

@@ -380,3 +380,40 @@ describe("governedYears — dated past event before the marker", () => {
     expect(governedYears("Boeing plans to have the line opened in 2024", "plans to", [2024])).toEqual([2024]);
   });
 });
+
+describe("governedYears — years earlier than a leading dateline", () => {
+  it("DROPS a year earlier than the leading dateline, leaving the dateline to anchor", () => {
+    expect(
+      governedYears(
+        "In December 2021, the Fluor Corporation reported that it had invested $600 million since 2011, and that NuScale was expected to go public in 2022",
+        "expected to",
+        [2021, 2011, 2022]
+      )
+    ).toEqual([2021, 2022]);
+  });
+  it("DROPS it when the dateline year itself is not past", () => {
+    expect(
+      governedYears(
+        "As of February 2026, the bridge is complete, with officials stating in October 2025 that it will not open yet",
+        "will",
+        [2025]
+      )
+    ).toEqual([]);
+  });
+  it("KEEPS years later than the dateline", () => {
+    expect(governedYears("In 2015, X is expected to deliver in 2020", "is expected to", [2015, 2020])).toEqual([
+      2015, 2020,
+    ]);
+  });
+});
+
+describe("governedYears — non-leading full-date dateline", () => {
+  it("DROPS the year of a trailing sentence that opens with a month or full date", () => {
+    expect(
+      governedYears("The line is expected to reach 12 km. In March 2017, work began.", "is expected to", [2017])
+    ).toEqual([]);
+    expect(
+      governedYears("The ship will carry a 45 naval gun. On 26 March 2024, a contract was let.", "will", [2024])
+    ).toEqual([]);
+  });
+});
