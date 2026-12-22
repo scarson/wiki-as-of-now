@@ -55,4 +55,9 @@ describe("markers + years", () => {
     expect(findExpectationMarkers("The launch is scheduled for early 2020")).toContain("scheduled for"); // present tense
     expect(findExpectationMarkers("rescheduled for a later slot")).toEqual([]); // 'scheduled for' inside 'rescheduled for'
   });
+  it("detects 'planned for' without false-matching a word boundary", () => {
+    expect(findExpectationMarkers("The first flight is planned for 2024")).toContain("planned for"); // present tense
+    expect(findExpectationMarkers("Its opening was planned for late 2020")).toContain("planned for"); // past tense
+    expect(findExpectationMarkers("unplanned for the most part")).toEqual([]); // 'planned for' inside 'unplanned for'
+  });
 });

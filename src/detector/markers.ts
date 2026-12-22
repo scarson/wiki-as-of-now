@@ -23,6 +23,7 @@ export const MARKER_STRENGTH: Record<string, number> = {
   "aims to": 1,
   "anticipated": 1,
   "to be completed by": 2,
+  "planned for": 2,
   "will": 1,
 };
 
