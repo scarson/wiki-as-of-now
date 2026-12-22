@@ -57,6 +57,13 @@ export function hasPlaceholderResidue(query: string): boolean {
 }
 
 /**
+ * Shortest passage piece treated as an assertion. Splitting on ". " also cuts after abbreviations, so
+ * "U.S. Army officials…" yields the piece "U.S."; names and abbreviations that short are ordinary
+ * retrieval terms, not an answer lifted from the article.
+ */
+const MIN_ECHO_WORDS = 4;
+
+/**
  * True when a query contains a full sentence of the claim's surrounding passage — an
  * assertion lifted from the article that presupposes the answer, the same neutrality
  * violation as restating the claim (which the claim-echo rule covers). Keyword fragments
@@ -70,7 +77,7 @@ export function echoesContextSentence(query: string, surroundingText: string | u
     .split(/(?<=[.!?])\s+/)
     .some((sentence) => {
       const sNorm = collapseWs(sentence);
-      return sNorm.length > 0 && qNorm.includes(sNorm);
+      return sNorm.split(" ").length >= MIN_ECHO_WORDS && qNorm.includes(sNorm);
     });
 }
 
