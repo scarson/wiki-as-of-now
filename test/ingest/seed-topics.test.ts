@@ -120,6 +120,18 @@ describe("seed-topics", () => {
   });
 });
 
+describe("getOrRefreshSeedList — unknown topics", () => {
+  it("reports not_found without a fetch, including for names every object inherits", async () => {
+    const fetchCategoryMembers = async (): Promise<never> => { throw new Error("must not fetch"); };
+    for (const topic of ["bogus", "constructor", "toString", "__proto__"]) {
+      const read = await getOrRefreshSeedList(freshTestExecutor(), topic, {
+        now: new Date(), fetchCategoryMembers, fetchPageviewCount: async () => 0,
+      });
+      expect(read).toEqual({ state: "not_found" });
+    }
+  });
+});
+
 describe("getOrRefreshSeedList — failed refresh", () => {
   const TOPIC = "military-procurement";
   const members = async () => ["Alpha", "Beta"].map((title, i) => ({ pageId: i + 1, title }));

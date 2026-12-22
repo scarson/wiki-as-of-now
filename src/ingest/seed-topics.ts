@@ -27,6 +27,11 @@ export const SEED_TOPICS: Record<string, SeedTopic> = {
   },
 };
 
+/** The topic for a slug taken from a URL. Own keys only, so "constructor" is not a topic. */
+function seedTopic(slug: string): SeedTopic | undefined {
+  return Object.hasOwn(SEED_TOPICS, slug) ? SEED_TOPICS[slug] : undefined;
+}
+
 export interface BuildSeedListDeps {
   now: Date;
   fetchCategoryMembers: (category: string) => Promise<CategoryMember[]>;
@@ -38,7 +43,7 @@ export async function buildSeedList(
   topicSlug: string,
   deps: BuildSeedListDeps
 ): Promise<{ entryCount: number }> {
-  const topic = SEED_TOPICS[topicSlug];
+  const topic = seedTopic(topicSlug);
   if (!topic) throw new Error(`unknown seed topic: ${topicSlug}`);
   const window = pageviewWindow(deps.now);
 
@@ -93,7 +98,7 @@ export async function getOrRefreshSeedList(
   topicSlug: string,
   deps: BuildSeedListDeps
 ): Promise<SeedListRead> {
-  if (!SEED_TOPICS[topicSlug]) return { state: "not_found" };
+  if (!seedTopic(topicSlug)) return { state: "not_found" };
   const existing = await getSeedListWithEntries(db, topicSlug);
   const isStale =
     existing.state !== "found" ||
