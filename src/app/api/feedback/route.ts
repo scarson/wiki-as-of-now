@@ -16,7 +16,7 @@ const HEX64 = /^[0-9a-f]{64}$/;
 export async function POST(request: Request): Promise<Response> {
   let body: { outcome?: string; claimKey?: string };
   try {
-    body = (await request.json()) as { outcome?: string; claimKey?: string };
+    body = ((await request.json()) ?? {}) as { outcome?: string; claimKey?: string };
   } catch {
     return json({ error: "Body must be JSON" }, 400);
   }
