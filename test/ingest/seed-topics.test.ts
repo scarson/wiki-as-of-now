@@ -1,8 +1,9 @@
 // ABOUTME: Tests for the two launch topics + buildSeedList — fixtures for network, real D1 for persistence.
 // ABOUTME: Verifies dedup-by-pageId, ranking order, window snapshot, and persisted round-trip.
 import { describe, it, expect } from "vitest";
-import { freshTestExecutor } from "../helpers/db";
-import { SEED_TOPICS, buildSeedList } from "../../src/ingest/seed-topics";
+import { freshTestDb, freshTestExecutor } from "../helpers/db";
+import { betterSqliteExecutor } from "../../src/db/local-db";
+import { SEED_TOPICS, buildSeedList, getOrRefreshSeedList } from "../../src/ingest/seed-topics";
 import { getSeedListWithEntries } from "../../src/db/seed-lists";
 
 describe("seed-topics", () => {
@@ -67,5 +68,51 @@ describe("seed-topics", () => {
     const read = await getSeedListWithEntries(db, "military-procurement");
     expect(read.state).toBe("found");
     if (read.state === "found") expect(read.entries).toEqual([]);
+  });
+
+  it("buildSeedList leaves the stored list untouched when an entry insert fails partway", async () => {
+    const raw = freshTestDb();
+    const db = betterSqliteExecutor(raw);
+    const members = (names: string[]) => names.map((title, i) => ({ pageId: i + 1, title }));
+    await buildSeedList(db, "military-procurement", {
+      now: new Date("2026-06-01T12:00:00Z"),
+      fetchCategoryMembers: async () => members(["Alpha", "Beta"]),
+      fetchPageviewCount: async () => 10,
+    });
+    const before = await getSeedListWithEntries(db, "military-procurement");
+
+    raw.exec(
+      "CREATE TRIGGER fail_third_entry BEFORE INSERT ON seed_list_entries WHEN NEW.rank = 3 " +
+        "BEGIN SELECT RAISE(ABORT, 'injected insert failure'); END"
+    );
+    await expect(
+      buildSeedList(db, "military-procurement", {
+        now: new Date("2026-06-13T12:00:00Z"),
+        fetchCategoryMembers: async () => members(["Gamma", "Delta", "Epsilon", "Zeta"]),
+        fetchPageviewCount: async () => 20,
+      })
+    ).rejects.toThrow("injected insert failure");
+
+    expect(await getSeedListWithEntries(db, "military-procurement")).toEqual(before);
+  });
+
+  it("two simultaneous first requests both succeed and leave one complete list", async () => {
+    const db = freshTestExecutor();
+    const deps = {
+      now: new Date("2026-06-13T12:00:00Z"),
+      fetchCategoryMembers: async () => ["Alpha", "Beta", "Gamma"].map((title, i) => ({ pageId: i + 1, title })),
+      fetchPageviewCount: async () => 10,
+    };
+    const reads = await Promise.all([
+      getOrRefreshSeedList(db, "military-procurement", deps),
+      getOrRefreshSeedList(db, "military-procurement", deps),
+    ]);
+    for (const read of reads) {
+      expect(read.state).toBe("found");
+      if (read.state === "found") {
+        expect(read.list.entryCount).toBe(3);
+        expect(read.entries.map((e) => e.articleTitle)).toEqual(["Alpha", "Beta", "Gamma"]);
+      }
+    }
   });
 });

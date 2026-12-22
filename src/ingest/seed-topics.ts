@@ -1,7 +1,7 @@
 // ABOUTME: The two v1 launch topics (category seed sets) + buildSeedList: members→counts→rank→persist.
 // ABOUTME: Sequential pageview fetch (G14); deps injected so tests use fixtures, prod wires live clients.
 import type { SqlExecutor } from "../db/client";
-import { upsertSeedList, replaceSeedListEntries, getSeedListWithEntries, type SeedListRead } from "../db/seed-lists";
+import { saveSeedList, getSeedListWithEntries, type SeedListRead } from "../db/seed-lists";
 import { pageviewWindow, rankByPageviews } from "./pageviews";
 import type { CategoryMember } from "./category-members";
 
@@ -57,17 +57,16 @@ export async function buildSeedList(
   }
 
   const ranked = rankByPageviews(rankable);
-  await upsertSeedList(db, {
-    topic: topic.slug,
-    title: topic.title,
-    refreshedAt: deps.now.toISOString(),
-    windowStart: window.start,
-    windowEnd: window.end,
-    entryCount: ranked.length,
-  });
-  await replaceSeedListEntries(
+  await saveSeedList(
     db,
-    topic.slug,
+    {
+      topic: topic.slug,
+      title: topic.title,
+      refreshedAt: deps.now.toISOString(),
+      windowStart: window.start,
+      windowEnd: window.end,
+      entryCount: ranked.length,
+    },
     ranked.map((r) => ({
       topic: topic.slug,
       rank: r.rank,
