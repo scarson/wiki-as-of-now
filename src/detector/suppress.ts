@@ -45,6 +45,14 @@ const RESOLUTION_REGEX =
   /\b(?:later|subsequently|ultimately)\s+(?:was\s+|were\s+|been\s+)?(?:completed|cancell?ed|abandoned|withdrawn|terminated|scrapped|halted|shelved|delivered|finished|resolved|retired|decommissioned|dropped|suspended|postponed|delayed|moved|pushed|slipped|revised|rescheduled|deferred)\b/i;
 
 /**
+ * A contrast ("but", "however") that reports a delay or cancellation, within one
+ * clause. Words that make the setback hypothetical, absent, or still ahead stop
+ * the match ("but could be delayed", "but no delays were reported").
+ */
+const SETBACK_REGEX =
+  /\b(?:but|however)\b(?:(?!\b(?:may|might|could|would|can|should|will|if|no)\b)[^.;]){0,100}?\b(?:delays|delayed|postponed|cancell?ed|scrapped|scrubbed|abandoned|shelved|pushed back|moved to (?:\w+ )?(?:19|20)\d\d)\b/i;
+
+/**
  * Past-tense verbs that report a statement ("announced", "said"). A date attached to
  * one is the date of the statement, whichever side of the verb it stands on.
  */
@@ -157,6 +165,17 @@ export function suppressionScore(sentence: string, year: number): number {
     "i"
   );
   if (attributionRegex.test(sentence)) {
+    rulesHit++;
+  }
+
+  // Rule 5 — contrasted setback.
+  // Fires when a claim is followed in the same sentence by a contrast reporting
+  // that it was delayed or cancelled (SETBACK_REGEX), i.e. the article already
+  // records what became of it ("was planned to enter service in 2011 but was
+  // delayed until October 2013"). The marker must come first: after "was delayed,
+  // but is scheduled for 2025" the claim is the live one.
+  const setback = SETBACK_REGEX.exec(sentence);
+  if (setback && findExpectationMarkers(sentence.slice(0, setback.index)).length > 0) {
     rulesHit++;
   }
 

@@ -87,6 +87,25 @@ describe("suppression", () => {
     // A past verb elsewhere in the sentence still attributes, even beside a forward passive.
     expect(suppressionScore("Reuters reported in 2022 that the ship is to be ordered and will be large.", 2022)).toBeGreaterThan(0);
   });
+  it("suppresses a claim the same sentence says was delayed or cancelled", () => {
+    expect(suppressionScore("Archer was planned to enter service in 2011 but was delayed until October 2013.", 2011)).toBeGreaterThan(0);
+    expect(suppressionScore("The prototype was expected to fly in 2015; however, delivery was delayed again until 2018.", 2015)).toBeGreaterThan(0);
+    expect(suppressionScore("The launch was scheduled for August 24, 2025, but was scrubbed shortly before liftoff.", 2025)).toBeGreaterThan(0);
+    expect(suppressionScore("The module was planned to be the SQS-62, but the Navy canceled it in 2022.", 2022)).toBeGreaterThan(0);
+    expect(suppressionScore("The first launch was initially scheduled for 2019 but faced multiple delays.", 2019)).toBeGreaterThan(0);
+  });
+  it("does not suppress a claim that is live after a delay, or only at risk of one", () => {
+    // The delay comes before the claim: the claim is the rescheduled, live date.
+    expect(suppressionScore("The launch was delayed, but is scheduled for May 2025.", 2025)).toBe(0);
+    // The delay is a possibility, not an outcome.
+    expect(suppressionScore("The line is expected to open in 2022, but could be delayed.", 2022)).toBe(0);
+    expect(suppressionScore("The line is expected to open in 2022, but no delays were reported.", 2022)).toBe(0);
+    // "moved to" counts only for a date.
+    expect(suppressionScore("The plant is expected to open in 2022, but its owner moved to Texas.", 2022)).toBe(0);
+    expect(suppressionScore("A sale was planned to close in 2021 but was moved to 2022.", 2021)).toBeGreaterThan(0);
+    // No contrast: the delay is background to a claim still asserted.
+    expect(suppressionScore("The line is expected to open in 2022 after it was delayed by floods.", 2022)).toBe(0);
+  });
   it("covers more speech verbs in attribution and schedule-change verbs in resolution", () => {
     // Rule 4: 'claimed/predicted' are reporting verbs (policy/biomedical prose).
     expect(suppressionScore("Avalere claimed in July 2022 that revenue would be lost and the program will end.", 2022)).toBeGreaterThan(0);
