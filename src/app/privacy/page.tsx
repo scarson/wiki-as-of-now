@@ -19,7 +19,7 @@ export default function PrivacyPage() {
         h2: { props: { className: "font-serif text-lg font-medium text-ink-white mt-8 mb-3" } },
         p:  { props: { className: "mt-3 text-dust-gray" } },
         ul: { props: { className: "mt-2 list-disc space-y-1 pl-5 text-dust-gray" } },
-        a:  { props: { className: "text-iron-gall underline-offset-2 hover:underline" } },
+        a:  { props: { className: "text-iron-gall underline underline-offset-2" } },
       } }}>{md}</Markdown>
     </main>
   );

@@ -49,6 +49,14 @@ body {
 	background: var(--background);
 	color: var(--foreground);
 	font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+	/* Long article titles and section names wrap instead of widening the page. */
+	overflow-wrap: break-word;
+}
+
+/* Placeholders sit at the Dust Gray floor so they meet 4.5:1 (DESIGN.md §5 Inputs). */
+::placeholder {
+	color: var(--dust-gray);
+	opacity: 1;
 }
 
 /* The only permitted shadow-like treatment: a functional iron-gall focus ring

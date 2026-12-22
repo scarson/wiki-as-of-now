@@ -1,7 +1,7 @@
 // ABOUTME: Global nav auth chip — reserved-width unknown state, browseModeLabel + Sign in when anonymous, label +
 // ABOUTME: sign-out + delete-account confirm when authenticated. One op state so the two actions never overlap.
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useBrowseAuthState } from "@/app/auth-state";
 import { browseModeLabel } from "@/app/browse-mode";
@@ -16,10 +16,24 @@ export function NavAuthChip() {
   const [confirming, setConfirming] = useState(false);
   const [deleteFailed, setDeleteFailed] = useState(false);
 
+  // Opening and cancelling the confirmation each remove the button that was pressed; keep focus in the chip.
+  const deleteButton = useRef<HTMLButtonElement>(null);
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  const confirmToggled = useRef(false);
+  useEffect(() => {
+    if (!confirmToggled.current) return;
+    confirmToggled.current = false;
+    (confirming ? cancelButton : deleteButton).current?.focus();
+  }, [confirming]);
+
   // Reserve width so the nav doesn't shift when the fetch resolves (widest resolved
   // state is the authenticated row: label + Sign out + Delete account).
   if (status === "unknown") {
-    return <span className="ml-auto inline-block w-64" aria-hidden="true" />;
+    return (
+      <span className="ml-auto inline-block w-64 text-sm" aria-hidden="true">
+        {"\u00a0"}
+      </span>
+    );
   }
 
   if (status === "anonymous") {
@@ -72,7 +86,7 @@ export function NavAuthChip() {
   }
 
   return (
-    <div className="ml-auto flex items-center gap-3 text-sm">
+    <div className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
       <span className="text-dust-gray">{browseModeLabel(status)}</span>
       <button
         type="button"
@@ -84,8 +98,10 @@ export function NavAuthChip() {
       </button>
       {!confirming ? (
         <button
+          ref={deleteButton}
           type="button"
           onClick={() => {
+            confirmToggled.current = true;
             setConfirming(true);
             setDeleteFailed(false);
           }}
@@ -95,7 +111,7 @@ export function NavAuthChip() {
           Delete account
         </button>
       ) : (
-        <span className="flex items-center gap-2">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="text-dust-gray">Permanently delete your account?</span>
           <button
             type="button"
@@ -106,8 +122,10 @@ export function NavAuthChip() {
             {op === "delete" ? "Deleting…" : "Delete"}
           </button>
           <button
+            ref={cancelButton}
             type="button"
             onClick={() => {
+              confirmToggled.current = true;
               setConfirming(false);
               setDeleteFailed(false);
             }}

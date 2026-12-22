@@ -93,7 +93,7 @@ export default function Home() {
           ) : (
             <>
               Browsing as a guest — detected claims are open to read.{" "}
-              <a href="/api/auth/google" className="text-iron-gall underline-offset-2 hover:underline">
+              <a href="/api/auth/google" className="text-iron-gall underline underline-offset-2">
                 Sign in
               </a>{" "}
               to request research on a claim.
