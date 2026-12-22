@@ -41,6 +41,12 @@ describe("suppression", () => {
     // ("plans to procure") must survive. The month slot must not match the filler word "the".
     expect(suppressionScore("In the 2008 budget, the Navy plans to procure 14 ships.", 2008)).toBe(0);
   });
+  it("suppresses hyphenated qualifier datelines (mid-2024)", () => {
+    expect(suppressionScore("By mid-2024, the first machine was scheduled to begin digging in 2025.", 2024)).toBeGreaterThan(0);
+    expect(suppressionScore("In mid-March 2019, the Army planned to downselect.", 2019)).toBeGreaterThan(0);
+    // Rule 4 shares the date token: a hyphenated date still attributes the statement.
+    expect(suppressionScore("The group said in mid-2022 that the rule will apply.", 2022)).toBeGreaterThan(0);
+  });
   it("only treats later/subsequently/ultimately as resolution when a resolution verb follows", () => {
     // Resolution narration — the claim was resolved nearby; suppress.
     expect(suppressionScore("The merger, later completed, was expected to close in 2018.", 2018)).toBeGreaterThan(0);

@@ -6,15 +6,16 @@ import { findExpectationMarkers } from "./markers";
  * A single "date-ish" token that can legitimately sit between a leading frame
  * word and the year: a day number (1–2 digits), a month name (full or common
  * abbreviation), or a loose qualifier (early/late/mid), each optionally trailed
- * by a `.`/`,` and required whitespace. Allowing a small, bounded run of these
+ * by a `.`/`,` and required whitespace; a qualifier may instead be hyphenated to
+ * what it qualifies ("mid-2024", "mid-March"). Allowing a small, bounded run of these
  * lets the dateline frame absorb full dates ("On 30 August 2018", "On April 6,
  * 2009") and month datelines ("In March 2013", "In early 2007") — while NOT
  * matching filler words, so "In the 2008 budget, the Navy plans to..." is left
  * alone (the forward claim survives).
  */
 const DATELINE_DATE_TOKEN =
-  "(?:\\d{1,2}|January|February|March|April|May|June|July|August|September|October|November|December|" +
-  "Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept|Sep|Oct|Nov|Dec|early|late|mid)\\.?,?\\s+";
+  "(?:(?:\\d{1,2}|January|February|March|April|May|June|July|August|September|October|November|December|" +
+  "Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept|Sep|Oct|Nov|Dec|early|late|mid)\\.?,?\\s+|(?:early|late|mid)-)";
 
 /**
  * A sentence-initial temporal frame: In/By/During/As of/On + up to three
