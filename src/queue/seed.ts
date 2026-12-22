@@ -14,10 +14,9 @@ import type { ResearchMessage } from "./research-jobs";
  * Absorbs the shrinkage from SQL DISTINCT non-dedup and the in-memory claimKey/packed-skip
  * filters so the final set can still reach the requested `limit` after both filter passes.
  *
- * A fixed multiplier is sufficient ONLY while no scheduled job continuously drains and
- * re-seeds the queue (once every easy-win claim for a revision is packed, seeding goes idle).
- * A continuation-cursor seeder would be required to lift that constraint
- * (see the research-queue seeder design, spec §3).
+ * A fixed multiplier suffices because the SQL already leaves out byte-identical packed claims; only
+ * NFC/NFD twins of packed claims reach the in-memory filters, so the window does not fill up as packs
+ * accumulate.
  */
 export const OVERSELECT_FACTOR = 3;
 
@@ -43,9 +42,11 @@ interface SeedRow {
  * Returns pre-built ResearchMessages for un-researched easy-win stale candidates
  * at their live revision.
  *
- * Dedup strategy (two layers):
+ * Dedup strategy (a SQL pre-filter, then two authoritative layers):
+ *  0. An anti-join on the raw claim fields leaves out claims packed at this revision. Equal raw fields
+ *     imply an equal claimKey, so it never hides an unpacked claim; it can miss an NFC/NFD twin.
  *  1. packExists(claimKey, source_revision_id) — exact match of the consumer's
- *     has() identity; never a SQL text JOIN (which would disagree after NFC fold).
+ *     has() identity, which the anti-join alone would disagree with after the NFC fold.
  *  2. In-memory claimKey Set — collapses NFC/NFD byte-variant candidate rows
  *     that SQL DISTINCT keeps separate (both fold to the same claimKey).
  *
@@ -66,6 +67,9 @@ export async function selectResearchSeeds(
       "JOIN articles a ON a.page_id = c.page_id AND c.source_revision_id = a.revision_id " +
       "JOIN eligibility_verdicts v ON v.page_id = a.page_id AND v.revision_id = a.revision_id " +
         "AND v.gate_version = ? AND v.eligibility = 'easy_win' " +
+      "LEFT JOIN research_packs p ON p.page_id = c.page_id AND p.source_revision_id = c.source_revision_id " +
+        "AND p.section_heading = c.section_heading AND p.sentence_text = c.sentence_text AND p.year = c.year " +
+      "WHERE p.claim_key IS NULL " +
       "ORDER BY c.page_id, c.section_heading, c.year, c.sentence_text " +
       "LIMIT ?"
     )

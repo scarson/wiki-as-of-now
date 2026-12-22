@@ -315,3 +315,27 @@ describe("selectResearchSeeds — all-packed page contributes nothing", () => {
     expect(results.filter(m => m.pageId === PAGE_ID)).toHaveLength(0);
   });
 });
+
+// ---------------------------------------------------------------------------
+// (h) Packed rows never crowd out unresearched ones
+// ---------------------------------------------------------------------------
+
+describe("selectResearchSeeds — packed rows do not use up the selection window", () => {
+  it("still finds the unresearched claims when far more rows than the window are already packed", async () => {
+    const exec = freshTestExecutor();
+    await seedArticle(exec, 1, 100);
+    await seedEasyWinVerdict(exec, 1, 100);
+    const sentence = (i: number) => `Phase ${String(i).padStart(3, "0")} will open by 2020.`;
+    for (let i = 0; i < 40; i++) {
+      await insertCandidate(exec, 1, "History", sentence(i), 2020, 100);
+      if (i < 35) {
+        const claimKey = await computeClaimKey(1, "History", sentence(i), 2020);
+        await insertPackIfAbsent(exec, makeTestPack({ claimKey, sentenceText: sentence(i) }));
+      }
+    }
+
+    const seeds = await selectResearchSeeds(exec, { gateVersion: GATE_VERSION, limit: 5 });
+
+    expect(seeds.map((s) => s.input.claimText)).toEqual([35, 36, 37, 38, 39].map(sentence));
+  });
+});
