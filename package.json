@@ -33,20 +33,21 @@
 		"wtf_wikipedia": "^10.4.2"
 	},
 	"devDependencies": {
-		"@cloudflare/vitest-pool-workers": "^0.16.20",
-		"@eslint/eslintrc": "^3.3.5",
-		"@tailwindcss/postcss": "^4.3.0",
+		"@cloudflare/vitest-plugin": "^1.13.0",
+		"@eslint/eslintrc": "^3",
+		"@tailwindcss/postcss": "^4",
 		"@types/better-sqlite3": "^7.6.13",
 		"@types/node": "^24.13.0",
 		"@types/react": "^19.3.4",
 		"@types/react-dom": "^19.3.0",
 		"@vitest/coverage-v8": "^4.1.12",
 		"better-sqlite3": "^12.10.0",
-		"eslint": "^9.39.4",
+		"eslint": "^9",
 		"eslint-config-next": "16.5.3",
 		"fast-check": "^4.8.0",
-		"tailwindcss": "^4.3.0",
-		"typescript": "^5.9.3",
+		"tailwindcss": "^4",
+		"typescript": "^5.7.4",
+		"vite": "^8.4.5",
 		"vitest": "^4.1.12",
 		"wrangler": "^4.176.0"
 	}
