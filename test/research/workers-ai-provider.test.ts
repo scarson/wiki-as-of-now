@@ -353,6 +353,8 @@ describe("WorkersAiResearchProvider.research (full orchestration)", () => {
     const searchesIssued = search.mock.calls.length;
     expect(searchesIssued).toBeLessThan(8);
     expect(out.usage?.braveQueryCount).toBe(searchesIssued);
+    // The recorded queries are the ones actually searched — the show-your-work page lists them as used.
+    expect(out.queries).toEqual(eightQueries.slice(0, searchesIssued));
     // perQueryHitCap × searchesIssued is the most candidates we could have collected; cap still wins.
     expect(fetchSource.mock.calls.length).toBeLessThanOrEqual(MODEL_CONFIG.perQueryHitCap * searchesIssued);
     // (b) triage prompt stays under a sane bound: maxTriagePages × perPageChars + a fixed overhead.

@@ -172,7 +172,7 @@ export class WorkersAiResearchProvider implements ResearchProvider {
       providerName: "workers-ai",
       modelVersion: MODEL_CONFIG.primaryModel, // FULL id for the mechanical-disclosure guardrail (G12)
       proposals,
-      queries,
+      queries: queries.slice(0, braveQueryCount), // only the queries actually searched
       // braveQueryCount is exact. neurons is left undefined: env.AI.run via Gemma 4 does not reliably surface
       // per-call neurons through the AiTextClient string seam, and a fabricated count would corrupt the ledger.
       // An env.AI usage figure can be wired in later (thread it through the seam) without a schema change.
