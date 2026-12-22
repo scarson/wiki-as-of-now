@@ -5,6 +5,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import type { WorksheetView } from "@/worksheet/view-types";
+import { citationTarget } from "@/worksheet/citation-source";
 import { EvidenceCard } from "./EvidenceCard";
 import { SourceOpenGate } from "./SourceOpenGate";
 import { SnippetAssembler } from "./SnippetAssembler";
@@ -17,15 +18,25 @@ interface WorksheetClientProps {
 
 export function WorksheetClient({ view, accessedDate }: WorksheetClientProps) {
   const [openedUrls, setOpenedUrls] = useState<Set<string>>(new Set());
+  const [chosenUrl, setChosenUrl] = useState<string | null>(null);
   const markOpened = (url: string) => setOpenedUrls((prev) => new Set(prev).add(url));
 
-  const openedList = view.cards.filter((c) => openedUrls.has(c.url));
-  const anyOpened = openedList.length > 0;
-  // Use the first opened source as the citation target for the assembler.
-  const citationUrl = openedList[0]?.url ?? null;
+  const citationUrl = citationTarget(openedUrls, chosenUrl);
+
+  // G6/G7 reachability: the show-your-work view (selected + dropped candidates + the LLM query log).
+  const researchLink = (
+    <Link
+      href={`/articles/${view.claim.pageId}/transparency?claimKey=${view.claimKey}`}
+      className="font-mono text-xs text-iron-gall underline-offset-2 hover:underline"
+    >
+      How this was researched →
+    </Link>
+  );
 
   if (view.cards.length === 0) {
-    return null; // no verbatim cards to act on; the honesty banner already explains why
+    // No verbatim cards to act on; the honesty banner already explains why. A pack that exists but surfaced
+    // nothing (modelVersion is set) still has dropped candidates and queries to audit.
+    return view.modelVersion === null ? null : researchLink;
   }
 
   return (
@@ -33,16 +44,11 @@ export function WorksheetClient({ view, accessedDate }: WorksheetClientProps) {
       <section className="space-y-4">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h2 className="font-serif text-lg text-ink-white">Evidence</h2>
-          {/* G6/G7 reachability: the show-your-work view (selected + dropped candidates + the LLM query log). */}
-          <Link
-            href={`/articles/${view.claim.pageId}/transparency?claimKey=${view.claimKey}`}
-            className="font-mono text-xs text-iron-gall underline-offset-2 hover:underline"
-          >
-            How this was researched →
-          </Link>
+          {researchLink}
         </div>
-        {view.cards.map((card) => (
-          <div key={card.url}>
+        {/* Keyed by position: one page can supply two quotes, so a URL does not identify a card. */}
+        {view.cards.map((card, i) => (
+          <div key={i}>
             <EvidenceCard card={card} />
             <SourceOpenGate
               claimKey={view.claimKey}
@@ -55,13 +61,19 @@ export function WorksheetClient({ view, accessedDate }: WorksheetClientProps) {
         ))}
       </section>
 
-      {anyOpened && citationUrl ? (
+      {citationUrl ? (
         <>
-          <SnippetAssembler url={citationUrl} accessedDate={accessedDate} />
+          <SnippetAssembler
+            url={citationUrl}
+            openedUrls={[...openedUrls]}
+            onChooseUrl={setChosenUrl}
+            accessedDate={accessedDate}
+          />
+          {/* The assembler builds one reference, however many sources were opened. */}
           <DisclosureSummary
             modelVersion={view.modelVersion}
             sectionHeading={view.claim.sectionHeading}
-            refCount={openedList.length}
+            refCount={1}
           />
         </>
       ) : (

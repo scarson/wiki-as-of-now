@@ -4,19 +4,22 @@
 
 import { useMemo, useState } from "react";
 import { buildRefWikitext } from "@/worksheet/ref-assembler";
+import { detailsFor, withDetail, type DetailsByUrl } from "@/worksheet/citation-source";
 
 interface SnippetAssemblerProps {
   /** A real, opened source URL the human is citing (from a verified evidence card). */
   url: string;
+  /** Every source opened so far — the only ones that may be cited (G5). */
+  openedUrls: string[];
+  onChooseUrl: (url: string) => void;
   /** Today, in ISO date form — the access date for the citation. */
   accessedDate: string;
 }
 
-export function SnippetAssembler({ url, accessedDate }: SnippetAssemblerProps) {
+export function SnippetAssembler({ url, openedUrls, onChooseUrl, accessedDate }: SnippetAssemblerProps) {
   const [sentence, setSentence] = useState("");
-  const [title, setTitle] = useState("");
-  const [publisher, setPublisher] = useState("");
-  const [publishedDate, setPublishedDate] = useState("");
+  const [detailsByUrl, setDetailsByUrl] = useState<DetailsByUrl>({});
+  const { title, publisher, publishedDate } = detailsFor(detailsByUrl, url);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
 
   // The ref is built ONLY from deterministic source metadata — NEVER from `sentence` (G1/G16).
@@ -61,12 +64,29 @@ export function SnippetAssembler({ url, accessedDate }: SnippetAssemblerProps) {
         className="mt-3 w-full rounded-md border border-hairline-gray bg-transparent px-3 py-2 text-sm text-body-gray outline-none"
       />
 
+      {openedUrls.length > 1 && (
+        <label className="mt-4 block text-xs text-dust-gray">
+          Source to cite
+          <select
+            value={url}
+            onChange={(e) => onChooseUrl(e.target.value)}
+            className="mt-1 block w-full rounded-md border border-hairline-gray bg-transparent px-3 py-2 font-mono text-xs text-body-gray outline-none"
+          >
+            {openedUrls.map((opened) => (
+              <option key={opened} value={opened} className="bg-archive-black">
+                {opened}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <label className="text-xs text-dust-gray">
           Source title
           <input
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
+            onChange={(e) => setDetailsByUrl((prev) => withDetail(prev, url, { title: e.target.value }))}
             placeholder="Title shown on the source page"
             className="mt-1 w-full rounded-md border border-hairline-gray bg-transparent px-3 py-2 text-sm text-body-gray outline-none"
           />
@@ -75,7 +95,7 @@ export function SnippetAssembler({ url, accessedDate }: SnippetAssemblerProps) {
           Publisher (optional)
           <input
             value={publisher}
-            onChange={(e) => setPublisher(e.target.value)}
+            onChange={(e) => setDetailsByUrl((prev) => withDetail(prev, url, { publisher: e.target.value }))}
             placeholder="Publishing organization"
             className="mt-1 w-full rounded-md border border-hairline-gray bg-transparent px-3 py-2 text-sm text-body-gray outline-none"
           />
@@ -84,7 +104,7 @@ export function SnippetAssembler({ url, accessedDate }: SnippetAssemblerProps) {
           Published date (optional — confirm against the source)
           <input
             value={publishedDate}
-            onChange={(e) => setPublishedDate(e.target.value)}
+            onChange={(e) => setDetailsByUrl((prev) => withDetail(prev, url, { publishedDate: e.target.value }))}
             placeholder="YYYY-MM-DD"
             className="mt-1 w-full rounded-md border border-hairline-gray bg-transparent px-3 py-2 text-sm text-body-gray outline-none"
           />
@@ -103,6 +123,9 @@ export function SnippetAssembler({ url, accessedDate }: SnippetAssemblerProps) {
       >
         {copyState === "copied" ? "Copied" : copyState === "failed" ? "Copy failed — try again" : "Copy sentence + citation"}
       </button>
+      <span role="status" className="sr-only">
+        {copyState === "copied" ? "Copied" : copyState === "failed" ? "Copy failed" : ""}
+      </span>
     </section>
   );
 }
