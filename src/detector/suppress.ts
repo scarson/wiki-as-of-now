@@ -67,13 +67,9 @@ const REPORTING_VERB =
 export const NOT_FORWARD_PASSIVE = "(?<!\\bbe\\s+(?:\\w+ly\\s+)?)";
 
 /**
- * Veto-strength penalty applied when a suppression rule fires.
- *
- * Magnitude is calibrated to out-weigh `temporalRisk` in score.ts's
- * `total = max(0, temporalRisk + futureTenseConfidence - suppression)`,
- * ensuring a fired suppression rule drops even old claims that would
- * otherwise score high. Calibrated against the Task 2.7 precision gate;
- * this value embodies the precision-over-recall design choice.
+ * Penalty reported for each suppression rule that fires. Its size carries no
+ * weight: score.ts drops a claim whenever the penalty is non-zero, which embodies
+ * the precision-over-recall design choice.
  */
 const SUPPRESSION_PENALTY = 100;
 
@@ -82,7 +78,7 @@ const SUPPRESSION_PENALTY = 100;
  *
  * Returns `SUPPRESSION_PENALTY × (number of rules that fire)`, or `0` if
  * none fire. A non-zero return signals that the sentence matches a known
- * false-positive pattern and should be down-weighted by the scorer.
+ * false-positive pattern; the scorer treats it as a veto.
  *
  * @param sentence - The sentence under evaluation.
  * @param year     - The claim's anchor year (the past year the scorer is
