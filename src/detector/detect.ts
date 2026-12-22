@@ -6,7 +6,7 @@ import { scoreClaim } from "./score";
 import type { ParsedArticle, StaleCandidate } from "../domain/types";
 
 /** Semantic version of the deterministic detector algorithm. */
-export const DETECTOR_VERSION = "1.0.0";
+export const DETECTOR_VERSION = "1.1.0";
 
 /**
  * Code-point ceiling for each neighbor sentence included in surroundingText. The passage is

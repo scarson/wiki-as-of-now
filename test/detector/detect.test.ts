@@ -22,7 +22,7 @@ describe("detectStaleClaims", () => {
     expect(detectStaleClaims(a, 2026)).toEqual(detectStaleClaims(a, 2026));
   });
   it("exposes a detector version", () => {
-    expect(DETECTOR_VERSION).toBe("1.0.0");
+    expect(DETECTOR_VERSION).toBe("1.1.0");
   });
   it("picks the strongest marker and the earliest past year in a sentence", () => {
     // "aims to" (strength 1) and "plans to" (strength 2) both present; two past years.
