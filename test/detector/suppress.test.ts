@@ -94,6 +94,19 @@ describe("suppression", () => {
     expect(suppressionScore("The module was planned to be the SQS-62, but the Navy canceled it in 2022.", 2022)).toBeGreaterThan(0);
     expect(suppressionScore("The first launch was initially scheduled for 2019 but faced multiple delays.", 2019)).toBeGreaterThan(0);
   });
+  it("suppresses a plan stated as an aside to a clause that reports its delay or cancellation", () => {
+    expect(suppressionScore("Originally planned to open in 2018, the project was repeatedly delayed.", 2018)).toBeGreaterThan(0);
+    expect(suppressionScore("The first launch, originally scheduled for 2016, was delayed repeatedly.", 2016)).toBeGreaterThan(0);
+    expect(suppressionScore("Another mission, planned for 1979, was cancelled due to complexity.", 1979)).toBeGreaterThan(0);
+    expect(suppressionScore("Originally planned for late 2016, the first flight slipped many times.", 2016)).toBeGreaterThan(0);
+  });
+  it("does not suppress an aside plan whose main clause reports something else", () => {
+    // Starting work is not an outcome of the opening claim.
+    expect(suppressionScore("The line, expected to open in 2022, began construction with one crew.", 2022)).toBe(0);
+    expect(suppressionScore("The line, expected to open in 2022, could be delayed.", 2022)).toBe(0);
+    // A finite claim followed by a delay to something else.
+    expect(suppressionScore("The line is expected to open in 2022, the branch was delayed.", 2022)).toBe(0);
+  });
   it("does not suppress a claim that is live after a delay, or only at risk of one", () => {
     // The delay comes before the claim: the claim is the rescheduled, live date.
     expect(suppressionScore("The launch was delayed, but is scheduled for May 2025.", 2025)).toBe(0);

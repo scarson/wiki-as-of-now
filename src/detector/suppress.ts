@@ -53,6 +53,15 @@ const SETBACK_REGEX =
   /\b(?:but|however)\b(?:(?!\b(?:may|might|could|would|can|should|will|if|no)\b)[^.;]){0,100}?\b(?:delays|delayed|postponed|cancell?ed|scrapped|scrubbed|abandoned|shelved|pushed back|moved to (?:\w+ )?(?:19|20)\d\d)\b/i;
 
 /**
+ * A plan stated as an aside, whose main clause then reports a delay or
+ * cancellation ("Originally planned to open in 2018, the project was repeatedly
+ * delayed"). A finite plan ("is expected to open in 2022, …") is a claim of its
+ * own and does not match.
+ */
+const ASIDE_PLAN_SETBACK_REGEX =
+  /(?<!\b(?:is|are|was|were|be|been)\s(?:\w{1,20}\s)?)\b(?:scheduled|planned|expected)\s(?:to|for|in|by)\b[^.;,]{0,60},\s[^.;,]{0,80}?\b(?:(?:was|were|has been|have been|had been)\s(?:\w{1,20}ly\s)?(?:delayed|postponed|cancell?ed|scrapped|abandoned|shelved|pushed back)|slipped)\b/i;
+
+/**
  * Past-tense verbs that report a statement ("announced", "said"). A date attached to
  * one is the date of the statement, whichever side of the verb it stands on.
  */
@@ -168,7 +177,7 @@ export function suppressionScore(sentence: string, year: number): number {
     rulesHit++;
   }
 
-  // Rule 5 — contrasted setback.
+  // Rule 5 — reported setback.
   // Fires when a claim is followed in the same sentence by a contrast reporting
   // that it was delayed or cancelled (SETBACK_REGEX), i.e. the article already
   // records what became of it ("was planned to enter service in 2011 but was
@@ -183,6 +192,10 @@ export function suppressionScore(sentence: string, year: number): number {
     if (findExpectationMarkers(contrastedClause).length > 0) {
       rulesHit++;
     }
+  }
+  // The same outcome told with the plan as an aside to it (ASIDE_PLAN_SETBACK_REGEX).
+  if (ASIDE_PLAN_SETBACK_REGEX.test(sentence)) {
+    rulesHit++;
   }
 
   return SUPPRESSION_PENALTY * rulesHit;
