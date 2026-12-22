@@ -317,11 +317,14 @@ export async function enqueueResearch(
 /** Maximum messages per Cloudflare Queue sendBatch call. */
 const MAX_BATCH_COUNT = 100;
 
-/** Maximum byte size per sendBatch call (256 KB). */
-const MAX_BATCH_BYTES = 256 * 1024;
+// Cloudflare Queues limits are decimal (1 KB = 1000 bytes) and include up to ~100 bytes of internal
+// metadata per message, so both bounds sit below the documented 256 KB and 128 KB.
+
+/** Maximum byte size per sendBatch call. */
+const MAX_BATCH_BYTES = 245_000;
 
 /** Threshold above which a single message is skipped rather than included in any batch. */
-const MAX_MESSAGE_BYTES = 128 * 1024;
+const MAX_MESSAGE_BYTES = 127_000;
 
 /**
  * Upper bound on the seed fan-out — the number of ResearchMessages a seeder
@@ -340,12 +343,12 @@ const HEX64_PATTERN = /^[0-9a-f]{64}$/;
 
 /**
  * Batch producer for seed fan-out — sends pre-built ResearchMessages to a Cloudflare Queue
- * via sendBatch, chunked to <=100 messages AND <=256 KB per chunk.
+ * via sendBatch, chunked to <=100 messages AND MAX_BATCH_BYTES per chunk.
  *
  * claimKey is already computed by the seed; it is passed through unchanged and never
  * recomputed from the input fields.
  *
- * A single message whose JSON size exceeds ~128 KB is skipped and logged (codes-only)
+ * A single message whose JSON size exceeds MAX_MESSAGE_BYTES is skipped and logged (codes-only)
  * rather than failing the entire batch. This ensures one pathological message never
  * blocks the rest of the seed fan-out.
  */
@@ -358,7 +361,7 @@ export async function enqueueResearchBatch(
   let currentBytes = 0;
 
   for (const msg of msgs) {
-    const size = JSON.stringify(msg).length;
+    const size = new TextEncoder().encode(JSON.stringify(msg)).byteLength;
 
     if (size > MAX_MESSAGE_BYTES) {
       // Codes-only warn (G13): sanitize claimKey to 64-hex-or-"unknown"; never log message body/claimText.
