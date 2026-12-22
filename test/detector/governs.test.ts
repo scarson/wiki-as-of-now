@@ -311,3 +311,30 @@ describe("governedYears — parenthetical / range", () => {
     ).toContain(2015);
   });
 });
+
+describe("governedYears — as-of reference date", () => {
+  it("DROPS a mid-sentence as-of year: it dates the statement, never the target", () => {
+    expect(
+      governedYears("The final approval is still in design as of 2024, and samples will be returned", "will", [2024])
+    ).toEqual([]);
+    expect(
+      governedYears(
+        "SpaceX plans to launch satellites for Starlink, which as of early 2021 served 70 countries",
+        "plans to",
+        [2021]
+      )
+    ).toEqual([]);
+  });
+  it("KEEPS the target that follows an as-of date", () => {
+    expect(
+      governedYears("However, as of October 2024, it is scheduled for no earlier than May 2025", "scheduled for", [
+        2024, 2025,
+      ])
+    ).toEqual([2025]);
+  });
+  it("KEEPS a leading as-of dateline eligible (deferred to suppress Rule 1)", () => {
+    expect(governedYears("As of 2021, the ship is expected to sail in 2023", "is expected to", [2021, 2023])).toEqual([
+      2021, 2023,
+    ]);
+  });
+});

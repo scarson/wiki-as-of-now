@@ -13,7 +13,7 @@ import { findExpectationMarkers } from "./markers";
  * matching filler words, so "In the 2008 budget, the Navy plans to..." is left
  * alone (the forward claim survives).
  */
-const DATELINE_DATE_TOKEN =
+export const DATELINE_DATE_TOKEN =
   "(?:(?:\\d{1,2}|January|February|March|April|May|June|July|August|September|October|November|December|" +
   "Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept|Sep|Oct|Nov|Dec|early|late|mid)\\.?,?\\s+|(?:early|late|mid)-)";
 

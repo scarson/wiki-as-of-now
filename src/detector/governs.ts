@@ -1,6 +1,6 @@
 // ABOUTME: Year-eligibility filter — returns the past years a forward marker grammatically governs.
 // ABOUTME: Deterministic and LLM-free; drops incidental years (side-clause asides, noun/label/range years).
-import { DATELINE_REGEX } from "./suppress";
+import { DATELINE_DATE_TOKEN, DATELINE_REGEX } from "./suppress";
 
 /** A 4-digit year with its character span in the sentence. */
 export interface YearOccurrence {
@@ -52,6 +52,7 @@ function markerPosition(sentence: string, marker: string): number {
 function isIncidental(sentence: string, markerIndex: number, occ: YearOccurrence): boolean {
   if (isLeadingDatelineYear(sentence, occ)) return false; // §2.2 — defer to suppress Rule 1
   return (
+    isAsOfDate(sentence, occ) ||
     isCrossClauseAside(sentence, markerIndex, occ) ||
     isNounModifier(sentence, markerIndex, occ) ||
     isNamedEntity(sentence, markerIndex, occ) ||
@@ -69,6 +70,18 @@ function isLeadingDatelineYear(sentence: string, occ: YearOccurrence): boolean {
   // DATELINE_REGEX is anchored (^) and captures the frame year in group 1.
   const yearStart = m.index + m[0].lastIndexOf(m[1]);
   return occ.start === yearStart;
+}
+
+/** An "as of <date>" frame running up to the year ("as of 2024", "as of early May 2021"). */
+const AS_OF_BEFORE = new RegExp(`\\bas of\\s+(?:${DATELINE_DATE_TOKEN}){0,3}$`, "i");
+
+/**
+ * True when `occ` is a mid-sentence as-of date. It says when the article's
+ * information was current, so it is never the time a marker points at. The
+ * sentence-initial form is a dateline and is left to `isLeadingDatelineYear`.
+ */
+function isAsOfDate(sentence: string, occ: YearOccurrence): boolean {
+  return AS_OF_BEFORE.test(sentence.slice(0, occ.start));
 }
 
 /**
