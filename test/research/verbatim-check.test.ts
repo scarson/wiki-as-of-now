@@ -95,3 +95,29 @@ describe("evaluateQuote", () => {
   });
 
 });
+
+describe("evaluateQuote — the length bounds hold for the quote as stored, not only as compared", () => {
+  // The card stores the raw quote and the read path re-validates its raw length, so accepting a quote on
+  // its normalized length alone would commit a pack that can never be read back.
+  const sentence = "The bridge was formally opened to traffic in May 2021 after years of delay. ";
+  const nearCap = sentence.repeat(3).trim();
+
+  it.each([
+    ["repeated spaces", nearCap.replace(/ /g, "   ")],
+    ["zero-width characters", nearCap.replace(/ /g, " \u200B\u200B")],
+    ["surrounding whitespace", " ".repeat(200) + nearCap + " ".repeat(200)],
+    ["decomposed letters", "re\u0301sume\u0301 ".repeat(40).trim()],
+  ])("rejects a quote whose raw length exceeds the cap because of %s", (_name, quote) => {
+    expect([...quote].length).toBeGreaterThan(MAX_QUOTE_LEN);
+    expect(evaluateQuote(page(quote), quote)).toBe("quote_too_long");
+  });
+
+  it("rejects a quote under the floor as stored even when normalization expands it past the floor", () => {
+    const quote = "\u0958".repeat(MIN_QUOTE_LEN - 1); // NFC decomposes U+0958 into two code points
+    expect(evaluateQuote(page(quote), quote)).toBe("quote_too_short");
+  });
+
+  it("still accepts harmless extra whitespace well inside the cap", () => {
+    expect(evaluateQuote(page(sentence), "The bridge  was\u00A0formally opened")).toBe("matched");
+  });
+});
