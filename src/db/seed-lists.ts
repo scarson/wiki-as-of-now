@@ -1,6 +1,6 @@
 // ABOUTME: Typed data layer for topic seed lists — upsert a list + replace its ranked entries, read them back.
-// ABOUTME: Replace-entries is sequential delete-then-insert (no batch primitive needed; one writer per topic).
-import type { SqlExecutor } from "./client";
+// ABOUTME: Header and entries are written in one atomic batch: any visitor's read can trigger a refresh, so writers may overlap.
+import type { SqlExecutor, SqlStatement } from "./client";
 
 export interface SeedList {
   topic: string;
@@ -37,34 +37,50 @@ interface RawEntryRow {
   pageview_count: number;
 }
 
-/** Inserts a seed-list header or, if the topic exists, updates its mutable fields in place. */
-export async function upsertSeedList(db: SqlExecutor, list: SeedList): Promise<void> {
-  await db
+function headerStatement(db: SqlExecutor, list: SeedList): SqlStatement {
+  return db
     .prepare(
       "INSERT INTO seed_lists (topic, title, refreshed_at, window_start, window_end, entry_count) " +
         "VALUES (?, ?, ?, ?, ?, ?) " +
         "ON CONFLICT(topic) DO UPDATE SET title=excluded.title, refreshed_at=excluded.refreshed_at, " +
         "window_start=excluded.window_start, window_end=excluded.window_end, entry_count=excluded.entry_count"
     )
-    .bind(list.topic, list.title, list.refreshedAt, list.windowStart, list.windowEnd, list.entryCount)
-    .run();
+    .bind(list.topic, list.title, list.refreshedAt, list.windowStart, list.windowEnd, list.entryCount);
 }
 
-/** Replace ALL entries for a topic. Sequential delete-then-insert; the parent seed_lists row must already exist. */
+function replaceEntriesStatements(db: SqlExecutor, topic: string, entries: SeedListEntry[]): SqlStatement[] {
+  return [
+    db.prepare("DELETE FROM seed_list_entries WHERE topic = ?").bind(topic),
+    ...entries.map((e) =>
+      db
+        .prepare(
+          "INSERT INTO seed_list_entries (topic, rank, page_id, article_title, pageview_count) VALUES (?, ?, ?, ?, ?)"
+        )
+        .bind(e.topic, e.rank, e.pageId, e.articleTitle, e.pageviewCount)
+    ),
+  ];
+}
+
+/** Inserts a seed-list header or, if the topic exists, updates its mutable fields in place. */
+export async function upsertSeedList(db: SqlExecutor, list: SeedList): Promise<void> {
+  await headerStatement(db, list).run();
+}
+
+/** Replace ALL entries for a topic, atomically. The parent seed_lists row must already exist. */
 export async function replaceSeedListEntries(
   db: SqlExecutor,
   topic: string,
   entries: SeedListEntry[]
 ): Promise<void> {
-  await db.prepare("DELETE FROM seed_list_entries WHERE topic = ?").bind(topic).run();
-  for (const e of entries) {
-    await db
-      .prepare(
-        "INSERT INTO seed_list_entries (topic, rank, page_id, article_title, pageview_count) VALUES (?, ?, ?, ?, ?)"
-      )
-      .bind(e.topic, e.rank, e.pageId, e.articleTitle, e.pageviewCount)
-      .run();
-  }
+  await db.batch(replaceEntriesStatements(db, topic, entries));
+}
+
+/**
+ * Stores a complete seed list: header and all entries in one atomic batch. `refreshed_at` marks a list as
+ * fresh for days, so it must never become visible without the full entry set it describes.
+ */
+export async function saveSeedList(db: SqlExecutor, list: SeedList, entries: SeedListEntry[]): Promise<void> {
+  await db.batch([headerStatement(db, list), ...replaceEntriesStatements(db, list.topic, entries)]);
 }
 
 /** Reads a seed list and its ranked entries; returns not_found (never throws) for an unknown topic. */

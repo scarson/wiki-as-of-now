@@ -2,6 +2,7 @@
 // ABOUTME: Covers BLP-literal + dispute templates, comment/nowiki stripping, exclusions, and untrusted-input safety.
 import { describe, it, expect } from "vitest";
 import { scanWikitextSignals } from "../../src/safelane/wikitext-signals";
+import { expectLinearGrowth } from "../helpers/growth";
 
 describe("scanWikitextSignals", () => {
   it("flags a literal BLP category", () => {
@@ -50,5 +51,67 @@ describe("scanWikitextSignals", () => {
   it("still detects a real dispute template buried in a large body", () => {
     const body = "lorem ipsum ".repeat(50_000) + "\n{{POV}}\n" + "dolor ".repeat(50_000);
     expect(scanWikitextSignals(body)).toContain("dispute_template:POV");
+  });
+
+  describe("comments and <nowiki> are resolved in document order", () => {
+    it.each([
+      ["a comment opener inside <nowiki>", "<nowiki><!--</nowiki> {{POV}} text <!-- x -->"],
+      ["a comment opener inside <nowiki > with whitespace in the tags", "<nowiki ><!--</nowiki > {{POV}} <!-- x -->"],
+      ["a comment opener inside <NOWIKI>", "<NOWIKI><!--</NoWiki> {{POV}} <!-- x -->"],
+      ["a <nowiki> opener inside a comment", "<!-- <nowiki> --> {{POV}} <!-- </nowiki> -->"],
+      ["a comment opener among the attributes of an unclosed <nowiki>", "<nowiki <!-- > {{POV}} -->"],
+      ["a self-closing <nowiki/>", "<nowiki/>{{POV}}</nowiki>"],
+      ["a lookalike tag with a no-break space", "<nowiki\u00a0>{{POV}}</nowiki>"],
+      ["a comment splitting the template name", "{{PO<!-- x -->V}}"],
+      ["an unclosed <nowiki>, which MediaWiki renders as text", "<nowiki> {{POV}}"],
+    ])("%s cannot hide a live template", (_name, wikitext) => {
+      expect(scanWikitextSignals(wikitext)).toEqual(["dispute_template:POV"]);
+    });
+
+    it.each([
+      ["inside <nowiki>", "<nowiki><!-- x --> {{POV}}</nowiki>"],
+      ["inside <nowiki> closed by a tag with whitespace", "<nowiki>{{POV}}</nowiki\n>"],
+      ["inside a comment that also contains <nowiki>", "<!-- <nowiki> {{POV}} -->"],
+      ["between a comment opener and the first closer", "<!-- <!-- {{POV}} -->"],
+    ])("a template %s is not live", (_name, wikitext) => {
+      expect(scanWikitextSignals(wikitext)).toEqual([]);
+    });
+
+    it("fails closed on an unclosed comment: signals after it still count", () => {
+      expect(scanWikitextSignals("Text. <!-- note {{POV}} [[Category:Living people]]")).toEqual([
+        "blp_wikitext",
+        "dispute_template:POV",
+      ]);
+    });
+  });
+
+  it("matches names padded with any amount of whitespace, and names followed by a line break", () => {
+    const pad = " ".repeat(400);
+    expect(scanWikitextSignals(`{{${pad}POV${pad}|date=May 2026}}`)).toEqual(["dispute_template:POV"]);
+    expect(scanWikitextSignals(`[[${pad}Category:${pad}Living people${pad}|Doe]]`)).toEqual(["blp_wikitext"]);
+    expect(scanWikitextSignals("{{\nPOV\n| date = May 2026\n}}")).toEqual(["dispute_template:POV"]);
+  });
+
+  it("does not treat a link to a category page as membership", () => {
+    expect(scanWikitextSignals("[[:Category:Living people]]")).toEqual([]);
+  });
+
+  describe("time grows linearly on adversarial input", () => {
+    const repeat = (unit: string) => (n: number) => unit.repeat(Math.ceil(n / unit.length));
+    const run = (prefix: string) => (n: number) => prefix + " ".repeat(n) + "x";
+    it.each<[string, (n: number) => string, number]>([
+      ["unclosed <!--", repeat("<!--"), 60_000],
+      ["unclosed <nowiki>", repeat("<nowiki>"), 200_000],
+      ["<nowiki without >", repeat("<nowiki "), 200_000],
+      ["</nowiki without >", repeat("<nowiki></nowiki "), 200_000],
+      ["{{ + whitespace run", run("{{"), 2_000],
+      ["{{ + line-break run", (n) => "{{" + "\n".repeat(n) + "x", 2_000],
+      ["{{name + whitespace run", run("{{a"), 200_000],
+      ["[[ + whitespace run", run("[["), 200_000],
+      ["[[category: + whitespace run", run("[[category:"), 200_000],
+      ["repeated [[category:a|", repeat("[[category:a|"), 60_000],
+    ])("%s", (_name, makeInput, n) => {
+      expectLinearGrowth(scanWikitextSignals, makeInput, n);
+    }, 120_000);
   });
 });

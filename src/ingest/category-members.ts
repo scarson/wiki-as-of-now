@@ -2,7 +2,7 @@
 // ABOUTME: Responsible access (descriptive UA, maxlag); response is untrusted data. Sequential by design (G14).
 // v1 reads only the first page of up to 100 members per category (no cmcontinue pagination — a bounded-list
 // decision; deeper pagination is a deferred enhancement, not a v1 requirement).
-import { DEFAULT_USER_AGENT, WikimediaUnavailableError, WikimediaResponseError } from "./wikimedia";
+import { DEFAULT_USER_AGENT, WikimediaUnavailableError, WikimediaResponseError, httpStatusError } from "./wikimedia";
 import type { FetchLike } from "./wikimedia";
 
 export interface CategoryMember {
@@ -47,6 +47,7 @@ export async function fetchCategoryMembers(
   if (body.error) {
     throw new WikimediaResponseError(`categorymembers API error: ${body.error.code ?? "unknown"}`);
   }
+  if (!res.ok) throw httpStatusError("categorymembers", res.status);
   const members = body.query?.categorymembers ?? [];
   return members
     .filter((m) => m.ns === 0 && typeof m.pageid === "number" && typeof m.title === "string")

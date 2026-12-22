@@ -25,7 +25,7 @@ export async function upsertVerdict(db: SqlExecutor, v: VerdictRecord): Promise<
 }
 
 /** Removes a single verdict row. The lane prunes a stale (page, old_revision) verdict on
- *  revision_drift/article_gone so Stage-1 stops re-selecting a page that can no longer surface,
+ *  revision_drift/article_gone/identity_mismatch so Stage-1 stops re-selecting a page that can no longer surface,
  *  until a fresh lookup re-records it (R3-F8 self-heal). The audit log is append-only; the verdict
  *  table is mutable cache/history, so deleting here is allowed. */
 export async function deleteVerdict(db: SqlExecutor, pageId: number, revisionId: number, gateVersion: string): Promise<void> {
@@ -35,21 +35,35 @@ export async function deleteVerdict(db: SqlExecutor, pageId: number, revisionId:
     .run();
 }
 
-/** Stage-1 pre-filter: pages currently recorded easy_win for their live revision + the given gate
- *  version that also have ≥1 detected candidate. A cheap, network-free narrowing — NOT authoritative
- *  (Stage 2 re-fetches + re-runs the gate before anything is surfaced). */
-export async function selectEasyWinPageIds(db: SqlExecutor, gateVersion: string): Promise<number[]> {
+/** Page ids whose live-revision verdict at `gateVersion` matches exactly, with ≥1 detected candidate. Ascending. */
+async function selectPageIdsByVerdict(
+  db: SqlExecutor, gateVersion: string, eligibility: VerdictRecord["eligibility"], reasons: string[] | null,
+): Promise<number[]> {
   const rows = await db
     .prepare(
       "SELECT a.page_id AS page_id FROM articles a " +
         "JOIN eligibility_verdicts v ON v.page_id = a.page_id AND v.revision_id = a.revision_id " +
-        "AND v.gate_version = ? AND v.eligibility = 'easy_win' " +
+        "AND v.gate_version = ? AND v.eligibility = ? AND v.reasons_json = COALESCE(?, v.reasons_json) " +
         "WHERE EXISTS (SELECT 1 FROM stale_candidates c WHERE c.page_id = a.page_id) " +
         "ORDER BY a.page_id ASC"
     )
-    .bind(gateVersion)
+    .bind(gateVersion, eligibility, reasons === null ? null : JSON.stringify(reasons))
     .all<{ page_id: number }>();
   return rows.map(r => r.page_id);
+}
+
+/** Stage-1 pre-filter: pages currently recorded easy_win for their live revision + the given gate
+ *  version that also have ≥1 detected candidate. A cheap, network-free narrowing — NOT authoritative
+ *  (Stage 2 re-fetches + re-runs the gate before anything is surfaced). */
+export async function selectEasyWinPageIds(db: SqlExecutor, gateVersion: string): Promise<number[]> {
+  return selectPageIdsByVerdict(db, gateVersion, "easy_win", null);
+}
+
+/** Pages recorded human_only for the single reason that their metadata could not be confirmed. That is an
+ *  absence of evidence, often a transient API warning, so the lane may re-check them; the stored verdict
+ *  stays human_only (closed to the enqueue gate and the seeder) unless Stage 2 passes the full gate. */
+export async function selectIndeterminatePageIds(db: SqlExecutor, gateVersion: string): Promise<number[]> {
+  return selectPageIdsByVerdict(db, gateVersion, "human_only", ["metadata_unavailable"]);
 }
 
 /** Reads the persisted eligibility verdict for one (page, revision, gateVersion) as an EligibilityDecision,

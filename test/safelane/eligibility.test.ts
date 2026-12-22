@@ -39,6 +39,24 @@ describe("evaluateEligibility", () => {
     const fresh = new Date(NOW.getTime() - FRESHNESS_WINDOW_MS + 1000).toISOString();
     expect(ev(meta({ revisionTimestamp: fresh }))).toEqual({ eligibility: "human_only", reasons: ["recently_edited"] });
   });
+  it.each<[string, unknown]>([
+    ["missing", undefined],
+    ["null", null],
+    ["empty", ""],
+    ["unparseable", "not a date"],
+  ])("metadata_unavailable when the revision timestamp is %s (fail-closed)", (_name, revisionTimestamp) => {
+    expect(ev(meta({ revisionTimestamp: revisionTimestamp as string }))).toEqual({
+      eligibility: "human_only",
+      reasons: ["metadata_unavailable"],
+    });
+  });
+  it("reports metadata_unavailable once when both the probe and the timestamp are unusable", () => {
+    expect(ev(meta({ blpProbe: "unknown", revisionTimestamp: "" })).reasons).toEqual(["metadata_unavailable"]);
+  });
+  it("recently_edited when the revision timestamp is in the future", () => {
+    const future = new Date(NOW.getTime() + 60_000).toISOString();
+    expect(ev(meta({ revisionTimestamp: future })).reasons).toEqual(["recently_edited"]);
+  });
   it("blp_wikitext (advisory) when wikitext has a literal BLP category", () => {
     expect(ev(meta({ wikitext: "[[Category:Living people]]" }))).toEqual({
       eligibility: "human_only",

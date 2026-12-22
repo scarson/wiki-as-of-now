@@ -1,9 +1,9 @@
 // ABOUTME: POST /api/easy-win — re-validate the recorded easy-win pages and return the surfaced lane.
-// ABOUTME: Thin glue: resolves the D1 binding, delegates to getEasyWinLane (which isolates per-page failures), maps a top-level failure to 500.
+// ABOUTME: Thin glue: origin guard + per-IP rate limit, resolves the D1 binding, delegates to getEasyWinLane (which isolates per-page failures), maps a top-level failure to 500.
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { d1Executor } from "@/db/client";
 import { getEasyWinLane } from "@/ingest/easy-win-lane";
-import { wikimediaRequestRefusal } from "@/app/api/wikimedia-rate-limit";
+import { fetchBudgetRefusal } from "@/app/api/fetch-budget";
 
 export const dynamic = "force-dynamic";
 
@@ -18,10 +18,16 @@ function json(body: unknown, status: number): Response {
 // cacheable/prefetchable. Per-page Wikimedia failures are caught inside getEasyWinLane and reported in
 // `summary.skipped`, never rethrown — so there is no 503 branch here; only an unexpected failure reaches 500.
 export async function POST(request: Request): Promise<Response> {
-  const { env } = getCloudflareContext();
-  const refusal = await wikimediaRequestRefusal(request, env);
+  // One read fans out to many Wikimedia fetches. The budget is separate from capture's, so capturing
+  // several articles does not lock the visitor out of the lane that lists them.
+  const refusal = await fetchBudgetRefusal(
+    request,
+    "Too many lane requests from this address — try again shortly",
+    "easy-win"
+  );
   if (refusal) return refusal;
 
+  const { env } = getCloudflareContext();
   const db = d1Executor(env.DB);
 
   try {

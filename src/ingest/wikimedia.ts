@@ -66,6 +66,12 @@ export class WikimediaResponseError extends Error {
   }
 }
 
+/** The typed error for a non-ok HTTP status: throttling (429) and server errors are retryable, the rest are not. */
+export function httpStatusError(source: string, status: number): WikimediaUnavailableError | WikimediaResponseError {
+  const message = `${source} returned HTTP ${status}`;
+  return status === 429 || status >= 500 ? new WikimediaUnavailableError(message) : new WikimediaResponseError(message);
+}
+
 /** Loosely-typed view of the Action API response we consume. */
 interface MwResponse {
   error?: { code?: string; info?: string };

@@ -5,7 +5,7 @@ import { d1Executor } from "@/db/client";
 import { lookupAndPersist } from "@/ingest/lookup";
 import { ArticleNotFoundError, WikimediaUnavailableError } from "@/ingest/wikimedia";
 import { parseWikiTarget } from "@/app/queue/parse-wiki-target";
-import { wikimediaRequestRefusal } from "@/app/api/wikimedia-rate-limit";
+import { fetchBudgetRefusal } from "@/app/api/fetch-budget";
 
 export const dynamic = "force-dynamic";
 
@@ -17,8 +17,10 @@ function json(body: unknown, status: number): Response {
 }
 
 export async function POST(request: Request): Promise<Response> {
-  const { env } = getCloudflareContext();
-  const refusal = await wikimediaRequestRefusal(request, env);
+  const refusal = await fetchBudgetRefusal(
+    request,
+    "Too many capture requests from this address — try again shortly"
+  );
   if (refusal) return refusal;
 
   let parsed: unknown;
@@ -31,6 +33,7 @@ export async function POST(request: Request): Promise<Response> {
   if (typeof target !== "string") return json({ error: "A 'target' title or URL is required" }, 400);
   const norm = parseWikiTarget(target);
   if (!norm.ok) return json({ error: "Not a valid Wikipedia article title or URL" }, 400);
+  const { env } = getCloudflareContext();
   const db = d1Executor(env.DB);
   try {
     return json(await lookupAndPersist(db, norm.title), 200);

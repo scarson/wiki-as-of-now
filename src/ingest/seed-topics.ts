@@ -1,7 +1,7 @@
 // ABOUTME: The two v1 launch topics (category seed sets) + buildSeedList: members→counts→rank→persist.
 // ABOUTME: Sequential pageview fetch (G14); deps injected so tests use fixtures, prod wires live clients.
 import type { SqlExecutor } from "../db/client";
-import { upsertSeedList, replaceSeedListEntries, getSeedListWithEntries, type SeedListRead } from "../db/seed-lists";
+import { saveSeedList, getSeedListWithEntries, type SeedListRead } from "../db/seed-lists";
 import { pageviewWindow, rankByPageviews } from "./pageviews";
 import type { CategoryMember } from "./category-members";
 
@@ -57,17 +57,16 @@ export async function buildSeedList(
   }
 
   const ranked = rankByPageviews(rankable);
-  await upsertSeedList(db, {
-    topic: topic.slug,
-    title: topic.title,
-    refreshedAt: deps.now.toISOString(),
-    windowStart: window.start,
-    windowEnd: window.end,
-    entryCount: ranked.length,
-  });
-  await replaceSeedListEntries(
+  await saveSeedList(
     db,
-    topic.slug,
+    {
+      topic: topic.slug,
+      title: topic.title,
+      refreshedAt: deps.now.toISOString(),
+      windowStart: window.start,
+      windowEnd: window.end,
+      entryCount: ranked.length,
+    },
     ranked.map((r) => ({
       topic: topic.slug,
       rank: r.rank,
@@ -85,6 +84,9 @@ const REFRESH_AFTER_MS = 7 * 86_400_000;
  * Serves the stored seed list for a known topic, recomputing it first if it is missing or its
  * `refreshed_at` is older than the 7-day cadence. Unknown topics return `not_found` without a fetch.
  * The recompute is a bounded, sequential operation (the topic's ≤2 categories × ≤100 members) — G14.
+ *
+ * A failed recompute stores nothing. The stored list is then served with its own `refreshed_at` (so its age
+ * stays visible) and the next read tries again; with no stored list there is nothing to serve, so it throws.
  */
 export async function getOrRefreshSeedList(
   db: SqlExecutor,
@@ -96,6 +98,13 @@ export async function getOrRefreshSeedList(
   const isStale =
     existing.state !== "found" ||
     deps.now.getTime() - new Date(existing.list.refreshedAt).getTime() > REFRESH_AFTER_MS;
-  if (isStale) await buildSeedList(db, topicSlug, deps);
+  if (!isStale) return existing;
+  try {
+    await buildSeedList(db, topicSlug, deps);
+  } catch (err) {
+    if (existing.state !== "found") throw err;
+    console.warn("seed_list.refresh_failed", { topic: topicSlug, reason: err instanceof Error ? err.name : "unknown" });
+    return existing;
+  }
   return getSeedListWithEntries(db, topicSlug);
 }

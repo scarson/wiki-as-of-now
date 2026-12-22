@@ -2,12 +2,29 @@
 // ABOUTME: Deterministic and LLM-free; uses wtf_wikipedia for wikitext tokenization.
 import wtf from "wtf_wikipedia";
 import type { ParsedArticle, Section } from "../domain/types";
+import { segmentWikitext } from "../safelane/wikitext-segments";
 
 /** Input required to parse a Wikipedia article revision. */
 export interface ParseInput {
   title: string;
   revisionId: number;
   wikitext: string;
+}
+
+/** A run of spaces this long carries no layout; readers see one space. */
+const LONG_SPACE_RUN = /[^\S\n]{100,}/g;
+
+/**
+ * Removes what a reader never sees and wtf_wikipedia handles in quadratic time: comments, including one that is
+ * never closed (MediaWiki hides the rest of the page; wtf keeps it, and also keeps comments over 3,000
+ * characters), and very long runs of spaces. `<nowiki>` stays as is, since its content is visible text.
+ */
+function readableWikitext(wikitext: string): string {
+  return segmentWikitext(wikitext)
+    .filter(({ kind }) => kind === "text" || kind === "nowiki")
+    .map(({ text }) => text)
+    .join("")
+    .replace(LONG_SPACE_RUN, " ");
 }
 
 /**
@@ -18,7 +35,7 @@ export interface ParseInput {
  * tokenization to wtf_wikipedia — no hand-rolled parsing.
  */
 export function parseArticle(input: ParseInput): ParsedArticle {
-  const doc = wtf(input.wikitext);
+  const doc = wtf(readableWikitext(input.wikitext));
   const wtfSections = doc.sections();
 
   const sections: Section[] = wtfSections.map(s => {
