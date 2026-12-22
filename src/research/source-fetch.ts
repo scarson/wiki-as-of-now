@@ -37,8 +37,8 @@ export type SourceFetchResult =
 /** Injected transport seam — lets tests supply a fake without touching real network. */
 export type FetchImpl = (
   url: string,
-  init: { headers: Record<string, string>; signal: AbortSignal },
-) => Promise<{ status: number; headers: Headers; body: ReadableStream<Uint8Array> }>;
+  init: { headers: Record<string, string>; signal: AbortSignal; redirect: "manual" },
+) => Promise<{ status: number; headers: Headers; body: ReadableStream<Uint8Array> | null }>;
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -267,7 +267,7 @@ function extractTextFromHtml(html: string): string {
  * Security hardening (in order):
  * 1. Scheme + SSRF guard via canonicalizeUrl — rejects before any network I/O.
  * 2. Request headers: Accept-Encoding: identity (prevents compression bombs); User-Agent.
- * 3. Redirects = error — any 3xx status rejected; non-2xx → http_error.
+ * 3. Redirects are never followed — any 3xx status rejected; non-2xx → http_error.
  * 4. Content-type allowlist: only text/html and text/plain proceed.
  * 5. Streaming decompressed-byte cap (DEFAULT_MAX_SOURCE_BYTES) — never trusts Content-Length.
  * 6. Real AbortController timeout (DEFAULT_FETCH_TIMEOUT_MS).
@@ -313,7 +313,7 @@ export async function fetchSourceText(
   // Detach before calling: `opts.fetchImpl(...)` would pass `opts` as the receiver, and workerd's
   // global fetch validates its receiver (TypeError: Illegal invocation). A bare call is receiver-neutral.
   const { fetchImpl } = opts;
-  let response: { status: number; headers: Headers; body: ReadableStream<Uint8Array> };
+  let response: Awaited<ReturnType<FetchImpl>>;
   try {
     response = await fetchImpl(url, {
       headers: {
@@ -321,6 +321,9 @@ export async function fetchSourceText(
         "Accept-Encoding": "identity",
       },
       signal: controller.signal,
+      // Surface a 3xx to the status check below instead of following it: the scheme, SSRF and
+      // circular-source checks only ever see the URL passed in. ("error" is not supported by workerd.)
+      redirect: "manual",
     });
   } catch (err) {
     clearTimeout(timeoutHandle);
@@ -361,10 +364,16 @@ export async function fetchSourceText(
   // -------------------------------------------------------------------------
   // Steps 5 + 6 — Streaming read with decompressed-byte cap + timeout abort
   // -------------------------------------------------------------------------
+  if (response.body === null) {
+    clearTimeout(timeoutHandle);
+    return { ok: false, reason: "empty_after_extraction" };
+  }
+
   const chunks: Uint8Array[] = [];
   let totalBytes = 0;
   let timedOut = false;
   let tooLarge = false;
+  let readFailed = false;
 
   const reader = response.body.getReader();
 
@@ -398,6 +407,8 @@ export async function fetchSourceText(
         // The abort promise rejected (timeout) or read() threw.
         if (controller.signal.aborted) {
           timedOut = true;
+        } else {
+          readFailed = true;
         }
         reader.cancel().catch(() => { /* ignore cancel errors */ });
         break;
@@ -428,6 +439,9 @@ export async function fetchSourceText(
 
   if (tooLarge) return { ok: false, reason: "too_large" };
   if (timedOut) return { ok: false, reason: "timeout" };
+  // The bytes read so far are a prefix of the page; reporting them as the page would record quotes
+  // from the missing part as absent.
+  if (readFailed) return { ok: false, reason: "network_error" };
 
   // -------------------------------------------------------------------------
   // Step 7 — Charset decode

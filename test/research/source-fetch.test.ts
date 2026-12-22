@@ -855,3 +855,32 @@ describe("fetchSourceText — result branding", () => {
     }
   });
 });
+
+// ---------------------------------------------------------------------------
+// Connection failure mid-body
+// ---------------------------------------------------------------------------
+
+describe("fetchSourceText — body read failure", () => {
+  function failingStream(chunks: string[]): ReadableStream<Uint8Array> {
+    let i = 0;
+    return new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (i < chunks.length) controller.enqueue(new TextEncoder().encode(chunks[i++]));
+        else controller.error(new Error("connection reset"));
+      },
+    });
+  }
+
+  it.each([
+    ["after a first chunk", ["<p>First half of the page.</p>"]],
+    ["before any chunk", []],
+  ])("returns network_error, never the partial page, when the connection drops %s", async (_when, chunks) => {
+    const fetchImpl: FetchImpl = async () => ({
+      status: 200,
+      headers: new Headers({ "content-type": "text/html; charset=utf-8" }),
+      body: failingStream(chunks),
+    });
+    const r = await fetchSourceText("https://example.com/", { fetchImpl });
+    expect(r).toEqual({ ok: false, reason: "network_error" });
+  });
+});

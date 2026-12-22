@@ -11,6 +11,23 @@ import { fileURLToPath } from "node:url";
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 const migrations = await readD1Migrations(path.join(rootDir, "migrations"));
 
+/** Upstream used by test/workers/source-fetch.test.ts; any other host answers 599 so a stray fetch is obvious. */
+function upstreamFixture(request: Request): Response {
+  const url = new URL(request.url);
+  const html = { "content-type": "text/html; charset=utf-8" };
+  if (url.hostname === "source.example.com") {
+    if (url.pathname === "/moved") {
+      return new Response(null, { status: 302, headers: { location: "https://other.example.com/final" } });
+    }
+    if (url.pathname === "/no-content") return new Response(null, { status: 204, headers: html });
+    if (url.pathname === "/page") return new Response("<p>The bridge opened in 2021.</p>", { headers: html });
+  }
+  if (url.hostname === "other.example.com") {
+    return new Response("<p>Text from the redirect target.</p>", { headers: html });
+  }
+  return new Response(`unexpected outbound fetch: ${url.hostname}`, { status: 599 });
+}
+
 export default defineConfig({
   plugins: [
     cloudflareTest({
@@ -26,6 +43,9 @@ export default defineConfig({
         // RESEARCH_KILL_SWITCH is empty here so research is ENABLED by default in tests; the kill-switch
         // test overrides it per-call (passing "1" to worker.queue) to prove the consumer pauses.
         bindings: { TEST_MIGRATIONS: migrations, RESEARCH_KILL_SWITCH: "" },
+        // Every outbound fetch from a test lands here instead of the internet, so workerd's own fetch
+        // semantics (redirect handling, null bodies) can be exercised against a known upstream.
+        outboundService: upstreamFixture,
       },
     }),
   ],
