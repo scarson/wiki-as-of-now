@@ -186,3 +186,45 @@ describe("error groups found by reading every listed passage from builder agenci
 		expect(kinds(text).map((k) => k[0])).toEqual([kind]);
 	});
 });
+
+describe("forms agencies later removed as obsolete", () => {
+	test.each([
+		["(b) The provisions of this section do not apply on and after May 24, 2003.", "self-expiry"],
+		["This section shall not apply after December 31, 1999.", "self-expiry"],
+		["The provisions of this section cease to apply on March 1, 2010.", "self-expiry"],
+		["Notification requirements resulting from donors tested before February 20, 2008 will expire on August 24, 2015.", "self-expiry"],
+		["(a) Explosives transaction record for distribution of explosive materials prior to May 24, 2003.", "window"],
+		["(a) Licenses and permits issued prior to May 24, 2003. (1) Each person intending to engage in business must obtain the license required.", "window"],
+		["(B) Accident years 1988 through 1991. For these accident years unpaid losses must be discounted using composite discount factors.", "window"],
+		["(2) Cost reporting periods beginning before October 1, 1997. The amount is the lesser of the two limits.", "window"],
+		["(a) Prior to January 1, 1988, the special (occupational) tax rates were as follows:", "window"],
+		["In such cases, the individual may continue to receive those payments by check through February 28, 2013;", "window"],
+		["A pharmacy in operation when the law becomes effective must make the notifications required in this section on or before May 13, 2009.", "deadline"],
+	])("%s", (text, kind) => {
+		expect(kinds(text).map((k) => k[0])).toEqual([kind]);
+	});
+
+	test("a heading is quoted together with the text it opens", () => {
+		const text = "(a) Licenses issued prior to May 24, 2003. Each person must obtain the license required. More follows.";
+		expect(detectText(text, ASOF)[0].sentence).toBe("(a) Licenses issued prior to May 24, 2003. Each person must obtain the license required.");
+	});
+
+	test.each([
+		"(a) Vessels built before January 1, 1975. Each vessel must carry a fire pump.",
+		"(a) Mines opened before 1980. The operator must keep a map.",
+		"This section does not apply to a loan made after December 31, 1999.",
+		"This paragraph does not apply after the applicant files, or after December 31, 1999, to small firms.",
+		"Prior to January 1, 1988, the partnership was publicly traded.",
+		"(c) Act of 1973.",
+		"The permit will expire on December 31, 1999, unless renewed.",
+		"(1) Contracts awarded before July 1, 1984, and options exercised later.",
+		"See § 1.6038B-1T for transfers occurring prior to July 20, 1998.",
+		"However, see § 1.857-2(a)(5), with respect to a net operating loss sustained in a taxable year ending before January 1, 1976.",
+		"Section 1.911-8 provides a reference to rules applicable to taxable years beginning before January 1, 1982.",
+		"(3) Applicability of this section to taxable years beginning before January 1, 2023.",
+		"(5) Treatment of excess limitation from taxable years beginning before January 1, 2018.",
+		"§ 1.41-8 Alternative incremental credit applicable for taxable years beginning on or before December 31, 2008.",
+	])("not listed: %s", (text) => {
+		expect(kinds(text)).toEqual([]);
+	});
+});

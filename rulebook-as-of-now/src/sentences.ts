@@ -7,6 +7,9 @@ export interface Sentence { text: string; offset: number }
 const ABBREVIATION =
 	/(?:\b(?:U\.S|U\.S\.C|C\.F\.R|Fed|Reg|Sec|sec|secs|Pub|Stat|No|Nos|no|nos|Inc|Co|Corp|Ltd|Dr|Mr|Mrs|Ms|St|et al|e\.g|i\.e|etc|vs|v|cf|approx|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec|Art|art|Ch|ch|par|pars|Pt|pt|Vol|vol|Ed|ed|Rev|rev|Fig|fig|a\.m|p\.m|D\.C|Ex|Dept|Gen|Hon|Bldg|Rm|Ave|Blvd|Wash|App|Supp|seq|Exec|Ord|Am|Assoc|Bros|Bur|L)|\b[A-Z])$/;
 
+/** Longer than any abbreviation, so only the last word is examined. */
+const LONGEST = 16;
+
 export function splitSentences(text: string): Sentence[] {
 	const out: Sentence[] = [];
 	let from = 0;
@@ -20,7 +23,7 @@ export function splitSentences(text: string): Sentence[] {
 	const boundary = /[.?!][)”"’]*\s+(?=[A-Z(“"\d])/g;
 	let m: RegExpExecArray | null;
 	while ((m = boundary.exec(text)) !== null) {
-		if (m[0][0] === "." && ABBREVIATION.test(text.slice(from, m.index))) continue;
+		if (m[0][0] === "." && ABBREVIATION.test(text.slice(Math.max(from, m.index - LONGEST), m.index))) continue;
 		push(m.index + m[0].length);
 	}
 	push(text.length);

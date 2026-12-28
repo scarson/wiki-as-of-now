@@ -31,7 +31,9 @@ describe("references to something that is gone", () => {
 		["according to § 60.7", ["40 CFR 60.7"]],
 		["under 26 CFR 1.401(a)(9)-7(b)", ["26 CFR 1.401(a)(9)-7"]],
 		["under 43 CFR 3175.99", ["43 CFR 3175.99"]],
-		["parts 52-61 of this chapter", ["40 CFR part 61"]],
+		["parts 52-61 of this chapter", []],
+		["The provisions of §§ 52.90 through 52.99 apply", ["40 CFR 52.90", "40 CFR 52.99"]],
+		["The provisions of §§ 52.21, 52.90, and 60.1 apply", ["40 CFR 52.90"]],
 	])("%s", (text, expected) => expect(dead(text)).toEqual(expected));
 });
 
@@ -50,6 +52,18 @@ describe("references that are not listed", () => {
 		"under 26 CFR 1.401(a)(9)-4(f)(1) and 26 CFR 31.3121(a)(5)-1T(b)",
 		"under 43 CFR 3175.30", // numbered by subpart inside part 3170
 		"§§ 52.21-52.21 apply",
+		"The provisions of §§ 52.21 through 52.99 apply", // the range still leads to live text
+		"The provisions of §§ 52.10 through 52.21 apply",
+		"parts 60 through 77 of this chapter apply",
+		"(1) CEA-542-B, Cable Channel Plan, July 2003; IBR approved for § 52.99.",
+		"For approval by OMB under the Paperwork Reduction Act of the collections in § 52.99, see § 52.21.",
+		"The GSA standards are at 40 CFR 52.99, as added at 70 FR 67786.",
+		"§ 52.99 Interlocutory review.",
+		"Example. (i) X has income described in § 52.99(b).",
+		"Illustration. The following example shows computations under this § 52.99.",
+		"See 40 CFR part 77 as then in effect.",
+		"See § 52.99 contained in 40 CFR part 1, revised April 1, 2001.",
+		"This part supplements the rules that were published by the Council in 40 CFR part 77 and took effect earlier.",
 		"10 CFR 20.5", // title 10 is not in the index at all
 	])("%s", (text) => expect(dead(text)).toEqual([]));
 });

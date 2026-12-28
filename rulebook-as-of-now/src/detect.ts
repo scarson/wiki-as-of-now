@@ -41,7 +41,7 @@ const OPENING = /^(?:\([^)\s]{1,5}\)\s*)*(?:[A-Z][^.]{0,80}\.\s+)?/;
 
 /** Wording that keeps a dated rule alive past its date, or makes the end conditional. */
 const CONTINUES =
-	/\b(?:thereafter|each (?:subsequent|succeeding|following|year)|every (?:year|\w+ years)|(?:and|or) (?:any |each |all )?(?:subsequent|succeeding|later|future|following)|annually|and beyond|and after|or after|unless|or (?:until )?(?:a|such|any) (?:later|other|earlier)|whichever (?:\w+ ){0,3}(?:later|last|latest)|the later of|extended|further extends?|or later|whenever|or,? until|on an annual basis|for the first year,? and|and subsequently)\b|\bevery (?:[\w-]+ ){1,4}after\b|, or (?:January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2} of\b/i;
+	/\b(?:thereafter|each (?:subsequent|succeeding|following|year)|every (?:year|\w+ years)|(?:and|or) (?:any |each |all )?(?:subsequent|succeeding|later|future|following)|annually|and beyond|(?<!\bon )and after|(?<!\bon )or after|unless|or (?:until )?(?:a|such|any) (?:later|other|earlier)|whichever (?:\w+ ){0,3}(?:later|last|latest)|the later of|extended|further extends?|or later|whenever|or,? until|on an annual basis|for the first year,? and|and subsequently)\b|\bevery (?:[\w-]+ ){1,4}after\b|, or (?:January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2} of\b/i;
 
 const EXAMPLE_PARAGRAPH = /^(?:\([^)\s]{1,5}\)\s*)*Examples?\b/;
 /** Lettered or lone-initial actors ("Employee A", "B paid") mark a made-up story. */
@@ -55,13 +55,24 @@ const SELF_ENDS = new RegExp(
 	"(?:is|are|remains?|will be|shall be|will remain|shall remain) (?:effective|applicable|in effect|in force)[^.;]{0,60}?(?:until|through)|appl(?:y|ies)(?: only)? (?:until|through))" +
 	"(?:\\s+(?:on|at|as of|at midnight on|at the end of|effective|after|at the close of))*\\s+$", "i");
 
+/** "This section does not apply after …": the end is written as a start of not applying. */
+const SELF_STOPS = new RegExp(`\\b(?:this|these|the provisions of this)\\s+${SELF}\\s+(?:do|does|shall|will) not apply(?: on (?:and|or))? after\\s+$`, "i");
+const PROVISION_EXPIRES = /\b(?:requirements?|provisions?|exemptions?|waivers?|rules?|exceptions?|authority)\b[^.;]{0,150}\b(?:will|shall) expire (?:on|at midnight on)\s+$/i;
+
+/** A run-in heading that confines its paragraph to a closed period: "Accident years 1988 through 1991." */
+const NOT_A_HEADING = /^(?:§|(?:However|See|Section|For purposes|Applicability|Effective)\b)|\bsee\b|\b(?:carryovers?|limitation|losses?|property|amounts?) from\b/i;
+const PERIOD_HEADING = /\b(?:(?:accident|taxable|tax|fiscal|cost reporting|calendar|reporting|payment|program|crop|award|rate|model) (?:years?|periods?)|discharges|services|payments?|claims|applications|elections|sales|transactions?|transfers|distributions?|licenses|permits|records?|reports|returns|expenditures|rates?|fees)\b[^.;,]{0,120}?\b(?:before|prior to|through|until)\s+$/i;
+
+/** States a past amount or rule: "Prior to 1988, the special tax rates were as follows". */
+const PAST_RULE = /^,\s+(?:the|an?|each|all) (?:[\w()-]+ ){0,5}(?:rates?|rules?|requirements?|limits?|limitations?|amounts?|fees?|thresholds?|standards?|procedures?|percentages?)\b[^.;]{0,80}?\b(?:was|were)\b/i;
+
 const WINDOW_OPEN = /^(?:until|through|prior to|before|up to|up until)\s+(?:midnight (?:on|of) |the close of business on |the end of )?$/i;
 const WINDOW_CLOSE = /\b(?:until|through)\s+(?:midnight (?:on|of) |the close of business on |the end of )?$/i;
 const RANGE_OPEN = /^(?:from|between|beginning|starting|effective|for the period|during the period|for the period from|during the period from)\s+(?:on\s+|of\s+|from\s+|beginning\s+(?:on\s+)?)?$/i;
 
 const ONE_TIME_ACT =
 	"(?:submit|submitted|file|filed|report|reported|request|requested|register|registered|notify|notified|elect|elected|publish|published|" +
-	"certify|certified|postmarked|received|enroll|enrolled|petition|return|returned|apply for|make (?:an|the|its|their) election|send|sent|mail|mailed|transmit|transmitted|complete|completed|(?:provide|deliver)(?:d|ed)?(?![^;]{0,80}\\b(?:services?|coverage|access|support|care)\\b))";
+	"certify|certified|postmarked|received|enroll|enrolled|petition|return|returned|apply for|make (?:an?|the|its|their) (?:\\w+ ){0,2}(?:elections?|notifications?|requests?|submissions?)|send|sent|mail|mailed|transmit|transmitted|complete|completed|(?:provide|deliver)(?:d|ed)?(?![^;]{0,80}\\b(?:services?|coverage|access|support|care)\\b))";
 const BY = "(?:by|no later than|not later than|on or before|before|prior to)\\s+(?:the close of business on |midnight on |close of business on )?";
 const DEADLINE = new RegExp(`\\b(?:must|shall|will|is required to|are required to|should|are due|is due)\\b[^;]{0,200}?\\b${ONE_TIME_ACT}\\b[^;]{0,200}?\\b${BY}$|\\b(?:is|are) due(?: to [^;]{0,60}?)? (?:on|${BY.replace("\\s+", "\\s+")})\\s*$`, "i");
 
@@ -78,6 +89,7 @@ const NOT_UNTIL = /\b(?:not|no|never)\b[^.;]{0,120}\b(?:until|before|prior to)\s
 const PAST_EVENT = /\b(?:those|persons?|anyone|individuals?|veterans?|members?)\s+(?:who|that)\b[^;]{0,200}$|(?<!\bextend )\bthe period [^;]{0,80}$/i;
 
 /** Opens a made-up scenario; the rest of the paragraph usually continues it. */
+const DESIGNATORS = /^(?:\([^)\s]{1,5}\)\s*)*/;
 const SCENARIO = /^Thus,|\b(?:for example|for instance|assum(?:e|es|ing)|suppose|to illustrate|illustration)\b|\be\.g\./i;
 
 /** An if-clause or definition that a list item completes: its dates decide who is covered. */
@@ -137,12 +149,14 @@ function classify(body: string, d: DateMention, all: DateMention[], enclosing: s
 	const before = body.slice(0, d.startOffset);
 	const after = body.slice(d.endOffset);
 
+	const closes = /^\s*(?:[.;]|$)/.test(after);
+	if (closes && (SELF_STOPS.test(before) || PROVISION_EXPIRES.test(before))) return "self-expiry";
 	if (inParentheses(body, d) || /^[^;]{0,200}?\b(?:after|beginning|since)\s+(?:that date|such date)\b/i.test(after) || new RegExp(`\\b(?:after|beginning(?: on)?|on and after)\\s+${escape(d.text)}`, "i").test(after)) return null;
 	if (NOT_UNTIL.test(before) || PAST_EVENT.test(before)) return null;
 	if (SELF_ENDS.test(before)) return "self-expiry";
 	if (EXCEPTION.test(before)) return null;
 	const sorts = CONDITION_LIST.test(enclosing);
-	if (!sorts && WINDOW_OPEN.test(before) && rulesAfter(after)) return "window";
+	if (!sorts && WINDOW_OPEN.test(before) && (rulesAfter(after) || PAST_RULE.test(after))) return "window";
 	if (!sorts && closesRange(body, d, all) && rulesAfter(after)) return "window";
 	if (PERIOD_OPEN.test(before) && (d.kind === "fiscal-year" || d.kind === "season" || d.kind === "calendar-year") && !/^,?\s*(?:through|to|and|or)\s+(?:FY|fiscal|calendar|\d{4})/i.test(after) && rulesAfter(after)) return "period";
 	if (closesWindow(before, after)) return "window";
@@ -151,6 +165,11 @@ function classify(body: string, d: DateMention, all: DateMention[], enclosing: s
 	if (PROMISE.test(before)) return "promise";
 	if (DEADLINE.test(before)) return "deadline";
 	return null;
+}
+
+function isPeriodHeading(sentence: string, d: DateMention): boolean {
+	const title = sentence.replace(DESIGNATORS, "");
+	return title.length < 200 && sentence.slice(d.endOffset) === "." && !MODAL.test(title) && !NOT_A_HEADING.test(title) && PERIOD_HEADING.test(sentence.slice(0, d.startOffset));
 }
 
 function insideQuotes(body: string, d: DateMention): boolean {
@@ -165,7 +184,8 @@ function insideQuotes(body: string, d: DateMention): boolean {
 export function detectText(text: string, asOf: string, context: string[] = []): Finding[] {
 	const out: Finding[] = [];
 	if (EXAMPLE_PARAGRAPH.test(text)) return out;
-	for (const s of splitSentences(text)) {
+	const sentences = splitSentences(text);
+	for (const s of sentences) {
 		if (SCENARIO.test(s.text)) break;
 		if (s.text.endsWith("?") || STORY.test(s.text) || CONTINUES.test(s.text)) continue;
 		const lead = OPENING.exec(s.text)?.[0].length ?? 0;
@@ -175,6 +195,12 @@ export function detectText(text: string, asOf: string, context: string[] = []): 
 		for (const d of dates) {
 			if (insideQuotes(body, d)) continue;
 			const kind = classify(body, d, dates, context.at(-1) ?? "");
+			if (!kind && s.offset === 0 && isPeriodHeading(body, d)) {
+				const next = sentences[1];
+				const quote = next ? text.slice(0, next.offset + next.text.length) : s.text;
+				out.push({ kind: "window", date: d.end, dateText: d.text, sentence: quote, offset: 0, why: `The passage covers only the time before or up to ${d.text}. That time has passed.` });
+				break;
+			}
 			if (!kind) continue;
 			out.push({ kind, date: d.end, dateText: d.text, sentence: s.text, offset: s.offset, why: reason[kind](d.text) });
 			break;

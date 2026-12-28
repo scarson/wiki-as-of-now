@@ -1,6 +1,7 @@
 // ABOUTME: Finds cross-references to CFR sections or parts that are not in the rulebook as it stands.
 // ABOUTME: Works only from an index of the full CFR; a title missing from the index is never judged.
 import type { Section } from "./parse.ts";
+import { splitSentences } from "./sentences.ts";
 
 export interface RulebookIndex {
 	/** title -> number before the dot -> known section numbers (value: true when live, false when reserved). */
@@ -64,9 +65,36 @@ const CITED_SECTIONS = new RegExp(`(?:\\b(\\d{1,2})\\s+CFR\\s+(?:§+\\s*)?|§+\\
 const CITED_PARTS = new RegExp(`\\b(?:(\\d{1,2})\\s+CFR\\s+[Pp]arts?|[Pp]arts?)\\s+(${LIST(PART_NUMBER)})(?![\\w.])(\\s+of\\s+(?:this\\s+(?:chapter|title|subchapter)|title\\s+(\\d{1,2})))?`, "g");
 
 /** The words around a reference say it points at an older text, or at something outside the CFR. */
-const HISTORIC_BEFORE = /\b(?:former(?:ly)?|previous(?:ly)?|then|superseded|old|contained in|predecessor)\b[^.;]{0,40}$/i;
-const HISTORIC_AFTER = /^[^.;]{0,60}?\b(?:as (?:in effect|it existed|they existed|revised|amended|contained|published|promulgated|codified)|in effect (?:on|as of|prior|before|immediately)|(?:edition|ed\.)|revised as of|(?:was|were|has been|have been) (?:removed|redesignated|rescinded|revoked|withdrawn|superseded)|removed|redesignated|(?:19|20)\d\d\))/i;
+const HISTORIC_BEFORE = /\b(?:former(?:ly)?|previous(?:ly)?|then|superseded|old|contained in|(?:was|were) published|predecessor)\b[^.;]{0,40}$/i;
+const HISTORIC_AFTER = /^[^.;]{0,60}?\b(?:as (?:in effect|it existed|they existed|revised|amended|contained|published|promulgated|codified)|(?:then )?in effect (?:on|as of|prior|before|immediately)|(?:as )?then in effect|(?:contained|published) in|(?:edition|ed\.)|revised as of|(?:was|were|has been|have been) (?:removed|redesignated|rescinded|revoked|withdrawn|superseded)|removed|redesignated|(?:19|20)\d\d\))/i;
 const FOREIGN_AFTER = /^\s*(?:\([^)]*\)\s*)*,?\s*of\s+(?!this\b|the? ?(?:part|chapter|subpart|title)\b|title\s+\d|part\s+\d|\d+\s+CFR)/i;
+
+/** Record-keeping, source notes, reproduced captions and worked cases mention a number without sending the reader there. */
+const MENTION_ONLY = /\bPaperwork Reduction Act\b|\bOMB (?:control|approval)\b|\bcontrol numbers?\b|\bIBR approved\b|\b\d+ FR \d+|\bInternal Revenue Code of 1939\b|^§+\s*[\d.]+\w*\s+[A-Z][^.]*\.?$|\bthe same facts\b/;
+const EXAMPLE_PASSAGE = /^(?:\([^)\s]{1,5}\)\s*)*(?:Examples?|Illustrations?)\b/;
+const RANGE_JOIN = /^\s*(?:through|to|[-–—])\s*(?:§+\s*)?$/;
+
+/** Splits "1, 3 through 7" into items, keeping both ends of a range together. */
+function listItems(list: string, item: string): { text: string; index: number }[][] {
+	const groups: { text: string; index: number }[][] = [];
+	let end = -1;
+	for (const n of list.matchAll(new RegExp(item, "g"))) {
+		if (end >= 0 && RANGE_JOIN.test(list.slice(end, n.index))) groups.at(-1)!.push({ text: n[0], index: n.index });
+		else groups.push([{ text: n[0], index: n.index }]);
+		end = n.index + n[0].length;
+	}
+	return groups;
+}
+
+const tail = (section: string) => Number(/\.(\d+)/.exec(section)?.[1] ?? NaN);
+
+/** A range leads nowhere only when both ends and everything between them are gone. */
+function rangeIsDead(index: RulebookIndex, title: number, ends: { state: string; section: string; part: string }[]): boolean {
+	if (ends.some((e) => e.state !== "missing" && e.state !== "reserved")) return false;
+	if (ends[0].part !== ends[1].part) return false;
+	const known = index.sections.get(title)?.get(ends[0].part) ?? new Map<string, boolean>();
+	return ![...known].some(([key, live]) => live && tail(key) >= tail(ends[0].section) && tail(key) <= tail(ends[1].section));
+}
 
 function lookup(index: RulebookIndex, title: number, raw: string): { state: "live" | "reserved" | "missing" | "unknown"; section: string; part: string } {
 	const number = tidy(raw);
@@ -100,18 +128,27 @@ function lookup(index: RulebookIndex, title: number, raw: string): { state: "liv
 /** Lists references in `text` whose target is missing from, or reserved in, the indexed rulebook. */
 export function findDeadReferences(text: string, here: { title: number; part: string }, index: RulebookIndex): DeadReference[] {
 	const out: DeadReference[] = [];
+	if (EXAMPLE_PASSAGE.test(text)) return out;
 	const add = (ref: DeadReference) => { if (!out.some((o) => o.target === ref.target)) out.push(ref); };
+	const sentences = splitSentences(text);
+	const mentionOnly = (at: number) => {
+		const s = sentences.findLast((s) => s.offset <= at);
+		return s !== undefined && MENTION_ONLY.test(s.text);
+	};
 	const historic = (from: number, to: number) =>
 		HISTORIC_BEFORE.test(text.slice(0, from)) || HISTORIC_AFTER.test(text.slice(to)) || /^\s*\((?:19|20)\d\d\)/.test(text.slice(to));
 
 	for (const m of text.matchAll(CITED_SECTIONS)) {
 		const end = m.index + m[0].length;
-		if (historic(m.index, end) || FOREIGN_AFTER.test(text.slice(end))) continue;
+		if (mentionOnly(m.index) || historic(m.index, end) || FOREIGN_AFTER.test(text.slice(end))) continue;
 		const title = m[1] ? Number(m[1]) : here.title;
-		for (const n of m[2].matchAll(new RegExp(SECTION_NUMBER, "g"))) {
-			const { state, section, part } = lookup(index, title, n[0]);
-			if (state === "missing" || state === "reserved") {
-				add({ target: `${title} CFR ${section}`, title, part, section, state, text: n[0], offset: m.index + m[0].indexOf(m[2]) + n.index });
+		for (const group of listItems(m[2], SECTION_NUMBER)) {
+			const found = group.map((n) => ({ ...n, ...lookup(index, title, n.text) }));
+			if (found.length > 1 && !rangeIsDead(index, title, found)) continue;
+			for (const { state, section, part, text: written, index: at } of found) {
+				if (state === "missing" || state === "reserved") {
+					add({ target: `${title} CFR ${section}`, title, part, section, state, text: written, offset: m.index + m[0].indexOf(m[2]) + at });
+				}
 			}
 		}
 	}
@@ -119,15 +156,18 @@ export function findDeadReferences(text: string, here: { title: number; part: st
 		const end = m.index + m[0].length;
 		const local = m[3] !== undefined;
 		if (!m[1] && !local) continue;
-		if (historic(m.index, end)) continue;
+		if (mentionOnly(m.index) || historic(m.index, end)) continue;
 		const title = m[1] ? Number(m[1]) : m[4] ? Number(m[4]) : here.title;
 		const known = index.parts.get(title);
 		if (!known) continue;
-		for (const n of m[2].matchAll(new RegExp(PART_NUMBER, "g"))) {
-			const written = clean(n[0]);
-			const ends = written.split("-");
-			// "52-61" names two parts when no single part carries that hyphenated number.
-			const named = known.has(written) || ends.length !== 2 || +ends[1] <= +ends[0] ? [written] : ends;
+		for (const group of listItems(m[2], PART_NUMBER)) {
+			const named = group.flatMap((n) => {
+				const written = clean(n.text);
+				const ends = written.split("-");
+				// "52-61" names two parts when no single part carries that hyphenated number.
+				return known.has(written) || ends.length !== 2 || +ends[1] <= +ends[0] ? [written] : ends;
+			});
+			if (named.length > 1 && [...known].some(([part, live]) => live && parseInt(part) >= parseInt(named[0]) && parseInt(part) <= parseInt(named.at(-1)!))) continue;
 			for (const part of named) if (!known.get(part)) add({ target: `${title} CFR part ${part}`, title, part, section: null, state: known.has(part) ? "reserved" : "missing", text: m[0], offset: m.index });
 		}
 	}
