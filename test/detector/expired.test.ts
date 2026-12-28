@@ -92,6 +92,41 @@ describe("future wording that is often told as history", () => {
   });
 });
 
+describe("plans in an article about one past event", () => {
+  const title = "Field hockey at the 2017 SEA Games";
+  it("takes the event's year from the article title", () => {
+    const c = classifySentence({ text: "The competitions will take place at the National Hockey Stadium.", heading: "", previous: "", next: "", title }, TODAY);
+    expect(c).toMatchObject({ kind: "overdue_plan", cue: "will", due: "2017-12-31", year: 2017, rule: "will-event" });
+    expect(kind("Eight teams are expected to take part.", { title: "2019 Pan Cup" })).toBe("overdue_plan");
+    expect(kind("The winners will be promoted to the top division.", { title: "2015–16 Danish Cup" })).toBe("overdue_plan");
+  });
+  it.each([
+    ["The winners will be promoted.", "2027–28 Danish Cup"],
+    ["The winners will be promoted.", "Danish Cup"],
+    ["He announced that he will resign.", "2018 Zlín by-election"],
+    ["The next event will take place in 2027.", "2017 Pan Cup"],
+    ["The android will destroy the city.", "2012 (film)"],
+    ["The winners were promoted.", "2017 Pan Cup"],
+  ])("does not list: %s (%s)", (s, t) => expect(kind(s, { title: t })).toBeNull());
+});
+
+describe("present-tense figures dated without \"as of\"", () => {
+  it.each([
+    "Its area is large, and its population is 6,540 (2012).",
+    "The town has 12,300 inhabitants (2011 census).",
+    "The school has about 850 students in 2014.",
+    "According to the 2011 census, the village has 1,204 inhabitants.",
+  ])("lists: %s", (s) => expect(kind(s)).toBe("dated_statement"));
+  it("treats newer ones as recent", () => expect(kind("Its population is 6,540 (2022).")).toBe("dated_status"));
+  it.each([
+    "The population was 6,540 (2012).",
+    "Its population is 6,540 (2025).",
+    "The film Example 3 (2012) is a sequel.",
+    "He has won 3 titles (2012).",
+    "The town has 12,300 inhabitants (2021 census).",
+  ])("does not list: %s", (s) => expect(kind(s)).toBeNull());
+});
+
 describe("past-tense plans with no outcome", () => {
   it.each([
     "The club announced that the stadium will be completed by 2013.",

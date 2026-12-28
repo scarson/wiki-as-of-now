@@ -87,6 +87,25 @@ export function snapshotDates(sentence: string): { date: CalendarDate; cue: stri
   return out;
 }
 
+const PRESENT = /\b(?:is|are|has|have|stands)\b/i;
+const PAST = /\b(?:was|were|had|did|won|became)\b|\b(?:has|have)\s+(?:\w+ly\s+)?(?:been|won|\w{2,}(?:ed|en))\b/i;
+const HEADCOUNT = /\b(?:population|inhabitants|residents|households|students|pupils|employees|members|enrol?lment|speakers)\b/i;
+
+/** A present-tense headcount dated in brackets, by "in <year>" or by its census: "its population is 6,540 (2012)". */
+function presentFigure(text: string): { date: CalendarDate; cue: string } | null {
+  const verb = PRESENT.exec(text);
+  if (!verb || PAST.test(text) || !HEADCOUNT.test(text)) return null;
+  for (const date of findDates(text)) {
+    if (date.precision === "range" || date.precision === "decade") continue;
+    const before = text.slice(0, date.start), after = text.slice(date.stop);
+    const bracketed = /\d[\d,.]*(?:\s+[\w%]+){0,4}\s*\((?:in |est\.? |estimate |census |c\. )?$/i.test(before) && /^\s*(?:census|est\w*\.?|figures?|data)?\s*[);,]/i.test(after);
+    const stated = verb.index < date.start && /\d[\d,.]*[^.;,()]{0,40}\s(?:in|at)\s(?:the\s)?$/i.test(before);
+    const counted = /\b(?:to|at|in|per)\s+the\s+(?:\w+\s+)?$/i.test(before) && /^\s*(?:\w+\s+){0,2}census\b/i.test(after) && verb.index > date.stop;
+    if (bracketed || stated || counted) return { date, cue: verb[0].toLowerCase() };
+  }
+  return null;
+}
+
 /** A neighbour with a later date, a figure and at least two of the same words reports the same thing again. */
 function givesNewerValue(text: string, neighbour: string, date: CalendarDate): boolean {
   if (!/\d/.test(neighbour.replace(WITHOUT_YEARS, "")) || !findDates(neighbour).some((d) => d.year > date.year + 1)) return false;
@@ -101,8 +120,8 @@ export const isRecentSnapshot = (sentence: string, today: string) =>
 
 export function findDatedStatement(sentence: string, heading: string, today: string, neighbours: string[] = [], subject = "", title = ""): DatedStatement | null {
   const snapshots = snapshotDates(sentence);
-  if (snapshots.length === 0) return null;
-  const newest = snapshots.reduce((a, b) => (b.date.end > a.date.end ? b : a));
+  const newest = snapshots.length > 0 ? snapshots.reduce((a, b) => (b.date.end > a.date.end ? b : a)) : presentFigure(blankQuotations(sentence));
+  if (!newest) return null;
   const { date, cue } = newest;
   if (date.year < EARLIEST_YEAR || date.end >= isoYearsAgo(today, MIN_AGE_YEARS)) return null;
   const text = blankQuotations(sentence);

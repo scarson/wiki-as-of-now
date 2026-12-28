@@ -10,6 +10,8 @@ describe("findDates", () => {
     ["will open on 12 March 2026", "2026-03-12"],
     ["will open on March 12, 2026", "2026-03-12"],
     ["will open on 12th March 2026", "2026-03-12"],
+    ["will run August 13–17, 2008", "2008-08-17"],
+    ["will run from August 14 to 21, 2011", "2011-08-21"],
     ["will open in March 2026", "2026-03-31"],
     ["will open in Feb. 2024", "2024-02-29"],
     ["will open in early 2026", "2026-04-30"],

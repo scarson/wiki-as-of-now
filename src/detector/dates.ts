@@ -22,7 +22,7 @@ const DAY = "(?:[12]\\d|3[01]|0?[1-9])(?:st|nd|rd|th)?";
 const PATTERN = new RegExp(
   [
     `\\b(?<d1>${DAY})\\s+(?:of\\s+)?(?<m1>${MONTHS})\\.?,?\\s+(?<y1>${YEAR})\\b`,
-    `\\b(?<m2>${MONTHS})\\.?\\s+(?<d2>${DAY}),?\\s+(?<y2>${YEAR})\\b`,
+    `\\b(?<m2>${MONTHS})\\.?\\s+(?:${DAY}\\s*(?:[-–—]|to|and)\\s*)?(?<d2>${DAY}),?\\s+(?<y2>${YEAR})\\b`,
     `\\b(?:${MONTHS})\\.?\\s*(?:[-–—/]|to|and|or)\\s*(?<m3>${MONTHS})\\.?,?\\s+(?<y3>${YEAR})\\b`,
     `\\b(?<m4>${MONTHS})\\.?,?\\s+(?:of\\s+)?(?<y4>${YEAR})\\b`,
     `\\b(?<iso>${YEAR}-(?:0[1-9]|1[0-2])-(?:[0-2]\\d|3[01]))\\b`,

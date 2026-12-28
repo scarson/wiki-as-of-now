@@ -200,3 +200,22 @@ export function findOverduePlan(sentence: string, today: string): PlanFinding | 
   }
   return past;
 }
+
+const TOLD = /\b(?:was|were|had|did|would|began|became|won|took|came|went)\b/i;
+
+/**
+ * An open plan with no date of its own, for articles whose title dates the event they describe.
+ * Null when the sentence points past today, reports speech, or already tells what happened.
+ */
+export function findUndatedPlan(sentence: string, today: string): { cue: string; rule: string } | null {
+  const text = blankQuotations(sentence);
+  if (/\b(?:I|we|my|our)\b/.test(text) || RESOLVED.test(text) || TOLD.test(text)) return null;
+  if (findDates(text).some((d) => !hasPassed(d, today))) return null;
+  for (const c of findCues(text)) {
+    if (c.tense !== "will" && c.tense !== "present") continue;
+    const clause = text.slice(0, c.start).split(/[;]|\.\s/).pop() ?? "";
+    if (REPORTED.test(clause.slice(-45)) || SPECULATION.test(clause) || REPORTED_SPEECH.test(clause)) continue;
+    return { cue: c.text, rule: `${c.tense}-event` };
+  }
+  return null;
+}

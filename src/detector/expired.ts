@@ -2,7 +2,7 @@
 // ABOUTME: Deterministic and LLM-free; the reference day is injected, never read from the clock.
 import { findDatedStatement, snapshotDates } from "./dated-statements";
 import { findDates, hasPassed } from "./dates";
-import { findOverduePlan } from "./plans";
+import { findOverduePlan, findUndatedPlan } from "./plans";
 
 /**
  * overdue_plan    — still written as the future, though its date has passed.
@@ -50,6 +50,8 @@ const SETTLED_NEXT =
 
 /** Before this year, "will" is mostly a story told in the narrative future. */
 const EARLIEST_OPEN_YEAR = 2010;
+/** "2017 Pan Cup", "Field hockey at the 2017 SEA Games": the article is about one dated event. */
+const EVENT_TITLE = /^(?:19|20)\d\d(?:\s*[–-]\s*\d{2,4})?\s+[^(]|\b(?:at|of|in) the (?:19|20)\d\d\b|\b(?:19|20)\d\d\b(?:\s*[–-]\s*\d{2,4})? .*\b(?:season|elections?|championships?|tournament|cup|league|games|open|qualif\w+|draft|tour|grand prix)\b/i;
 const LONG_SENTENCE_WORDS = 30;
 const longWords = (s: string) => new Set(s.toLowerCase().match(/[a-z]{5,}/g) ?? []);
 
@@ -65,6 +67,17 @@ function doubt(c: SentenceContext, year: number, rule: string): string | null {
   return null;
 }
 
+/** "The winners will be promoted" in an article about the 2015–16 cup. */
+function eventPlan(c: SentenceContext, today: string): ExpiredClaim | null {
+  const title = c.title ?? "";
+  if (!EVENT_TITLE.test(title) || c.text.split(/\s+/).length >= LONG_SENTENCE_WORDS) return null;
+  const [date] = findDates(title);
+  if (!date || date.year < EARLIEST_OPEN_YEAR || !hasPassed(date, today)) return null;
+  const plan = findUndatedPlan(c.text, today);
+  if (!plan || SETTLED_NEXT.test(c.next)) return null;
+  return { kind: "overdue_plan", cue: plan.cue, date: "", due: date.end, year: date.year, rule: plan.rule };
+}
+
 export function classifySentence(c: SentenceContext, today: string): ExpiredClaim | null {
   if (FICTION.test(c.heading) || NAME_LISTS.test(c.heading)) return null;
 
@@ -78,7 +91,7 @@ export function classifySentence(c: SentenceContext, today: string): ExpiredClai
 
   if (CHRONICLE_TITLE.test(c.title ?? "") || CHRONICLE_ENTRY.test(c.text)) return null;
   const plan = findOverduePlan(c.text, today);
-  if (!plan) return null;
+  if (!plan) return eventPlan(c, today);
   if (plan.tense === "open" && SETTLED_NEXT.test(c.next) && findDates(c.next).every((d) => hasPassed(d, today))) return null;
   if (plan.tense === "past" && OUTCOME.test(c.next) && findDates(c.next).some((d) => d.end >= plan.date.end || hasPassed(d, today))) return null;
   const { date } = plan;
