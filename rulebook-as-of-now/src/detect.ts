@@ -59,9 +59,12 @@ const SELF_ENDS = new RegExp(
 const SELF_STOPS = new RegExp(`\\b(?:this|these|the provisions of this)\\s+${SELF}\\s+(?:do|does|shall|will) not apply(?: on (?:and|or))? after\\s+$`, "i");
 const PROVISION_EXPIRES = /\b(?:requirements?|provisions?|exemptions?|waivers?|rules?|exceptions?|authority)\b[^.;]{0,150}\b(?:will|shall) expire (?:on|at midnight on)\s+$/i;
 
+const TAKES_OVER = new RegExp(`(?:[,;]|\\band)\\s+(?:on and after|on or after|beginning(?: on)?|starting(?: on)?|effective|after)\\s+(?:${MONTH}|FY|fiscal year)\\s`);
+
 /** A run-in heading that confines its paragraph to a closed period: "Accident years 1988 through 1991." */
-const NOT_A_HEADING = /^(?:§|(?:However|See|Section|For purposes|Applicability|Effective)\b)|\bsee\b|\b(?:carryovers?|limitation|losses?|property|amounts?) from\b/i;
-const PERIOD_HEADING = /\b(?:(?:accident|taxable|tax|fiscal|cost reporting|calendar|reporting|payment|program|crop|award|rate|model) (?:years?|periods?)|discharges|services|payments?|claims|applications|elections|sales|transactions?|transfers|distributions?|licenses|permits|records?|reports|returns|expenditures|rates?|fees)\b[^.;,]{0,120}?\b(?:before|prior to|through|until)\s+$/i;
+const NOT_A_HEADING = /^(?:§|(?:However|See|Section|For purposes|Applicability|Effective)\b)|\bsee\b|\b(?:evidence|proof|persons?|means)\b|\b(?:carryovers?|limitation|losses?|property|amounts?) from\b/i;
+const LEADS_ELSEWHERE = /^See\b|\bsubsequent\b|\brevised as of\b|\bas (?:it appeared|contained) in\b/;
+const PERIOD_HEADING = /\b(?:(?:accident|taxable|tax|fiscal|cost reporting|calendar|reporting|payment|program|crop|award|rate|model) (?:years?|periods?)|discharges|services|payments?|licenses|permits|record for|transactions occurring|elections (?:made|filed)|reports|returns|expenditures|rates?|fees)\b(?:(?!\b(?:from|sales?|property|held|established|acquired|transferred|grants|deaths?|loans?)\b)[^.;,]){0,100}?\b(?:before|prior to|through|until)\s+$/i;
 
 /** States a past amount or rule: "Prior to 1988, the special tax rates were as follows". */
 const PAST_RULE = /^,\s+(?:the|an?|each|all) (?:[\w()-]+ ){0,5}(?:rates?|rules?|requirements?|limits?|limitations?|amounts?|fees?|thresholds?|standards?|procedures?|percentages?)\b[^.;]{0,80}?\b(?:was|were)\b/i;
@@ -126,6 +129,7 @@ function inParentheses(body: string, d: DateMention): boolean {
 
 /** The words between the duty and the date: a condition there means the date belongs to the condition. */
 function dateBelongsToDuty(before: string): boolean {
+	if (/\bon or after\b[^;]{5,40}\band on or before\s+$/i.test(before)) return false;
 	if (!/(?<!\bon or )\b(?:before|prior to|in|during)\s+$/i.test(before)) return !/\b(?:which|that|who) (?:must|shall|will|should)\b[^,;]*$/i.test(before) && !/\b(?:considered as|for which)\b[^;]*$/i.test(before);
 	const duty = [...before.matchAll(/\b(?:must|shall|will|should|required to)\b/g)].at(-1);
 	return duty !== undefined && !SORTS.test(before.slice(duty.index)) && !/\b(?:which|that|who)\s+$/i.test(before.slice(0, duty.index));
@@ -149,8 +153,10 @@ function classify(body: string, d: DateMention, all: DateMention[], enclosing: s
 	const before = body.slice(0, d.startOffset);
 	const after = body.slice(d.endOffset);
 
+	// "until 2019 …, and after January 1, 2020, …": the sentence as a whole still sets a live rule.
+	if (TAKES_OVER.test(after)) return null;
 	const closes = /^\s*(?:[.;]|$)/.test(after);
-	if (closes && (SELF_STOPS.test(before) || PROVISION_EXPIRES.test(before))) return "self-expiry";
+	if (closes && !EXCEPTION.test(before) && (SELF_STOPS.test(before) || PROVISION_EXPIRES.test(before))) return "self-expiry";
 	if (inParentheses(body, d) || /^[^;]{0,200}?\b(?:after|beginning|since)\s+(?:that date|such date)\b/i.test(after) || new RegExp(`\\b(?:after|beginning(?: on)?|on and after)\\s+${escape(d.text)}`, "i").test(after)) return null;
 	if (NOT_UNTIL.test(before) || PAST_EVENT.test(before)) return null;
 	if (SELF_ENDS.test(before)) return "self-expiry";
@@ -197,6 +203,7 @@ export function detectText(text: string, asOf: string, context: string[] = []): 
 			const kind = classify(body, d, dates, context.at(-1) ?? "");
 			if (!kind && s.offset === 0 && isPeriodHeading(body, d)) {
 				const next = sentences[1];
+				if (next && (LEADS_ELSEWHERE.test(next.text) || CONTINUES.test(next.text))) break;
 				const quote = next ? text.slice(0, next.offset + next.text.length) : s.text;
 				out.push({ kind: "window", date: d.end, dateText: d.text, sentence: quote, offset: 0, why: `The passage covers only the time before or up to ${d.text}. That time has passed.` });
 				break;
