@@ -16,13 +16,21 @@ export function DisclosureSummary({ modelVersion, sectionHeading, refCount }: Di
     () => buildDisclosureSummary({ modelVersion, sectionHeading, refCount }).combined,
     [modelVersion, sectionHeading, refCount],
   );
-  const [summary, setSummary] = useState(seeded);
-  const [copied, setCopied] = useState(false);
+  // null until the human edits: the fill follows its inputs, and an edited text is never overwritten.
+  const [edited, setEdited] = useState<string | null>(null);
+  const summary = edited ?? seeded;
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
 
   async function copy() {
-    await navigator.clipboard.writeText(summary);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1500);
+    // writeText rejects in ordinary conditions (window unfocused, permission denied) — surface that
+    // instead of leaving the button silently inert.
+    try {
+      await navigator.clipboard.writeText(summary);
+      setCopyState("copied");
+    } catch {
+      setCopyState("failed");
+    }
+    window.setTimeout(() => setCopyState("idle"), 1500);
   }
 
   return (
@@ -34,7 +42,7 @@ export function DisclosureSummary({ modelVersion, sectionHeading, refCount }: Di
       </p>
       <textarea
         value={summary}
-        onChange={(e) => setSummary(e.target.value)}
+        onChange={(e) => setEdited(e.target.value)}
         aria-label="Edit summary"
         rows={3}
         className="mt-3 w-full rounded-md border border-hairline-gray bg-transparent px-3 py-2 text-sm text-body-gray outline-none"
@@ -44,8 +52,11 @@ export function DisclosureSummary({ modelVersion, sectionHeading, refCount }: Di
         onClick={copy}
         className="mt-3 rounded-md border border-hairline-gray px-3 py-1.5 text-sm text-dust-gray transition"
       >
-        {copied ? "Copied" : "Copy edit summary"}
+        {copyState === "copied" ? "Copied" : copyState === "failed" ? "Copy failed — try again" : "Copy edit summary"}
       </button>
+      <span role="status" className="sr-only">
+        {copyState === "copied" ? "Copied" : copyState === "failed" ? "Copy failed" : ""}
+      </span>
     </section>
   );
 }

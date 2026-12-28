@@ -2,7 +2,7 @@
 // ABOUTME: The unlock fires ONLY after the audit commit returns { unlocked: true }; the checkbox alone does nothing (G5).
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 interface SourceOpenGateProps {
   claimKey: string;
@@ -16,6 +16,14 @@ export function SourceOpenGate({ claimKey, sourceRevisionId, url, opened, onOpen
   const [checked, setChecked] = useState(false);
   const [status, setStatus] = useState<"idle" | "confirming" | "error">("idle");
 
+  // Confirming replaces the focused button with the logged note, so focus moves to the note. Only in the gate
+  // that was confirmed: a second card from the same URL unlocks too and must not take focus.
+  const confirmedHere = useRef(false);
+  const loggedNote = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (opened && confirmedHere.current) loggedNote.current?.focus();
+  }, [opened]);
+
   async function confirm() {
     setStatus("confirming");
     try {
@@ -26,6 +34,7 @@ export function SourceOpenGate({ claimKey, sourceRevisionId, url, opened, onOpen
       });
       const body = (await res.json()) as { unlocked?: boolean };
       if (res.ok && body.unlocked === true) {
+        confirmedHere.current = true;
         onOpened(url);
         setStatus("idle");
       } else {
@@ -38,14 +47,14 @@ export function SourceOpenGate({ claimKey, sourceRevisionId, url, opened, onOpen
 
   if (opened) {
     return (
-      <p className="mt-2 font-mono text-xs text-ledger-olive-bright" role="status">
+      <p ref={loggedNote} tabIndex={-1} className="mt-2 font-mono text-xs text-ledger-olive-bright" role="status">
         ✓ source opened and logged
       </p>
     );
   }
 
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-3">
+    <div role="group" aria-label={`Source ${url}`} className="mt-2 flex flex-wrap items-center gap-3">
       <label className="flex items-center gap-2 text-sm text-body-gray">
         <input
           type="checkbox"

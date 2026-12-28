@@ -9,6 +9,7 @@ import { StaleSentence } from "@/app/worksheet/components/StaleSentence";
 import { wikipediaArticleUrl, wikipediaSectionUrl } from "@/wikipedia/article-url";
 import { reasonLabel } from "@/worksheet/reason-label";
 import { parseWikiTarget } from "@/app/queue/parse-wiki-target";
+import { lookupAnnouncement } from "@/app/lookup-announcement";
 
 interface Candidate {
   id: number;
@@ -80,6 +81,7 @@ export function CaptureForm() {
           placeholder="Paste a Wikipedia title or URL"
           aria-label="Wikipedia article title or URL"
           aria-invalid={clientInvalid}
+          aria-describedby="capture-target-problem"
           className="flex-1 rounded-md border border-hairline-gray bg-transparent px-3 py-2 text-sm text-body-gray outline-none focus-visible:ring-2 focus-visible:ring-iron-gall"
         />
         <button
@@ -91,11 +93,17 @@ export function CaptureForm() {
         </button>
       </form>
 
-      {clientInvalid && (
-        <p className="mt-2 text-xs text-dust-gray">
-          Not a Wikipedia article title or /wiki/ URL.
-        </p>
-      )}
+      <div id="capture-target-problem" aria-live="polite">
+        {clientInvalid && (
+          <p className="mt-2 text-xs text-dust-gray">
+            Not a Wikipedia article title or /wiki/ URL.
+          </p>
+        )}
+      </div>
+
+      <p role="status" className="sr-only">
+        {lookupAnnouncement(status, result)}
+      </p>
 
       {status === "error" && (
         <p

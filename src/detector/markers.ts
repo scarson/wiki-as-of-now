@@ -36,6 +36,11 @@ function escapeRegex(phrase: string): string {
   return phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+/** The detector's match rule for one lexicon phrase: case-insensitive and anchored on word boundaries. */
+export function markerPattern(phrase: string): RegExp {
+  return new RegExp(`\\b${escapeRegex(phrase)}\\b`, "i");
+}
+
 /**
  * Scans `text` for any expectation/future-tense markers from the lexicon.
  * Matching is case-insensitive and word-boundary-anchored so that e.g.
@@ -47,8 +52,7 @@ function escapeRegex(phrase: string): string {
 export function findExpectationMarkers(text: string): string[] {
   const matched: string[] = [];
   for (const phrase of Object.keys(MARKER_STRENGTH)) {
-    const pattern = new RegExp(`\\b${escapeRegex(phrase)}\\b`, "i");
-    if (pattern.test(text)) {
+    if (markerPattern(phrase).test(text)) {
       matched.push(phrase);
     }
   }

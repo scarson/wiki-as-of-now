@@ -1,10 +1,13 @@
 // ABOUTME: Public About/compliance page — renders the human-authored aboutContent() constants (G1).
 // ABOUTME: No model prose: server-renders static content from the compliance contract; links the canonical doc + repo.
+import type { Metadata } from "next";
 import Link from "next/link";
 import { aboutContent } from "@/about/compliance-content";
 import { AbuseReportForm } from "./AbuseReportForm";
 
 export const dynamic = "force-static";
+
+export const metadata: Metadata = { title: "About" };
 
 export default function AboutPage() {
   const c = aboutContent();
@@ -38,13 +41,13 @@ export default function AboutPage() {
         <p className="mb-3 text-sm text-dust-gray">
           These are the project&apos;s binding invariants, written to keep the tool inside Wikipedia&apos;s
           generative-AI guideline{" "}
-          <a href={c.wikipediaPolicyUrl} className="text-iron-gall underline-offset-2 hover:underline">
+          <a href={c.wikipediaPolicyUrl} className="text-iron-gall underline underline-offset-2">
             {c.wikipediaPolicyTitle}
           </a>
           . The authoritative text lives in the{" "}
           <a
             href={`${c.repoUrl}/blob/main/${c.complianceContractPath}`}
-            className="text-iron-gall underline-offset-2 hover:underline"
+            className="text-iron-gall underline underline-offset-2"
           >
             compliance contract
           </a>
@@ -76,7 +79,7 @@ export default function AboutPage() {
               href={`${c.repoUrl}/discussions`}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-iron-gall underline-offset-2 hover:underline"
+              className="text-iron-gall underline underline-offset-2"
             >
               GitHub Discussions
             </a>
@@ -87,7 +90,7 @@ export default function AboutPage() {
               href={`${c.repoUrl}/issues`}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-iron-gall underline-offset-2 hover:underline"
+              className="text-iron-gall underline underline-offset-2"
             >
               GitHub Issues
             </a>
@@ -98,7 +101,7 @@ export default function AboutPage() {
       <footer className="mt-12 border-t border-hairline-gray pt-4 text-xs text-dust-gray">
         <p>
           Open source:{" "}
-          <a href={c.repoUrl} className="text-iron-gall underline-offset-2 hover:underline">
+          <a href={c.repoUrl} className="text-iron-gall underline underline-offset-2">
             {c.repoUrl}
           </a>
         </p>

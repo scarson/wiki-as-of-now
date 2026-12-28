@@ -2,6 +2,7 @@
 // ABOUTME: Verifies the rust underline wraps only the marker phrase, never the whole sentence.
 import { describe, it, expect } from "vitest";
 import { splitSentenceAroundMarker } from "../../src/worksheet/stale-marker";
+import { MARKER_STRENGTH, findExpectationMarkers } from "../../src/detector/markers";
 
 describe("splitSentenceAroundMarker", () => {
   it("splits a sentence into before / staleSpan / after around the first marker occurrence", () => {
@@ -23,6 +24,27 @@ describe("splitSentenceAroundMarker", () => {
   it("returns the whole sentence as 'before' with an empty staleSpan when the marker is absent", () => {
     const r = splitSentenceAroundMarker("No marker here.", "scheduled to");
     expect(r).toEqual({ before: "No marker here.", staleSpan: "", after: "" });
+  });
+
+  it("marks a capitalized marker at the start of a sentence, keeping the sentence's own capitals", () => {
+    const r = splitSentenceAroundMarker("Scheduled for the start of 2018, the flight slipped.", "scheduled for");
+    expect(r).toEqual({ before: "", staleSpan: "Scheduled for", after: " the start of 2018, the flight slipped." });
+  });
+
+  it("marks the whole word, not the same letters inside another word", () => {
+    const r = splitSentenceAroundMarker("Goodwill Corp will open a plant in 2020.", "will");
+    expect(r).toEqual({ before: "Goodwill Corp ", staleSpan: "will", after: " open a plant in 2020." });
+    expect(splitSentenceAroundMarker("Goodwill Corp opened.", "will").staleSpan).toBe("");
+  });
+
+  it("marks a phrase exactly when the detector finds it", () => {
+    for (const phrase of Object.keys(MARKER_STRENGTH)) {
+      const forms = [`It ${phrase} 2020.`, `${phrase.toUpperCase()} 2020.`, `un${phrase} 2020.`, `It ${phrase}x 2020.`];
+      for (const sentence of forms) {
+        const marked = splitSentenceAroundMarker(sentence, phrase).staleSpan !== "";
+        expect(marked, sentence).toBe(findExpectationMarkers(sentence).includes(phrase));
+      }
+    }
   });
 
   it("handles an empty marker by not marking anything (whole sentence is 'before')", () => {

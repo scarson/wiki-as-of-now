@@ -18,6 +18,13 @@ describe("buildDisclosureSummary", () => {
     expect(many.changeDescription).toContain("3 references");
   });
 
+  it("names the lead when the claim has no section heading", () => {
+    for (const sectionHeading of ["", "  "]) {
+      const s = buildDisclosureSummary({ modelVersion: "m/1", sectionHeading, refCount: 1 });
+      expect(s.changeDescription).toBe("Updated lead section; added 1 reference.");
+    }
+  });
+
   it("combines into a single paste-ready summary string", () => {
     const s = buildDisclosureSummary({ modelVersion: "m/1", sectionHeading: "Development", refCount: 1 });
     expect(s.combined).toBe(`${s.changeDescription} ${s.disclosure}`);

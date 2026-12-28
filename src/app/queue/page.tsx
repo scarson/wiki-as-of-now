@@ -2,11 +2,13 @@
 // ABOUTME: summary + surfaced items, keyboard-first triage, and a "research selected" action over /api/queue/enqueue-research.
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { StaleSentence } from "@/app/worksheet/components/StaleSentence";
 import { useBrowseAuthState } from "@/app/auth-state";
 import { canRequestResearch } from "@/app/browse-mode";
+import { enqueueSummary } from "@/app/queue/enqueue-summary";
+import { triageAction, type TriageFocus } from "@/app/queue/triage-keys";
 import { wikipediaArticleUrl, wikipediaSectionUrl } from "@/wikipedia/article-url";
 
 // Client mirrors the API shape locally (never imports server modules — integration-contract §4.6).
@@ -49,6 +51,9 @@ export default function QueuePage() {
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [focusIndex, setFocusIndex] = useState(0);
   const [enqueueMsg, setEnqueueMsg] = useState<string>("");
+  const [sending, setSending] = useState(false);
+  // A ref as well as state: two key presses can land before React re-renders, and each batch spends quota.
+  const sendingRef = useRef(false);
   const rowRefs = useRef<(HTMLLIElement | null)[]>([]);
   // Auth status aliased: this page already uses `status` for the lane lifecycle.
   const { status: authStatus, setAnonymous } = useBrowseAuthState();
@@ -91,6 +96,7 @@ export default function QueuePage() {
   }, []);
 
   const researchSelected = useCallback(async () => {
+    if (sendingRef.current) return;
     // Proactive gate covering BOTH the button and the r/R keyboard shortcut. Advisory only —
     // the server enqueue gate (401) below remains the authoritative backstop for a session
     // that expires after this check but before the request reaches the server.
@@ -103,6 +109,8 @@ export default function QueuePage() {
       setEnqueueMsg("Select at least one candidate to research.");
       return;
     }
+    sendingRef.current = true;
+    setSending(true);
     setEnqueueMsg("Sending…");
     try {
       // The route caps one batch at 50 ids — chunk larger selections so a big lane
@@ -136,44 +144,36 @@ export default function QueuePage() {
         }
         results.push(...(body.results ?? []));
       }
-      const accepted = results.filter((r) => r.outcome === "enqueued").length;
-      const skipped = results.length - accepted;
-      setEnqueueMsg(
-        `Queued ${accepted} for research${skipped > 0 ? `, ${skipped} skipped` : ""}.`
-      );
+      setEnqueueMsg(enqueueSummary(results));
       setSelected(new Set());
     } catch {
       setEnqueueMsg("Could not reach the server. Please try again.");
+    } finally {
+      sendingRef.current = false;
+      setSending(false);
     }
   }, [selected, authStatus, setAnonymous]);
 
   // Keyboard-first triage: ↑/↓ move focus, space toggles, r researches the selection.
   const onKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
-      // Let links/controls handle their own keys — Enter on an in-row Wikipedia link
-      // must follow the link, not toggle the focused candidate.
-      if ((e.target as HTMLElement).closest("a, button, input, select, textarea")) return;
       if (flatCandidates.length === 0) return;
-      if (e.key === "ArrowDown" || e.key === "j") {
-        e.preventDefault();
-        setFocusIndex((i) => Math.min(i + 1, flatCandidates.length - 1));
-      } else if (e.key === "ArrowUp" || e.key === "k") {
-        e.preventDefault();
-        setFocusIndex((i) => Math.max(i - 1, 0));
-      } else if (e.key === " " || e.key === "Enter") {
-        e.preventDefault();
-        toggle(flatCandidates[focusIndex].candidate.id);
-      } else if (e.key === "r" || e.key === "R") {
-        e.preventDefault();
-        void researchSelected();
-      }
+      const target = e.target as HTMLElement;
+      const focus: TriageFocus = target.matches("input[type=checkbox]")
+        ? "checkbox"
+        : target.closest("a, button, input, select, textarea")
+          ? "control"
+          : "row";
+      const action = triageAction(e, focus);
+      if (action === null) return;
+      e.preventDefault();
+      if (action === "next") rowRefs.current[Math.min(focusIndex + 1, flatCandidates.length - 1)]?.focus();
+      else if (action === "previous") rowRefs.current[Math.max(focusIndex - 1, 0)]?.focus();
+      else if (action === "toggle") toggle(flatCandidates[focusIndex].candidate.id);
+      else void researchSelected();
     },
     [flatCandidates, focusIndex, toggle, researchSelected]
   );
-
-  useEffect(() => {
-    rowRefs.current[focusIndex]?.focus();
-  }, [focusIndex]);
 
   return (
     <main className="mx-auto max-w-3xl px-6 py-12">
@@ -184,7 +184,7 @@ export default function QueuePage() {
           candidates and send them to async research. Detection is fully deterministic — no AI writes or judges
           anything here.
         </p>
-        <nav className="mt-3 flex gap-4 text-sm">
+        <nav aria-label="Add articles" className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
           <Link href="/queue/capture" className="text-iron-gall underline-offset-2 hover:underline">
             Capture an article →
           </Link>
@@ -205,6 +205,14 @@ export default function QueuePage() {
       >
         {status === "loading" ? "Loading lane…" : status === "done" ? "Reload lane" : "Load easy-win lane"}
       </button>
+
+      <p role="status" className="sr-only">
+        {status === "loading"
+          ? "Loading the easy-win lane…"
+          : status === "done" && result
+            ? `Lane loaded: ${flatCandidates.length} candidate${flatCandidates.length === 1 ? "" : "s"} in ${result.items.length} article${result.items.length === 1 ? "" : "s"}.`
+            : ""}
+      </p>
 
       {status === "error" && (
         <p
@@ -247,7 +255,7 @@ export default function QueuePage() {
               <button
                 type="button"
                 onClick={researchSelected}
-                disabled={selected.size === 0}
+                disabled={selected.size === 0 || sending}
                 className="rounded-md bg-iron-gall-shadow px-4 py-2 text-sm font-medium text-ink-white disabled:opacity-50"
               >
                 Research selected ({selected.size})
@@ -311,11 +319,13 @@ export default function QueuePage() {
                               type="checkbox"
                               checked={isSelected}
                               onChange={() => toggle(c.id)}
-                              aria-label={`Select candidate ${c.id} for research`}
+                              aria-label="Select for research"
+                              aria-describedby={`candidate-${c.id}`}
                               className="mt-1 accent-[var(--iron-gall)]"
                             />
-                            <span className="flex-1">
+                            <span className="min-w-0 flex-1">
                               <Link
+                                id={`candidate-${c.id}`}
                                 href={`/worksheet/${c.id}`}
                                 className="block text-sm leading-relaxed text-iron-gall underline-offset-2 hover:underline"
                                 onClick={(e) => e.stopPropagation()}

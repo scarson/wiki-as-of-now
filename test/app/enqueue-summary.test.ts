@@ -1,0 +1,25 @@
+// ABOUTME: Tests the message shown after a batch research request — accepted count plus why the rest were skipped.
+// ABOUTME: Covers every per-candidate outcome the batch route can return.
+import { describe, it, expect } from "vitest";
+import { enqueueSummary } from "../../src/app/queue/enqueue-summary";
+
+const results = (...outcomes: string[]) => outcomes.map((outcome) => ({ outcome }));
+
+describe("enqueueSummary", () => {
+  it("reports an all-accepted batch without a skip clause", () => {
+    expect(enqueueSummary(results("enqueued", "enqueued"))).toBe("Queued 2 for research.");
+  });
+
+  it("names the reason and count for each kind of skip", () => {
+    expect(enqueueSummary(results("enqueued", "skipped_quota", "skipped_quota", "skipped_ineligible", "not_found"))).toBe(
+      "Queued 1 for research, 4 skipped (2 over the daily quota, 1 not eligible, 1 no longer listed)."
+    );
+  });
+
+  it("still counts an outcome it has no wording for", () => {
+    expect(enqueueSummary(results("something_else"))).toBe("Queued 0 for research, 1 skipped.");
+    expect(enqueueSummary(results("something_else", "skipped_quota"))).toBe(
+      "Queued 0 for research, 2 skipped (1 over the daily quota, 1 for another reason)."
+    );
+  });
+});

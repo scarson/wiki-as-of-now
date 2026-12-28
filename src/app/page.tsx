@@ -8,6 +8,7 @@ import { StaleSentence } from "@/app/worksheet/components/StaleSentence";
 import { reasonLabel } from "@/worksheet/reason-label";
 import { wikipediaArticleUrl, wikipediaSectionUrl } from "@/wikipedia/article-url";
 import { useBrowseAuthState } from "./auth-state";
+import { lookupAnnouncement } from "./lookup-announcement";
 
 interface Candidate {
   id: number;
@@ -92,7 +93,7 @@ export default function Home() {
           ) : (
             <>
               Browsing as a guest — detected claims are open to read.{" "}
-              <a href="/api/auth/google" className="text-iron-gall underline-offset-2 hover:underline">
+              <a href="/api/auth/google" className="text-iron-gall underline underline-offset-2">
                 Sign in
               </a>{" "}
               to request research on a claim.
@@ -118,6 +119,10 @@ export default function Home() {
           {status === "loading" ? "Looking up…" : "Look up"}
         </button>
       </form>
+
+      <p role="status" className="sr-only">
+        {lookupAnnouncement(status, result)}
+      </p>
 
       {status === "error" && (
         <p role="alert" className="mt-6 rounded-md border border-hairline-gray bg-shelf-gray px-4 py-3 text-sm text-body-gray">

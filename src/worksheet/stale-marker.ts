@@ -1,5 +1,7 @@
 // ABOUTME: Splits a candidate sentence around its stale marker for the rust-underline render.
-// ABOUTME: Pure, deterministic; first-occurrence match; round-trips (before+span+after === sentence).
+// ABOUTME: Pure, deterministic; first match under the detector's own rule; round-trips (before+span+after === sentence).
+import { markerPattern } from "../detector/markers";
+
 export interface MarkerSplit {
   before: string;
   staleSpan: string;
@@ -10,7 +12,7 @@ export function splitSentenceAroundMarker(sentenceText: string, marker: string):
   if (marker.length === 0) {
     return { before: sentenceText, staleSpan: "", after: "" };
   }
-  const idx = sentenceText.indexOf(marker);
+  const idx = sentenceText.search(markerPattern(marker));
   if (idx === -1) {
     return { before: sentenceText, staleSpan: "", after: "" };
   }
