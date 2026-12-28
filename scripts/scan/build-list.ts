@@ -13,6 +13,8 @@ type Encoding = "plain" | "base64" | "binary";
 interface CheckedSource {
   url: string; title: string; site: string; published: string; quote: string; captured: string;
   checked: true; verdict: "settles" | "related";
+  /** Column headings, when the quote is a row of a table or data file. */
+  columns?: string;
 }
 
 const args = new Map<string, string>();
@@ -163,7 +165,7 @@ for (const s of spans) {
     (years[dueYear] ??= new Array<number>(COMBOS).fill(0))[combo]++;
     lo = Math.min(lo, dueYear); hi = Math.max(hi, dueYear);
     const row: unknown[] = [kind, ...mark(c), Number(c.due.replaceAll("-", "")), c.sentence, c.heading, ruleIndex.get(c.rule), c.index, c.tagged ? 1 : 0];
-    if (src) row.push(src.map((x) => [x.verdict === "settles" ? 1 : 0, x.url, x.title, x.site, x.published, x.quote, x.captured]));
+    if (src) row.push(src.map((x) => [x.verdict === "settles" ? 1 : 0, x.url, x.title, x.site, x.published, x.quote, x.captured, ...(x.columns ? [x.columns] : [])]));
     return row;
   });
   const json = JSON.stringify([p.title, p.pageId, p.revisionId, s.views, (p.livingPerson ? 1 : 0) + (p.disputed ? 2 : 0), /^none$/i.test(p.shortDescription) ? "" : p.shortDescription, out]);

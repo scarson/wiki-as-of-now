@@ -92,6 +92,13 @@ describe("future wording that is often told as history", () => {
   });
 });
 
+describe("articles about fictional characters", () => {
+  it("does not read a story's own dates as plans", () => {
+    const text = "In 2024, after learning that Ajak plans to stop the event, Ikaris feeds her to the Deviants before reuniting with the rest.";
+    expect(kind(text, { title: "Characters of the Example Universe: A–L" })).toBeNull();
+  });
+});
+
 describe("plans in an article about one past event", () => {
   const title = "Field hockey at the 2017 SEA Games";
   it("takes the event's year from the article title", () => {
@@ -232,6 +239,11 @@ describe("dated statements", () => {
     expect(kind("As of 2011, the company had 340 employees.", { next: "By 2022 the company had grown to 512 employees." })).toBeNull();
   });
 
+  it.each([["Venezuela", 2011], ["Nigeria", 2006], ["Ethiopia", 2007], ["Yemen", 2004], ["Syria", 2004], ["Iran", 2016], ["Cuba", 2012]])("knows the newest census of %s is still %i", (place, year) => {
+    const s = `According to the ${year} census, the town has a population of 14,300.`;
+    expect(kind(s, { subject: `Town in ${place}` })).toBeNull();
+    expect(kind(s, { subject: "Town in Serbia" })).toBe("dated_statement");
+  });
   it("knows India's newest census is still 2011", () => {
     const s = "As of the 2011 census, the village had 1,204 residents.";
     expect(kind(s, { subject: "Village in Bihar, India" })).toBeNull();

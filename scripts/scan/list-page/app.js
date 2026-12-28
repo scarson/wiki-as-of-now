@@ -208,10 +208,10 @@
       ? el("p", {}, a[A.flags] & 1 ? "This is a biography of a living person, so no source is prepared here. Find and weigh sources yourself under Wikipedia’s living-persons policy." : "Editors have marked this article as disputed, so no source is prepared here. Read its talk page before changing anything.")
       : c[C.sources]
         ? c[C.sources].map((s) => el("div", { class: "ev" },
-            el("blockquote", {}, `“${s[5]}”`),
+            s[7] ? figures(s[7].split(" | "), s[5].split(" | ")) : el("blockquote", {}, `“${s[5]}”`),
             el("p", { class: "meta" }, webLink(s[1], s[2] || s[1])),
             el("p", { class: "meta" }, [s[3] || host(s[1]), s[4] && `published ${s[4]}`, s[6] && `copy taken ${s[6]}`].filter(Boolean).join(", ")),
-            el("p", { class: "meta ok" }, "✓ Quote found word for word on the page"),
+            el("p", { class: "meta ok" }, s[7] ? "✓ Every value found in this row of the source" : "✓ Quote found word for word on the page"),
             el("p", { class: "meta" }, s[0] ? "Appears to say what happened. Confirm by reading it." : "On the same subject. It may not settle the claim.")))
         : el("p", {}, "No checked source yet for this one.");
     const body = el("div", { class: "open" },
@@ -301,6 +301,12 @@
     $(`hit-${pick}`).scrollIntoView({ block: "nearest" });
   }
 
+  /** A quoted table row, each value under its own column heading. */
+  function figures(columns, cells) {
+    const named = columns.length === cells.length;
+    return el("dl", { class: "row" }, ...cells.map((v, i) => el("div", {}, el("dt", {}, named ? columns[i] : ""), el("dd", {}, v))));
+  }
+
   // ------------------------------------------------------------ status
   function status() {
     const s = M.stats ?? {};
@@ -316,7 +322,7 @@
       ["Truly out of date", rate(s.precision), note(s.precision, "Target 9 in 10.")],
       ["Expired sentences the list catches", rate(s.recall), note(s.recall, "")],
       ["Random claims with a source that settles them", rate(s.sourceRate), note(s.sourceRate, "Target 7 in 10.")],
-      ["Listed sentences with a checked source", num(src), "Every quote is matched word for word against the page."],
+      ["Listed sentences with a checked source", num(src), "Every quote or figure is matched against the page or file it comes from."],
       ["Minutes for an editor to fix one", typeof s.minutesPerFix?.value === "number" ? String(s.minutesPerFix.value) : null, note(s.minutesPerFix, "Target 5, from 30 to 45.")],
       ["Past or unclear plans", num(past), "Kept separate and off by default."],
       ["Old statements that may still hold", num(may), "Kept separate and off by default."],

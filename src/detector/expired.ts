@@ -35,6 +35,7 @@ export interface ExpiredClaim {
   rule: string;
 }
 
+const FICTION_TITLE = /\b[Cc]haracters (?:of|in|from)\b|\bcharacters\b.*\bseries\b|\((?:fictional )?character\)$/;
 const FICTION = /\b(?:plot|synopsis|storyline|story|fictional|characters?|in-universe|premise|episodes?)\b/i;
 const NAME_LISTS = /\b(?:discography|bibliography|filmography|winners|recipients|publications|chart)\b/i;
 /** "1980 in sports", "May 26": chronicles written in the narrative future. */
@@ -79,7 +80,7 @@ function eventPlan(c: SentenceContext, today: string): ExpiredClaim | null {
 }
 
 export function classifySentence(c: SentenceContext, today: string): ExpiredClaim | null {
-  if (FICTION.test(c.heading) || NAME_LISTS.test(c.heading)) return null;
+  if (FICTION.test(c.heading) || NAME_LISTS.test(c.heading) || FICTION_TITLE.test(c.title ?? "")) return null;
 
   const snapshot = findDatedStatement(c.text, c.heading, today, [c.previous, c.next], c.subject ?? "", c.title ?? "");
   if (snapshot) {

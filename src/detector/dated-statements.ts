@@ -41,7 +41,8 @@ const CURRENT_CENSUS_ROUND = 2020;
 const INDIA =
   /\b(?:Indian?|Andhra Pradesh|Arunachal Pradesh|Assam|Bihar|Chhattisgarh|Goa|Gujarat|Haryana|Himachal Pradesh|Jharkhand|Karnataka|Kerala|Madhya Pradesh|Maharashtra|Manipur|Meghalaya|Mizoram|Nagaland|Odisha|Orissa|Punjab|Rajasthan|Sikkim|Tamil Nadu|Telangana|Tripura|Uttar Pradesh|Uttarakhand|West Bengal|Kashmir)\b/;
 /** Places with no census since the year given. */
-const LAST_CENSUS: [place: RegExp, year: number][] = [[INDIA, 2011], [/\bUkrain(?:e|ian)\b/, 2001], [/\bBosnia\b/, 2013]];
+const LAST_CENSUS: [place: RegExp, year: number][] = [[INDIA, 2011], [/\bUkrain(?:e|ian)\b/, 2001], [/\bBosnia\b/, 2013],
+  [/\bVenezuela/, 2011], [/\bCuba/, 2012], [/\bHaiti/, 2003], [/\bNigeria/, 2006], [/\bEthiopia/, 2007], [/\bSudan/, 2008], [/\bLibya/, 2006], [/\bYemen/, 2004], [/\bSyria/, 2004], [/\bIran/, 2016]];
 const CENSUS_TOPIC = /\b(?:census|population|populous|inhabitants|residents|households|houses|families|literacy|literate|sex ratio|scheduled (?:castes?|tribes?)|castes?|males|females|(?:primary|secondary|elementary) schools?|speakers|density|people)\b/i;
 function isNewestCensus(text: string, subject: string, year: number): boolean {
   if (/\bcensus\b/i.test(text) && year >= CURRENT_CENSUS_ROUND) return true;
