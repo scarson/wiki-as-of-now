@@ -27,11 +27,9 @@ const OPENING = /^(?:\([^)\s]{1,5}\)\s*)*(?:[A-Z][^.]{0,80}\.\s+)?/;
 
 /** Wording that keeps a dated rule alive past its date, or makes the end conditional. */
 const CONTINUES =
-	/\b(?:thereafter|each (?:subsequent|succeeding|following|year)|every (?:year|\w+ years)|(?:and|or) (?:any |each |all )?(?:subsequent|succeeding|later|future|following)|annually|and beyond|and after|or after|unless|or (?:until )?(?:a|such|any) (?:later|other|earlier)|whichever is later|extended|or later)\b/i;
+	/\b(?:thereafter|each (?:subsequent|succeeding|following|year)|every (?:year|\w+ years)|(?:and|or) (?:any |each |all )?(?:subsequent|succeeding|later|future|following)|annually|and beyond|and after|or after|unless|or (?:until )?(?:a|such|any) (?:later|other|earlier)|whichever (?:\w+ ){0,3}(?:later|last|latest)|the later of|extended|or later)\b/i;
 
 const EXAMPLE_PARAGRAPH = /^(?:\([^)\s]{1,5}\)\s*)*Examples?\b/;
-const EXAMPLE = /\b[Ff]or (?:example|instance)\b|\be\.g\./;
-
 /** Lettered or lone-initial actors ("Employee A", "B paid") mark a made-up story. */
 const STORY = /\b(?:Corporation|Corp\.|Employee|Employer|Taxpayer|Company|Partnership|Bank|Trust|Plan|State|Borrower|Participant|Individual|Member|Firm|Seller|Buyer|Patient|Hospital)\s+(?:[A-HJ-Z]|[A-Z]{2})(?=[\s,.;'’](?!\.))|(?:^|[\s,])(?:[B-HJ-Z]|A(?= (?:is|was|has|had|must|may|will|sells|sold|paid|filed|makes|made|elects|elected)\b))(?=(?:'s|’s)?\s+(?:is|was|has|had|must|may|will|sells|sold|paid|pays|filed|files|makes|made|elects|elected|buys|bought|owns|owned|receives|received|transfers|transferred)\b)|\bthe same facts\b/;
 
@@ -48,7 +46,7 @@ const WINDOW_CLOSE = /\b(?:until|through)\s+(?:midnight (?:on|of) |the close of 
 const RANGE_OPEN = /^(?:from|between|beginning|starting|effective|for the period|during the period|for the period from|during the period from)\s+(?:on\s+|of\s+|from\s+|beginning\s+(?:on\s+)?)?$/i;
 
 const ONE_TIME_ACT =
-	"(?:submit|submitted|file|filed|report|reported|apply|request|requested|register|registered|notify|notified|elect|elected|publish|published|" +
+	"(?:submit|submitted|file|filed|report|reported|request|requested|register|registered|notify|notified|elect|elected|publish|published|" +
 	"certify|certified|postmarked|received|enroll|enrolled|petition|return|returned|apply for|make (?:an|the|its|their) election|send|sent|mail|mailed|deliver|delivered|provide|provided|transmit|transmitted)";
 const BY = "(?:by|no later than|not later than|on or before|before|prior to)\\s+(?:the close of business on |midnight on |close of business on )?";
 const DEADLINE = new RegExp(`\\b(?:must|shall|will|is required to|are required to|should|are due|is due)\\b[^;]{0,200}?\\b${ONE_TIME_ACT}\\b[^;]{0,200}?\\b${BY}$|\\b(?:is|are) due(?: to [^;]{0,60}?)? (?:on|${BY.replace("\\s+", "\\s+")})\\s*$`, "i");
@@ -57,13 +55,16 @@ const AGENCY = "(?:the (?:\\w+ ){0,3}(?:secretary|commission|administrator|depar
 const PROMISE = new RegExp(`(?:^|[,.]\\s+|\\)\\s*)(${AGENCY})\\s+(?:will|shall|expects? to|plans? to|intends? to|is scheduled to|anticipates?)\\s+(?:\\w+ )?(?:publish|issue|review|evaluate|conduct|complete|report|propose|determine|develop|establish|initiate|begin|submit|prepare|reexamine|reevaluate|consider|promulgate|announce)\\b[^;]{0,200}?\\b(?:${BY}|in |during )$`, "i");
 
 /** A class of things fixed by when they came into being; the rule about them can still be live. */
-const COHORT = /\b(?!(?:need|submitted|filed|used|required|permitted|allowed|authorized)\b)(?:\w+ed|built|made|sold|held|begun|paid|existing|in effect|in existence|in operation|in service|on hand|born|known|begin|began|commenc\w+|entered into|written|laid|taken|given)\b[^,;]{0,40}$/i;
+const COHORT = /\b(?!(?:need|used|required|permitted|allowed|authorized)\b)(?<!\b(?:be|been|is|are|being)\s+(?:\w+\s+){0,2})(?:\w+ed|built|made|sold|held|begun|paid|existing|in effect|in existence|in operation|in service|on hand|born|known|begin|began|beginning|ending|commenc\w+|entered into|written|laid|taken|given)\b[^,;]{0,40}$/i;
 
 /** "shall not apply until D" says when something starts, not when it ends. */
 const NOT_UNTIL = /\b(?:not|no|never)\b[^.;]{0,120}\b(?:until|before|prior to)\s+$/i;
 
 /** Past service, exposure or membership that still decides who qualifies. */
 const PAST_EVENT = /\b(?:those|persons?|anyone|individuals?|veterans?|members?)\s+(?:who|that)\b[^;]{0,200}$|\bthe period [^;]{0,80}$/i;
+
+/** Opens a made-up scenario; the rest of the paragraph usually continues it. */
+const SCENARIO = /\b(?:for example|for instance|assum(?:e|es|ing)|suppose|to illustrate|illustration)\b|\be\.g\./i;
 
 const PERIOD_OPEN = /^(?:for|during|in)\s+(?:the\s+|each of (?:the\s+)?)?$/i;
 
@@ -75,17 +76,25 @@ const reason: Record<FindingKind, (text: string) => string> = {
 	promise: (d) => `The passage says an agency will act by ${d}. That date has passed.`,
 };
 
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+function inParentheses(body: string, d: DateMention): boolean {
+	const before = body.slice(0, d.startOffset);
+	return before.lastIndexOf("(") > before.lastIndexOf(")") && body.indexOf(")", d.endOffset) >= 0;
+}
+
 function classify(body: string, d: DateMention, all: DateMention[]): FindingKind | null {
 	const before = body.slice(0, d.startOffset);
 	const after = body.slice(d.endOffset);
 	const startsRange = all.some((o) => o !== d && RANGE_OPEN.test(body.slice(0, o.startOffset)));
 
+	if (inParentheses(body, d) || /^[^;]{0,200}?\b(?:after|beginning|since)\s+(?:that date|such date)\b/i.test(after) || new RegExp(`\\b(?:after|beginning(?: on)?|on and after)\\s+${escape(d.text)}`, "i").test(after)) return null;
 	if (NOT_UNTIL.test(before) || PAST_EVENT.test(before)) return null;
 	if (SELF_ENDS.test(before)) return "self-expiry";
 	if (WINDOW_OPEN.test(before) && /^\s*,?\s*\S/.test(after) && MODAL.test(after)) return "window";
 	if (startsRange && /\b(?:through|to|until|and|ending(?: on)?)\s+$/i.test(before) && MODAL.test(after)) return "window";
 	if (PERIOD_OPEN.test(before) && (d.kind === "fiscal-year" || d.kind === "season" || d.kind === "calendar-year") && MODAL.test(after)) return "period";
-	if (WINDOW_CLOSE.test(before) && /\b(?:may|must|shall|will|need not|can)\b[^;]*$/i.test(before) && /^\s*(?:[.,;:)]|$)/.test(after)) return "window";
+	if (WINDOW_CLOSE.test(before) && !/\bexcept\b/i.test(before) && /\b(?:may|must|shall|will|need not|can)\b[^;]*$/i.test(before) && /^\s*(?:[.,;:)]|$)/.test(after)) return "window";
 	if (COHORT.test(before.replace(new RegExp(`\\b(?:until|through|${BY})\\s*$`, "i"), ""))) return null;
 	if (PROMISE.test(before)) return "promise";
 	if (DEADLINE.test(before)) return "deadline";
@@ -97,7 +106,8 @@ export function detectText(text: string, asOf: string): Finding[] {
 	const out: Finding[] = [];
 	if (EXAMPLE_PARAGRAPH.test(text)) return out;
 	for (const s of splitSentences(text)) {
-		if (EXAMPLE.test(s.text) || STORY.test(s.text) || CONTINUES.test(s.text)) continue;
+		if (SCENARIO.test(s.text)) break;
+		if (s.text.endsWith("?") || STORY.test(s.text) || CONTINUES.test(s.text)) continue;
 		const lead = OPENING.exec(s.text)?.[0].length ?? 0;
 		const body = s.text.slice(lead);
 		const dates = findDates(body);

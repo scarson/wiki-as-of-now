@@ -62,7 +62,7 @@ const PATTERNS: { kind: DateKind; re: RegExp; group?: number; resolve: Resolve }
 	} },
 	{
 		kind: "year",
-		re: /\b(?:in|by|through|until|before|after|during|since|prior\s+to|(?:end|beginning|start|summer|fall|spring|winter)\s+of|early|late|mid-?)\s+((?:19|20)\d\d)\b(?!\s*(?:°|%|\/|-\d|\.\d|feet|foot|ft|pounds|lbs?|kg|psi|hours|miles|units|tons|gallons|meters|percent|or more|or less|degrees|[Uu]\.?[Ss]\.?[Cc]))/gi,
+		re: /\b(?:in|by|through|until|before|after|during|since|prior\s+to|(?:end|beginning|start|summer|fall|spring|winter)\s+of|early|late|mid-?)\s+((?:19|20)\d\d)\b(?!\s*(?:°|%|\/|-\d|\.\d|feet|foot|ft|GMT|UTC|hours?|hrs|Z\b|pounds|lbs?|kg|psi|hours|miles|units|tons|gallons|meters|percent|or more|or less|degrees|[Uu]\.?[Ss]\.?[Cc]))/gi,
 		group: 1,
 		resolve: (m) => calendar([m[1]] as unknown as RegExpExecArray),
 	},

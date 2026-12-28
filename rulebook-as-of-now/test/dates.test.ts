@@ -31,7 +31,7 @@ test("offsets point at the mention", () => {
 
 test.each([
 	"40 CFR 2001.5 applies", "ASTM D1945-2003", "Form 2010", "$2000", "2,010 units", "section 1995", "part 2010 of this title",
-	"12 U.S.C. 1951", "2000 feet", "2010 pounds", "1926.1001", "70 FR 2005", "Pub. L. 2005-3", "2000 °F", "no. 1974", "2000 or more",
+	"12 U.S.C. 1951", "2000 feet", "2010 pounds", "1926.1001", "70 FR 2005", "Pub. L. 2005-3", "2000 °F", "no. 1974", "by 1900 GMT", "before 2000 hours", "in 1910.1001", "2000 or more",
 ])("no date in %s", (text) => {
 	expect(ends(text)).toEqual([]);
 });

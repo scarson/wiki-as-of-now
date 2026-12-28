@@ -14,7 +14,7 @@ interface TitleInfo { number: number; reserved: boolean; up_to_date_as_of: strin
 interface Node { type: string; identifier: string; label: string; reserved?: boolean; size?: number; children?: Node[] }
 
 async function curl(url: string): Promise<string> {
-	const { stdout } = await run("curl", ["-sS", "--fail", "--compressed", "--retry", "6", "--retry-all-errors", "--retry-delay", "30", "-m", "600", "--connect-timeout", "30", url], { maxBuffer: 1 << 29 });
+	const { stdout } = await run("curl", ["-sS", "--fail", "--compressed", "--retry", "3", "--retry-delay", "20", "-m", "240", "--connect-timeout", "30", url], { maxBuffer: 1 << 29 });
 	return stdout;
 }
 
@@ -65,17 +65,19 @@ mkdirSync(dir, { recursive: true });
 const titles = (JSON.parse(await curl(`${API}/titles.json`)) as { titles: TitleInfo[] }).titles.filter((t) => !t.reserved);
 if (when === "latest") writeFileSync(`${dir}/titles.json`, JSON.stringify(titles, null, "\t"));
 
-for (const t of titles) {
-	if (only.length && !only.includes(String(t.number))) continue;
+async function fetchTitle(t: TitleInfo): Promise<void> {
 	const file = `${dir}/title-${t.number}.xml`;
-	if (existsSync(file)) continue;
+	if (existsSync(file)) return;
 	const date = when === "latest" ? t.up_to_date_as_of : when;
 	const started = Date.now();
+	const whole = `${API}/full/${date}/title-${t.number}.xml`;
 	try {
-		const xml = when === "latest"
-			? await curl(`${API}/full/${date}/title-${t.number}.xml`)
-			: await fetchNode(JSON.parse(await curl(`${API}/structure/${date}/title-${t.number}.json`)) as Node, date, t.number, {})
-				.then((body) => `<ECFR>${body}</ECFR>`, (e) => { if (e instanceof WholeTitle) return e.xml; throw e; });
+		const xml = await curl(whole).catch(async () => {
+			console.log(`title ${t.number}: whole download failed, fetching in pieces`);
+			const contents = JSON.parse(await curl(`${API}/structure/${date}/title-${t.number}.json`)) as Node;
+			try { return `<ECFR>${await fetchNode(contents, date, t.number, {})}</ECFR>`; }
+			catch (e) { if (e instanceof WholeTitle) return e.xml; throw e; }
+		});
 		writeFileSync(`${file}.part`, xml);
 		renameSync(`${file}.part`, file);
 		console.log(`title ${t.number} ${date} ${(xml.length / 1e6).toFixed(1)} MB in ${Math.round((Date.now() - started) / 1000)}s`);
@@ -83,3 +85,6 @@ for (const t of titles) {
 		console.log(`FAILED title ${t.number} ${date}: ${(e as Error).message.split("\n").slice(0, 3).join(" ").slice(0, 400)}`);
 	}
 }
+
+const queue = titles.filter((t) => only.length === 0 || only.includes(String(t.number)));
+await Promise.all([1, 2].map(async () => { for (let t = queue.shift(); t; t = queue.shift()) await fetchTitle(t); }));

@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 
 /** Frozen copy and removal window used while building; only non-held-out agencies are visible. */
-export const BUILD_WINDOW = { freeze: "2017-01-03", end: "2020-12-31" } as const;
+export const BUILD_WINDOW = { freeze: "2017-01-03", end: "2021-01-04" } as const;
 
 /** Frozen copy and removal window for the one-time final check on held-out agencies. */
 export const FINAL_WINDOW = { freeze: "2021-01-04", end: "latest" } as const;

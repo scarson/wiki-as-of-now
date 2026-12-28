@@ -63,6 +63,16 @@ describe("not listed", () => {
 		// past events that still decide who qualifies today
 		"(2) For the exercise, the period June 28, 1946, through August 31, 1946, shall count as service.",
 		"Veterans shall include those who served at any time during the period August 6, 1945, through July 1, 1946.",
+		"An organization must file the notice within 15 months, or before March 22, 1973, whichever comes later.",
+		"Until January 1, 1995, or the date of approval, whichever is the later, you may operate.",
+		"Q. Will the notice requirements apply before July 1, 1983, to payments to individuals?",
+		"The representative must submit weekly reports by 1900 GMT on Wednesday.",
+		"The regulations shall also apply to taxable years beginning before January 1, 1954.",
+		"The Standard for Floats, First Edition, June 4, 2020 (including revisions through September 9, 2021) shall be used.",
+		"A station may continue to use its antenna until April 1, 1992, After April 1, 1992, all licensees are to use new antennas.",
+		"This paragraph will apply to requests for relief submitted before November 19, 2014 if they qualify.",
+		"The form shall be mailed to the shareholder by the 45th day (30th day for a year ending before February 26, 1964).",
+		"Any emission may be used, except that recovery stations may operate at 20 kHz until May 27, 2019.",
 		// examples
 		"Employee A must file the claim by May 17, 1976.",
 		"During the calendar year 1970 B paid accrued interest and has taken a deduction.",
@@ -71,6 +81,11 @@ describe("not listed", () => {
 	])("%s", (text) => {
 		expect(kinds(text)).toEqual([]);
 	});
+});
+
+test("sentences that follow an invented scenario in the same paragraph are part of the story", () => {
+	expect(detectText("Assume the loan is made on February 15, 2014. The first payment is due on April 1, 2014.", ASOF)).toEqual([]);
+	expect(detectText("i. For example, a creditor opens a plan. The first payment must be received by April 1, 2014.", ASOF)).toEqual([]);
 });
 
 test("the reason states only that the date has passed", () => {
