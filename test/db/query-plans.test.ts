@@ -7,7 +7,7 @@ import type { SqlExecutor } from "../../src/db/client";
 import { getCandidatesByPageId, insertCandidates, upsertArticle } from "../../src/db/articles";
 import { selectEasyWinPageIds, selectIndeterminatePageIds } from "../../src/db/eligibility-verdicts";
 import { countPacksForUserOnDay, countPacksGlobalOnDay } from "../../src/db/quota-ledger";
-import { countResearchFailuresOnDay } from "../../src/db/research-failures";
+import { countResearchFailuresForUserOnDay, countResearchFailuresOnDay } from "../../src/db/research-failures";
 import { selectResearchSeeds } from "../../src/queue/seed";
 import type { StaleCandidate } from "../../src/domain/types";
 
@@ -67,7 +67,7 @@ describe("stale_candidates_page_id", () => {
   });
 
   it("gives selectResearchSeeds its page order without sorting the whole table", async () => {
-    const [plan] = await plansOf((db) => selectResearchSeeds(db, { gateVersion: "gate-1", limit: 10 }));
+    const [plan] = await plansOf((db) => selectResearchSeeds(db, { gateVersion: "gate-1", limit: 10, now: "2026-12-22T00:00:00.000Z" }));
     expect(plan).toContain("USING INDEX stale_candidates_page_id");
     expect(plan).not.toContain("USE TEMP B-TREE FOR ORDER BY");
   });
@@ -85,9 +85,14 @@ describe("quota_ledger_day_user", () => {
   });
 });
 
-describe("research_failures_day", () => {
+describe("research_failures_day_user", () => {
   it("serves countResearchFailuresOnDay", async () => {
     const plans = await plansOf((db) => countResearchFailuresOnDay(db, "2026-12-22"));
-    expect(plans).toEqual(["SEARCH research_failures USING INDEX research_failures_day (utc_day=?)"]);
+    expect(plans).toEqual(["SEARCH research_failures USING COVERING INDEX research_failures_day_user (utc_day=?)"]);
+  });
+
+  it("serves countResearchFailuresForUserOnDay", async () => {
+    const plans = await plansOf((db) => countResearchFailuresForUserOnDay(db, "u_alice", "2026-12-22"));
+    expect(plans).toEqual(["SEARCH research_failures USING COVERING INDEX research_failures_day_user (utc_day=? AND user_id=?)"]);
   });
 });

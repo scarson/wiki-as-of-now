@@ -203,18 +203,22 @@ describe("the daily cap bounds metered research runs, not only stored packs", ()
     await seedUser(db, "u_alice");
     await seedArticle(db, 9201, 1);
     await seedArticle(db, 9202, 1);
-    const quota = { perUserDailyCap: 1, globalDailyCap: 50 };
+    await seedArticle(db, 9203, 1);
+    const quota = { perUserDailyCap: 2, globalDailyCap: 50 };
     const first = await msgFor(9201, 1, "u_alice");
     const second = await msgFor(9202, 1, "u_alice");
+    const third = await msgFor(9203, 1, "u_alice");
     const outer = deps(db, quota);
     outer.researchClaim = vi.fn(async () => {
       await handleResearchMessage(second, deps(db, quota));
+      await handleResearchMessage(third, deps(db, quota));
       return noProposals();
     });
 
     await handleResearchMessage(first, outer);
 
     expect(await packExists(db, second.claimKey, 1)).toBe(true);
+    expect(await packExists(db, third.claimKey, 1)).toBe(true);
     expect(await packExists(db, first.claimKey, 1)).toBe(false);
   });
 });
@@ -265,6 +269,55 @@ describe("failed research runs are bounded by their own daily budget", () => {
     expect(await countResearchFailuresOnDay(db, DAY)).toBe(1);
   });
 
+  it("counts a run before it spends anything, so a run cut off midway is not free", async () => {
+    const db = freshTestExecutor();
+    await seedUser(db, "u_alice");
+    await seedArticle(db, 9408, 1);
+    const d = deps(db, QUOTA);
+    let countedDuringRun = -1;
+    d.researchClaim = vi.fn(async () => {
+      countedDuringRun = await countResearchFailuresOnDay(db, DAY);
+      return noProposals();
+    });
+    await handleResearchMessage(await msgFor(9408, 1, "u_alice"), d);
+    expect(countedDuringRun).toBe(1);
+    expect(await countResearchFailuresOnDay(db, DAY)).toBe(0);
+  });
+
+  it("storing a pack removes only its own run, not the claim's earlier failures", async () => {
+    const db = freshTestExecutor();
+    await seedUser(db, "u_alice");
+    await seedArticle(db, 9409, 1);
+    const msg = await msgFor(9409, 1, "u_alice");
+    const failing = { ...deps(db, QUOTA), researchClaim: vi.fn(async (): Promise<ResearchOutcome> => ({ status: "provider_unavailable" })) };
+    await expect(handleResearchMessage(msg, failing)).rejects.toThrow();
+    await handleResearchMessage(msg, deps(db, QUOTA));
+    expect(await packExists(db, msg.claimKey, 1)).toBe(true);
+    expect(await countResearchFailuresOnDay(db, DAY)).toBe(1);
+  });
+
+  it("one user's failed runs stop at that user's cap and leave room for others", async () => {
+    const db = freshTestExecutor();
+    await seedUser(db, "u_alice");
+    await seedUser(db, "u_bob");
+    await seedArticle(db, 9410, 1);
+    await seedArticle(db, 9411, 1);
+    const quota = { perUserDailyCap: 2, globalDailyCap: 50 };
+    const failing = { ...deps(db, quota), researchClaim: vi.fn(async (): Promise<ResearchOutcome> => ({ status: "provider_unavailable" })) };
+    const alice = await msgFor(9410, 1, "u_alice");
+    for (let i = 0; i < 2; i++) await expect(handleResearchMessage(alice, failing)).rejects.toThrow();
+    await handleResearchMessage(alice, failing); // over budget: resolves, so the message is ACKed
+    expect(failing.researchClaim).toHaveBeenCalledTimes(2);
+
+    const now = FIXED_NOW.toISOString();
+    await expect(assertQuotaAvailable(db, "u_alice", now, quota)).rejects.toBeInstanceOf(QuotaExceededError);
+    expect(await remainingDailyQuota(db, "u_alice", now, quota)).toBe(0);
+    await assertQuotaAvailable(db, "u_bob", now, quota);
+    const bob = await msgFor(9411, 1, "u_bob");
+    await handleResearchMessage(bob, deps(db, quota));
+    expect(await packExists(db, bob.claimKey, 1)).toBe(true);
+  });
+
   it("counts nothing for a run that stored a pack, and starts again on the next UTC day", async () => {
     const db = freshTestExecutor();
     await seedUser(db, "u_alice");
@@ -285,7 +338,7 @@ describe("failed research runs are bounded by their own daily budget", () => {
     const db = freshTestExecutor();
     await seedUser(db, "u_alice");
     await seedArticle(db, 9405, 1);
-    const quota = { perUserDailyCap: 50, globalDailyCap: 1 };
+    const quota = { perUserDailyCap: 50, globalDailyCap: 2 }; // the outer run and the failing one
     const msg = await msgFor(9405, 1, "u_alice");
     const d = deps(db, quota);
     d.researchClaim = vi.fn(async () => {

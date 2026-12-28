@@ -654,6 +654,8 @@ describe("handleResearchMessage — concurrent double-write", () => {
 // ---------------------------------------------------------------------------
 
 describe("PackStore.commitTerminal", () => {
+  const RUN_ID = 1;
+
   it("happy path: persists both the pack and exactly one audit row using the real executor", async () => {
     const exec = freshTestExecutor();
     await upsertArticle(exec, {
@@ -689,7 +691,7 @@ describe("PackStore.commitTerminal", () => {
     };
 
     const store = makeResearchPackStore(exec);
-    await store.commitTerminal(pack, auditEntry, { neurons: 0, braveQueryCount: 0 }, "u_admin");
+    await store.commitTerminal(pack, auditEntry, { neurons: 0, braveQueryCount: 0 }, "u_admin", RUN_ID);
 
     // Pack must be persisted
     const packResult = await getPack(exec, claimKey, SOURCE_REVISION_ID);
@@ -743,7 +745,7 @@ describe("PackStore.commitTerminal", () => {
     const store = makeResearchPackStore(exec);
 
     // commitTerminal must reject (FK error)
-    await expect(store.commitTerminal(pack, auditEntry, { neurons: 0, braveQueryCount: 0 }, "u_admin")).rejects.toThrow(/FOREIGN KEY/i);
+    await expect(store.commitTerminal(pack, auditEntry, { neurons: 0, braveQueryCount: 0 }, "u_admin", RUN_ID)).rejects.toThrow(/FOREIGN KEY/i);
 
     // Pack must NOT be persisted (rolled back)
     expect(await packExists(exec, claimKey, SOURCE_REVISION_ID)).toBe(false);
@@ -757,7 +759,7 @@ describe("PackStore.commitTerminal", () => {
     expect(ledger[0].n).toBe(0);
   });
 
-  it("composition proof: commitTerminal issues exactly one batch([userStmt, packStmt, ledgerStmt, auditStmt]) — not independent .run() calls", async () => {
+  it("composition proof: commitTerminal issues exactly one batch([userStmt, packStmt, ledgerStmt, auditStmt, runStmt]) — not independent .run() calls", async () => {
     // Wrap a real executor in a thin spy that counts batch calls and statement count.
     const realExec = freshTestExecutor();
     await upsertArticle(realExec, {
@@ -837,11 +839,11 @@ describe("PackStore.commitTerminal", () => {
     };
 
     const store = makeResearchPackStore(spyExec);
-    await store.commitTerminal(pack, auditEntry, { neurons: 0, braveQueryCount: 0 }, "u_admin");
+    await store.commitTerminal(pack, auditEntry, { neurons: 0, braveQueryCount: 0 }, "u_admin", RUN_ID);
 
-    // batch must be called exactly once with exactly 4 statements (admin upsert, pack, quota ledger, audit)
+    // batch must be called exactly once with exactly 5 statements (admin upsert, pack, quota ledger, audit, run removal)
     expect(batchCallCount).toBe(1);
-    expect(batchStatementCount).toBe(4);
+    expect(batchStatementCount).toBe(5);
 
     // commitTerminal must NOT have issued independent .run() calls for the terminal path
     expect(prepareRunCount).toBe(0);

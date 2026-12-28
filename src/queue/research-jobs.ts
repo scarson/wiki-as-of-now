@@ -7,7 +7,7 @@ import type { ResearchOutcome } from "../research/pipeline";
 import type { ResearchPack } from "../db/research-packs";
 import { computeClaimKey, packExists, insertPackIfAbsent, insertPackStatement } from "../db/research-packs";
 import { seedUserIfAbsentStatement } from "../db/users";
-import { recordResearchFailure, type FailedClaim } from "../db/research-failures";
+import { clearResearchFailureStatement, recordResearchFailure, type FailedClaim } from "../db/research-failures";
 import { failureBudgetSpent, quotaEntryFor, utcDayKey } from "../quota/reconcile";
 import { countPacksForUserOnDay, countPacksGlobalOnDay } from "../db/quota-ledger";
 import { SINGLE_ADMIN_USER_ID } from "../auth/mode";
@@ -78,12 +78,13 @@ export interface PackStore {
   countCommittedPacksOnDay(userId: string, utcDay: string): Promise<CommittedPackCounts>;
   /** Persists the pack, its write-once quota-ledger row (owned by `userId`), and the completion audit entry
    *  atomically (both-or-neither). The ledger row is the metered unit (one per pack); usage is observability
-   *  stats. Seeds `userId` in the same batch so the quota_ledger FK is always satisfiable (idempotent). */
-  commitTerminal(pack: ResearchPack, audit: AuditEntry, usage: PackUsage, userId: string): Promise<void>;
-  /** Counts one research run that ended without a pack. */
-  recordFailure(claim: FailedClaim, utcDay: string): Promise<void>;
-  /** True once the day's failed runs have used up their budget (see failureBudgetSpent). */
-  failureBudgetSpent(utcDay: string, quotaConfig: QuotaConfig): Promise<boolean>;
+   *  stats. Seeds `userId` in the same batch so the quota_ledger FK is always satisfiable (idempotent).
+   *  Removes run `runId` in the same batch: a run that stored its pack is not a failure. */
+  commitTerminal(pack: ResearchPack, audit: AuditEntry, usage: PackUsage, userId: string, runId: number): Promise<void>;
+  /** Counts one research run as a failure until commitTerminal removes it. Returns its id. */
+  recordRun(claim: FailedClaim, userId: string, utcDay: string): Promise<number>;
+  /** True once the user's or the day's failure budget is spent (see failureBudgetSpent). */
+  failureBudgetSpent(userId: string, utcDay: string, quotaConfig: QuotaConfig): Promise<boolean>;
 }
 
 /** Codes-only audit payload (G13). NEVER quotes/queries/URLs/claim text — ids, enums, counts only. */
@@ -132,8 +133,8 @@ export function makeResearchPackStore(db: SqlExecutor): PackStore {
       const global = await countPacksGlobalOnDay(db, utcDay);
       return { user, global };
     },
-    commitTerminal(pack: ResearchPack, audit: AuditEntry, usage: PackUsage, userId: string): Promise<void> {
-      // All four statements come from the SAME executor instance (CC-3) and commit atomically (CC §3.5):
+    commitTerminal(pack: ResearchPack, audit: AuditEntry, usage: PackUsage, userId: string, runId: number): Promise<void> {
+      // All five statements come from the SAME executor instance (CC-3) and commit atomically (CC §3.5):
       //  - ledgerOwnerSeed seeds the ledger row's owner (the enqueuer's userId, or the single-admin for
       //    cron/seed packs) so the quota_ledger FK is always satisfiable — ON CONFLICT DO NOTHING, so a
       //    real OAuth login's existing user row is never clobbered.
@@ -144,13 +145,14 @@ export function makeResearchPackStore(db: SqlExecutor): PackStore {
         insertPackStatement(db, pack),
         quotaEntryFor(db, { userId, pack, neurons: usage.neurons, braveQueryCount: usage.braveQueryCount }),
         appendStatement(db, audit),
+        clearResearchFailureStatement(db, runId),
       ]);
     },
-    recordFailure(claim: FailedClaim, utcDay: string): Promise<void> {
-      return recordResearchFailure(db, claim, utcDay);
+    recordRun(claim: FailedClaim, userId: string, utcDay: string): Promise<number> {
+      return recordResearchFailure(db, claim, userId, utcDay);
     },
-    failureBudgetSpent(utcDay: string, quotaConfig: QuotaConfig): Promise<boolean> {
-      return failureBudgetSpent(db, utcDay, quotaConfig);
+    failureBudgetSpent(userId: string, utcDay: string, quotaConfig: QuotaConfig): Promise<boolean> {
+      return failureBudgetSpent(db, userId, utcDay, quotaConfig);
     },
   };
 }
@@ -206,7 +208,8 @@ function auditQuotaDrop(claimKey: string, scope: "user" | "global" | "failures",
  * 2. Idempotency skip on full PK (claimKey, sourceRevisionId) — ACKed silently.
  * 3. Daily-cap and failure-budget check before any metered call — at/over is audited and ACKed (the cap is
  *    checked again at commit).
- * 4. Call researchClaim. Every run that then ends in a throw is counted against the failure budget:
+ * 4. Count the run against the failure budget, then call researchClaim. The count goes in before any spending,
+ *    so a run that is cut off midway stays counted; only a stored pack takes it out again:
  *    - terminal (no_proposals | proposals_present): persists pack + completion audit atomically
  *      (both-or-neither via packStore.commitTerminal), ACK.
  *    - provider_unavailable: audit codes-only, THROW (retry).
@@ -242,32 +245,34 @@ export async function handleResearchMessage(
   // Step 3: Spend nothing on a claim whose pack could not be committed today.
   if (await dropIfOverCap(msg.claimKey, ledgerUserId, deps)) return;
   const utcDay = utcDayKey(deps.now.toISOString());
-  if (await deps.packStore.failureBudgetSpent(utcDay, deps.quotaConfig)) {
+  if (await deps.packStore.failureBudgetSpent(ledgerUserId, utcDay, deps.quotaConfig)) {
     await auditQuotaDrop(msg.claimKey, "failures", deps);
     return;
   }
 
-  // Step 4: Research and persist, counting a run that ends without either a pack or a cap drop.
-  try {
-    await researchAndCommit(msg, ledgerUserId, deps);
-  } catch (e) {
-    await deps.packStore.recordFailure(
-      {
-        claimKey: msg.claimKey,
-        sourceRevisionId: msg.sourceRevisionId,
-        pageId: msg.pageId,
-        sectionHeading: msg.input.sectionHeading,
-        sentenceText: msg.input.claimText,
-        year: msg.input.year,
-      },
-      utcDay,
-    );
-    throw e; // retry
-  }
+  // Step 4: Count the run, then research and persist.
+  const runId = await deps.packStore.recordRun(
+    {
+      claimKey: msg.claimKey,
+      sourceRevisionId: msg.sourceRevisionId,
+      pageId: msg.pageId,
+      sectionHeading: msg.input.sectionHeading,
+      sentenceText: msg.input.claimText,
+      year: msg.input.year,
+    },
+    ledgerUserId,
+    utcDay,
+  );
+  await researchAndCommit(msg, ledgerUserId, runId, deps);
 }
 
 /** Runs the metered research for a validated message and commits its outcome. Throws when no pack was stored and a retry may help. */
-async function researchAndCommit(msg: ResearchMessage, ledgerUserId: string, deps: ResearchConsumerDeps): Promise<void> {
+async function researchAndCommit(
+  msg: ResearchMessage,
+  ledgerUserId: string,
+  runId: number,
+  deps: ResearchConsumerDeps,
+): Promise<void> {
   let outcome: ResearchOutcome;
   try {
     outcome = await deps.researchClaim(msg.input);
@@ -344,6 +349,7 @@ async function researchAndCommit(msg: ResearchMessage, ledgerUserId: string, dep
     },
     usage,
     ledgerUserId,
+    runId,
   );
   // return (ACK)
 }

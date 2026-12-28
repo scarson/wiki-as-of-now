@@ -92,9 +92,10 @@ export default {
     const db = d1Executor(env.DB);
     // Seeded packs are owned by the single-admin user; seeding past its remaining quota would only queue
     // messages the consumer drops.
-    const remaining = await remainingDailyQuota(db, SINGLE_ADMIN_USER_ID, new Date().toISOString(), loadQuotaConfig(env));
+    const now = new Date().toISOString();
+    const remaining = await remainingDailyQuota(db, SINGLE_ADMIN_USER_ID, now, loadQuotaConfig(env));
     if (remaining === 0) return;
-    const msgs = await selectResearchSeeds(db, { gateVersion: GATE_VERSION, limit: Math.min(SEED_BATCH_LIMIT, remaining) });
+    const msgs = await selectResearchSeeds(db, { gateVersion: GATE_VERSION, limit: Math.min(SEED_BATCH_LIMIT, remaining), now });
     // Adapt Queue.sendBatch (returns QueueSendBatchResponse) to the void-return contract enqueueResearchBatch expects.
     const queueAdapter = {
       sendBatch: async (messages: { body: ResearchMessage }[]) => { await env.RESEARCH_QUEUE.sendBatch(messages); },

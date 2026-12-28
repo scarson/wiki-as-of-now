@@ -180,7 +180,7 @@ describe("research worker — scheduled handler on real Miniflare D1 + Queue", (
 
     sendBatchSpy.mockClear();
     const claim = { claimKey: "d".repeat(64), sourceRevisionId: 1, pageId: 1, sectionHeading: "S", sentenceText: "s", year: 2020 };
-    for (let i = 0; i < globalCap; i++) await recordResearchFailure(db, claim, today);
+    for (let i = 0; i < globalCap; i++) await recordResearchFailure(db, claim, "u_someone", today);
     await worker.scheduled(controller, { ...workerEnv, ...caps }, ctx);
     expect(sendBatchSpy).not.toHaveBeenCalled();
     sendBatchSpy.mockRestore();

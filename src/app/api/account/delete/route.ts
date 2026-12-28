@@ -3,6 +3,7 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { d1Executor } from "@/db/client";
 import { appendIfUserExistsStatement } from "@/db/audit-log";
+import { detachUserFromFailuresStatement } from "@/db/research-failures";
 import { getUserById } from "@/db/users";
 import { resolveCurrentUser, SESSION_COOKIE } from "@/auth/current-user";
 import { crossOriginRefusal } from "@/auth/origin-guard";
@@ -38,6 +39,7 @@ export async function POST(request: Request): Promise<Response> {
   await db.batch([
     appendIfUserExistsStatement(db, { actor: userId, eventType: "account.deleted", payload: {} }, userId),
     db.prepare("UPDATE quota_ledger SET user_id = NULL WHERE user_id = ?").bind(userId),  // detach; keep rows for the global cap
+    detachUserFromFailuresStatement(db, userId),
     db.prepare("DELETE FROM users WHERE user_id = ?").bind(userId),                       // remove the profile (email = PII)
   ]);
   return json({ status: "deleted" }, 200, clearCookie(SESSION_COOKIE));

@@ -9,6 +9,7 @@ import { upsertVerdict } from "../../src/db/eligibility-verdicts";
 import { freshTestExecutor } from "../helpers/db";
 import { GATE_VERSION } from "../../src/safelane/eligibility";
 import type { SqlExecutor } from "../../src/db/client";
+const NOW = "2026-06-08T12:00:00.000Z";
 
 // ---------------------------------------------------------------------------
 // Shared helpers
@@ -89,7 +90,7 @@ describe("selectResearchSeeds — happy path", () => {
     await seedEasyWinVerdict(exec, PAGE_ID, REV_ID);
     await insertCandidate(exec, PAGE_ID, "History", "The fleet deployed.", 2025, REV_ID);
 
-    const results = await selectResearchSeeds(exec, { gateVersion: GATE_VERSION, limit: 10 });
+    const results = await selectResearchSeeds(exec, { gateVersion: GATE_VERSION, limit: 10, now: NOW });
 
     expect(results).toHaveLength(1);
     const msg = results[0];
@@ -118,7 +119,7 @@ describe("selectResearchSeeds — happy path", () => {
     await insertCandidate(exec, 11, "History", "The fleet deployed.", 2025, 110,
       "Orders were placed. The fleet deployed. Reviews followed.");
 
-    const results = await selectResearchSeeds(exec, { gateVersion: GATE_VERSION, limit: 10 });
+    const results = await selectResearchSeeds(exec, { gateVersion: GATE_VERSION, limit: 10, now: NOW });
     expect(results).toHaveLength(1);
     expect(results[0].input.articleTitle).toBe("Article 11");
     expect(results[0].input.surroundingText).toBe("Orders were placed. The fleet deployed. Reviews followed.");
@@ -141,7 +142,7 @@ describe("selectResearchSeeds — superseded revision excluded", () => {
     await seedEasyWinVerdict(exec, PAGE_ID, NEW_REV);
     await insertCandidate(exec, PAGE_ID, "Background", "Old claim text.", 2020, OLD_REV);
 
-    const results = await selectResearchSeeds(exec, { gateVersion: GATE_VERSION, limit: 10 });
+    const results = await selectResearchSeeds(exec, { gateVersion: GATE_VERSION, limit: 10, now: NOW });
     expect(results).toHaveLength(0);
   });
 });
@@ -167,7 +168,7 @@ describe("selectResearchSeeds — already-packed dedup uses full PK", () => {
     await insertPackIfAbsent(exec, makeTestPack({ claimKey, sourceRevisionId: REV_ID, pageId: PAGE_ID }));
 
     // This candidate IS easy-win at live rev but already packed — excluded.
-    const results = await selectResearchSeeds(exec, { gateVersion: GATE_VERSION, limit: 10 });
+    const results = await selectResearchSeeds(exec, { gateVersion: GATE_VERSION, limit: 10, now: NOW });
     expect(results).toHaveLength(0);
   });
 
@@ -188,7 +189,7 @@ describe("selectResearchSeeds — already-packed dedup uses full PK", () => {
     const claimKey = await computeClaimKey(PAGE_ID, SECTION, SENTENCE, YEAR);
     await insertPackIfAbsent(exec, makeTestPack({ claimKey, sourceRevisionId: OLD_REV, pageId: PAGE_ID }));
 
-    const results = await selectResearchSeeds(exec, { gateVersion: GATE_VERSION, limit: 10 });
+    const results = await selectResearchSeeds(exec, { gateVersion: GATE_VERSION, limit: 10, now: NOW });
     expect(results).toHaveLength(1);
     expect(results[0].claimKey).toBe(claimKey);
     expect(results[0].sourceRevisionId).toBe(LIVE_REV);
@@ -212,7 +213,7 @@ describe("selectResearchSeeds — duplicate candidate rows collapse", () => {
     await insertCandidate(exec, PAGE_ID, "History", "Duplicate claim.", 2023, REV_ID);
     await insertCandidate(exec, PAGE_ID, "History", "Duplicate claim.", 2023, REV_ID);
 
-    const results = await selectResearchSeeds(exec, { gateVersion: GATE_VERSION, limit: 10 });
+    const results = await selectResearchSeeds(exec, { gateVersion: GATE_VERSION, limit: 10, now: NOW });
     expect(results).toHaveLength(1);
   });
 });
@@ -248,7 +249,7 @@ describe("selectResearchSeeds — NFC/NFD byte-variants collapse via in-memory c
     // Pre-condition: these are indeed the same key.
     expect(keyNfc).toBe(keyNfd);
 
-    const results = await selectResearchSeeds(exec, { gateVersion: GATE_VERSION, limit: 10 });
+    const results = await selectResearchSeeds(exec, { gateVersion: GATE_VERSION, limit: 10, now: NOW });
     // SQL DISTINCT sees two byte-distinct section_heading rows, but in-memory claimKey dedup collapses to 1.
     expect(results).toHaveLength(1);
     expect(results[0].claimKey).toBe(keyNfc);
@@ -271,7 +272,7 @@ describe("selectResearchSeeds — respects limit and is deterministic", () => {
       await insertCandidate(exec, PAGE_ID, "History", `Claim ${i}.`, 2020 + i, REV_ID);
     }
 
-    const results = await selectResearchSeeds(exec, { gateVersion: GATE_VERSION, limit: 3 });
+    const results = await selectResearchSeeds(exec, { gateVersion: GATE_VERSION, limit: 3, now: NOW });
     expect(results.length).toBeLessThanOrEqual(3);
     expect(results.length).toBeGreaterThan(0);
   });
@@ -286,8 +287,8 @@ describe("selectResearchSeeds — respects limit and is deterministic", () => {
       await insertCandidate(exec, PAGE_ID, "Background", `Determinism claim ${i}.`, 2019 + i, REV_ID);
     }
 
-    const r1 = await selectResearchSeeds(exec, { gateVersion: GATE_VERSION, limit: 4 });
-    const r2 = await selectResearchSeeds(exec, { gateVersion: GATE_VERSION, limit: 4 });
+    const r1 = await selectResearchSeeds(exec, { gateVersion: GATE_VERSION, limit: 4, now: NOW });
+    const r2 = await selectResearchSeeds(exec, { gateVersion: GATE_VERSION, limit: 4, now: NOW });
     expect(r1.map(m => m.claimKey)).toEqual(r2.map(m => m.claimKey));
   });
 });
@@ -312,7 +313,7 @@ describe("selectResearchSeeds — all-packed page contributes nothing", () => {
     const claimKey = await computeClaimKey(PAGE_ID, SECTION, SENTENCE, YEAR);
     await insertPackIfAbsent(exec, makeTestPack({ claimKey, sourceRevisionId: REV_ID, pageId: PAGE_ID }));
 
-    const results = await selectResearchSeeds(exec, { gateVersion: GATE_VERSION, limit: 10 });
+    const results = await selectResearchSeeds(exec, { gateVersion: GATE_VERSION, limit: 10, now: NOW });
     expect(results.filter(m => m.pageId === PAGE_ID)).toHaveLength(0);
   });
 });
@@ -335,7 +336,7 @@ describe("selectResearchSeeds — packed rows do not use up the selection window
       }
     }
 
-    const seeds = await selectResearchSeeds(exec, { gateVersion: GATE_VERSION, limit: 5 });
+    const seeds = await selectResearchSeeds(exec, { gateVersion: GATE_VERSION, limit: 5, now: NOW });
 
     expect(seeds.map((s) => s.input.claimText)).toEqual([35, 36, 37, 38, 39].map(sentence));
   });
@@ -353,18 +354,19 @@ describe("selectResearchSeeds — claims whose research failed", () => {
     await seedEasyWinVerdict(exec, 1, 100);
     for (let i = 0; i < count; i++) await insertCandidate(exec, 1, "History", sentence(i), 2020, 100);
   }
-  async function fail(exec: SqlExecutor, i: number, times: number, day = "2026-06-07", rev = 100): Promise<void> {
+  async function fail(exec: SqlExecutor, i: number, times: number, day = "2026-06-07"): Promise<void> {
     const claimKey = await computeClaimKey(1, "History", sentence(i), 2020);
     for (let n = 0; n < times; n++) {
       await recordResearchFailure(
         exec,
-        { claimKey, sourceRevisionId: rev, pageId: 1, sectionHeading: "History", sentenceText: sentence(i), year: 2020 },
+        { claimKey, sourceRevisionId: 100, pageId: 1, sectionHeading: "History", sentenceText: sentence(i), year: 2020 },
+        "u_alice",
         day,
       );
     }
   }
   const select = async (exec: SqlExecutor, limit: number) =>
-    (await selectResearchSeeds(exec, { gateVersion: GATE_VERSION, limit })).map((s) => s.input.claimText);
+    (await selectResearchSeeds(exec, { gateVersion: GATE_VERSION, limit, now: NOW })).map((s) => s.input.claimText);
 
   it("come after every claim that has not failed, fewest failures first", async () => {
     const exec = freshTestExecutor();
@@ -388,6 +390,16 @@ describe("selectResearchSeeds — claims whose research failed", () => {
     await seedEasyWinVerdict(exec, 1, 101);
     await insertCandidate(exec, 1, "History", sentence(0), 2020, 101);
     expect(await select(exec, 5)).toEqual([sentence(0)]);
+  });
+
+  it("return after FAILURE_WINDOW_DAYS, so an outage does not drop healthy claims for good", async () => {
+    const exec = freshTestExecutor();
+    await seedClaims(exec, 1);
+    await fail(exec, 0, MAX_FAILED_RUNS_PER_CLAIM, "2026-06-01");
+    const seedsOn = async (day: string) =>
+      (await selectResearchSeeds(exec, { gateVersion: GATE_VERSION, limit: 5, now: `${day}T23:59:59.000Z` })).length;
+    expect(await seedsOn("2026-06-07")).toBe(0);
+    expect(await seedsOn("2026-06-08")).toBe(1);
   });
 
   it("are not seeded again once a later run stored a pack", async () => {

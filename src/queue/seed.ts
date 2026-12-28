@@ -2,6 +2,7 @@
 // ABOUTME: Uses packExists (full PK dedup) + in-memory claimKey dedup to collapse NFC/NFD byte-variant rows.
 import type { SqlExecutor } from "../db/client";
 import { computeClaimKey, packExists } from "../db/research-packs";
+import { utcDayKey } from "../quota/reconcile";
 import type { ResearchMessage } from "./research-jobs";
 
 // ---------------------------------------------------------------------------
@@ -21,10 +22,16 @@ import type { ResearchMessage } from "./research-jobs";
 export const OVERSELECT_FACTOR = 3;
 
 /**
- * Failed runs of one claim and revision after which it is no longer seeded: two rounds of the queue's four
- * deliveries. A person can still request it, and a new article revision starts the count again.
+ * Failed runs of one claim and revision, within FAILURE_WINDOW_DAYS, after which it is not seeded: two rounds of
+ * the queue's four deliveries. A person can still request it, and a new article revision starts the count again.
  */
 export const MAX_FAILED_RUNS_PER_CLAIM = 8;
+
+/**
+ * UTC days, today included, over which a claim's failed runs count against it. They expire because a run also
+ * fails when the search or model provider is down, which says nothing about the claim.
+ */
+export const FAILURE_WINDOW_DAYS = 7;
 
 // ---------------------------------------------------------------------------
 // Raw row shape from the seeder query
@@ -67,7 +74,7 @@ function sameClaim(alias: string): string {
 const UNTRIED_CLAIMS = seedQuery(`LEFT JOIN research_failures f ON ${sameClaim("f")} `, "f.claim_key IS NULL", "");
 
 const FAILED_CLAIMS = seedQuery(
-  "JOIN (SELECT page_id, source_revision_id, section_heading, sentence_text, year, SUM(attempts) AS failed_runs " +
+  "JOIN (SELECT page_id, source_revision_id, section_heading, sentence_text, year, SUM(utc_day >= ?) AS failed_runs " +
     "FROM research_failures GROUP BY claim_key, source_revision_id) f " +
     `ON ${sameClaim("f")} `,
   `f.failed_runs < ${MAX_FAILED_RUNS_PER_CLAIM}`,
@@ -94,21 +101,26 @@ const FAILED_CLAIMS = seedQuery(
  * at that revision + gateVersion), then applies a deterministic ORDER BY so two
  * calls on the same DB always return the same sequence.
  *
- * Claims whose research has failed come last, fewest failures first, and drop out after
- * MAX_FAILED_RUNS_PER_CLAIM. A failed claim has no pack, so in page order alone a few claims with
+ * Claims whose research has failed come last, fewest recent failures first, and drop out after
+ * MAX_FAILED_RUNS_PER_CLAIM until those failures are FAILURE_WINDOW_DAYS old. A failed claim has no pack, so in page order alone a few claims with
  * unreachable sources would fill every seeding round and nothing behind them would be researched.
  */
 export async function selectResearchSeeds(
   db: SqlExecutor,
-  opts: { gateVersion: string; limit: number },
+  opts: { gateVersion: string; limit: number; now: string },
 ): Promise<ResearchMessage[]> {
-  const { gateVersion, limit } = opts;
+  const { gateVersion, limit, now } = opts;
+  const windowStart = utcDayKey(new Date(Date.parse(now) - (FAILURE_WINDOW_DAYS - 1) * 86_400_000).toISOString());
   const seen = new Set<string>();
   const messages: ResearchMessage[] = [];
 
-  for (const sql of [UNTRIED_CLAIMS, FAILED_CLAIMS]) {
+  const queries: [sql: string, params: unknown[]][] = [
+    [UNTRIED_CLAIMS, [gateVersion]],
+    [FAILED_CLAIMS, [gateVersion, windowStart]],
+  ];
+  for (const [sql, params] of queries) {
     if (messages.length >= limit) break;
-    const rows = await db.prepare(sql).bind(gateVersion, limit * OVERSELECT_FACTOR).all<SeedRow>();
+    const rows = await db.prepare(sql).bind(...params, limit * OVERSELECT_FACTOR).all<SeedRow>();
 
     for (const row of rows) {
       if (messages.length >= limit) break;

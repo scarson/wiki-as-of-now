@@ -88,14 +88,15 @@ CREATE TABLE seed_list_entries (
   PRIMARY KEY (topic, rank)
 ) WITHOUT ROWID;
 CREATE TABLE research_failures (
+  id                 INTEGER PRIMARY KEY,
   claim_key          TEXT    NOT NULL,   -- same identity as research_packs.claim_key
   source_revision_id INTEGER NOT NULL,
   utc_day            TEXT    NOT NULL,   -- YYYY-MM-DD
+  user_id            TEXT,               -- who the run is charged to; no foreign key: a run can precede the user row. NULL = detached by account deletion
   page_id            INTEGER NOT NULL,   -- no foreign key: a run can fail because the page row is missing
   section_heading    TEXT    NOT NULL,
   sentence_text      TEXT    NOT NULL,
-  year               INTEGER NOT NULL,
-  attempts           INTEGER NOT NULL,
-  PRIMARY KEY (claim_key, source_revision_id, utc_day)
-) WITHOUT ROWID;
-CREATE INDEX research_failures_day ON research_failures (utc_day);
+  year               INTEGER NOT NULL
+);
+CREATE INDEX research_failures_day_user ON research_failures (utc_day, user_id);
+CREATE INDEX research_failures_page ON research_failures (page_id, source_revision_id);
