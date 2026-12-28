@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Promised and opened</title>
+<meta name="claude:search" content="A searchable record of when projects were promised to open and when they really did, with the filing behind each date. Look up a project to see every date it was given, its real opening, or a forecast for one still being built. White timetable look with red marks. Also known as a project delay tracker or schedule slip database.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..112,400..800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#000,#f4f4f4);--red:light-dark(#e4002b,#ff4d67);--grey:light-dark(#5c5c5c,#a8a8a8);--line:light-dark(#d4d4d4,#383838);--soft:light-dark(#f2f2f2,#1b1b1b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,Helvetica,Arial,sans-serif;overflow-x:clip}
+main,header,footer{max-width:1240px;margin:auto;padding-inline:max(16px,4vw)}
+header{border-top:14px solid var(--ink);padding-block:26px 8px}
+h1,h2,h3,.big{font-stretch:112%;font-weight:800;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,52px);max-width:17ch}h2{font-size:clamp(24px,3vw,32px)}h3{font-size:20px;line-height:1.2}
+p{max-width:68ch;margin:10px 0}a{color:inherit;text-decoration-color:var(--red);text-underline-offset:3px}
+section{border-top:4px solid var(--ink);padding-block:22px 44px;margin-top:20px}
+.cols{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:16px 40px}
+.find{display:grid;grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr));gap:10px}
+label{display:block;font-weight:600;font-size:14px}
+input,select,button{font:inherit;font-size:16px;min-height:46px;width:100%;color:var(--ink);background:var(--bg);border:2px solid var(--ink);border-radius:0;padding:8px 10px}
+button{cursor:pointer;font-weight:700}:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+#list{list-style:none;margin:0;padding:0;border-bottom:1px solid var(--line)}
+#list button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;text-align:left;border:0;border-top:1px solid var(--line);font-weight:400;padding:9px 8px}
+#list button b{overflow-wrap:anywhere}#list small{color:var(--grey);font-size:14px}#list [aria-pressed=true]{background:var(--ink);color:var(--bg)}#list [aria-pressed=true] small{color:inherit}
+.big{font-size:clamp(44px,7vw,84px)}.unit{font-size:20px;font-weight:700}
+.rows{display:grid;grid-template-columns:minmax(7.5em,auto) minmax(0,1fr);gap:7px 14px;margin:16px 0;font-size:15px}
+.rows .t{position:relative;height:22px;background:var(--soft)}.rows i{position:absolute;top:0;bottom:0;width:5px;margin-left:-2px;background:var(--ink)}
+.rows i.r{background:var(--red);width:9px;margin-left:-4px}.rows .span{position:absolute;top:7px;bottom:7px;background:var(--red);opacity:.45}
+.rows em{position:absolute;top:0;font-style:normal;font-size:14px;line-height:22px;white-space:nowrap}
+blockquote{margin:12px 0;padding:12px 14px;background:var(--soft);max-width:none}blockquote p{margin:0;overflow-wrap:anywhere}blockquote b{display:block;font-size:14px}
+.bars{display:grid;grid-template-columns:minmax(8em,17em) minmax(0,1fr);gap:8px 14px;align-items:center}
+.bars div{display:flex;align-items:center;gap:8px}.bars i{height:20px;background:var(--ink);flex:none}.bars .r i{background:var(--red)}.bars b{white-space:nowrap}
+.note{color:var(--grey);font-size:15px}ol,ul{padding-left:1.2em;max-width:68ch}li{margin:8px 0}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}.find{grid-template-columns:repeat(2,minmax(0,1fr))}.find label:first-child{grid-column:1/-1}.bars{grid-template-columns:minmax(0,1fr);gap:2px}.bars div{margin-bottom:8px}}
+</style></head><body>
+<header>
+<h1>Half of promised US power plants opened late</h1>
+<p id="lead">Loading the record…</p>
+<p class="note"><b>First version, 28 December 2026.</b> It covers US power plants only, from public filings. Wikipedia projects of every kind and country come next. <a href="#need">One thing is needed from you.</a></p>
+</header>
+<main>
+<section id="lookup">
+<div class="find">
+<label>Find a project<input id="q" type="search" placeholder="Plant name" autocomplete="off"></label>
+<label>Kind<select id="kind"><option value="">Every kind</option></select></label>
+<label>State<select id="state"><option value="">Every state</option></select></label>
+<label>Status<select id="status"><option value="">Any status</option><option value="unfinished">Still being built</option><option value="opened">Opened</option><option value="stopped">Cancelled or went quiet</option></select></label>
+</div>
+<p id="count" class="note" role="status"></p>
+<div class="cols"><div><ul id="list"></ul><button id="more" hidden>Show more</button></div><article id="card" aria-live="polite"></article></div>
+</section>
+<section><h2>Which kinds slip most</h2>
+<p>Average months between the first date filed and the real opening, for projects that opened by the end of 2023.</p>
+<div id="kinds" class="bars"></div></section>
+<section><h2>Do the forecasts work?</h2>
+<p id="verdict"></p>
+<div id="practice" class="cols"></div>
+<p class="note">These are practice years, not the final test. The final test uses projects that opened from 2024 to 2026. Their outcomes were sealed before any model was built, and nobody has scored against them yet.</p></section>
+<section id="need"><h2>What I need from you</h2>
+<ol><li><b>Let this workspace read Wikipedia.</b> It blocks Wikipedia, Wikidata and the Internet Archive. An approval card in the session asks for those sites. Until it is approved, the 300-project trial of page history cannot start.</li></ol>
+<h3>Where the work stands</h3>
+<ul id="stand"></ul></section>
+<section><h2>What to be careful about</h2>
+<ul>
+<li>The quotes give the plant code, status and dates as held in the <a href="https://catalyst.coop/pudl/">PUDL</a> copy of the filings. They have not yet been matched to the original spreadsheets, and the links to those have not been opened from here.</li>
+<li>Filings before 2015 are yearly, so a plant promised and opened within one year can be missing. That makes the record look slightly later than the truth.</li>
+<li>A project that stops appearing in filings is marked “went quiet”. Some of those may have been renamed instead of dropped.</li>
+<li>A forecast date assumes the project opens within 34 months of the newest filing. The chance of that is shown beside it.</li>
+<li>Four states (Kansas, Maine, New Jersey and Virginia) and two kinds (oil, and gas engines) are kept out of the finished projects shown here, because they are part of the final test.</li>
+</ul></section>
+</main>
+<footer><p class="note">Source: US Energy Information Administration forms 860 and 860M, through PUDL by Catalyst Cooperative (CC BY 4.0).</p></footer>
+<script type="module">
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const MON='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '),LONG='january february march april may june july august september october november december'.split(' ');
+const ym=s=>+s.slice(0,4)*12+ +s.slice(5,7)-1,say=s=>MON[+s.slice(5,7)-1]+' '+s.slice(0,4),mo=n=>`${n} month${Math.abs(n)===1?'':'s'}`;
+const KIND={'Solar Photovoltaic':'Solar','Onshore Wind Turbine':'Onshore wind','Offshore Wind Turbine':'Offshore wind','Natural Gas Fired Combined Cycle':'Gas, combined cycle','Natural Gas Fired Combustion Turbine':'Gas turbine','Conventional Hydroelectric':'Hydro','Conventional Steam Coal':'Coal','Other Waste Biomass':'Waste biomass','Natural Gas Internal Combustion Engine':'Gas engine','Petroleum Liquids':'Oil','Hydroelectric Pumped Storage':'Pumped storage'},kind=k=>KIND[k]||k;
+const ST={P:'planned',L:'approvals pending',T:'approved',U:'under construction',V:'over half built',TS:'built, not yet running',OT:'other',CN:'cancelled',IP:'indefinitely postponed'};
+const link=f=>'https://www.eia.gov/electricity/data/'+(f[0]==='a'?`eia860/archive/xls/eia860${f.slice(1)}.zip`:`eia860m/archive/xls/${LONG[+f.slice(6)-1]}_generator${f.slice(1,5)}.xlsx`);
+const filed=f=>f[0]==='a'?`${f.slice(1)} yearly filing`:`${say(f.slice(1))} monthly filing`;
+const stopped=r=>['cancelled','postponed','went quiet'].includes(r.o);
+let all=[],hits=[],shown=12,pick=null;
+const tag=r=>r.o==='opened'?(l=>l>0?mo(l)+' late':l<0?mo(-l)+' early':'on time')(ym(r.d)-ym(r.p[0][1])):r.o==='unfinished'?'being built':r.o;
+
+function card(r){
+  const first=r.p[0],last=r.p.at(-1),f=r.f,plant=r.i.split('-')[1];let big,line;
+  if(r.o==='opened'){const l=ym(r.d)-ym(first[1]);big=l===0?'On time':`${Math.abs(l)} <span class="unit">${Math.abs(l)===1?'month':'months'} ${l>0?'late':'early'}</span>`;line=`First promised for ${say(first[1])}. Opened ${say(r.d)}.`}
+  else if(r.o==='unfinished'&&f?.[2]&&f[0]<.5){big=`${Math.round(f[0]*100)}%`;line=`chance of opening by August 2029. The latest filing says ${say(last[1])}. If it does open by then, the forecast is ${say(f[2])}.`}
+  else if(r.o==='unfinished'&&f?.[2]){big=say(f[2]);line=`Forecast opening. The latest filing says ${say(last[1])}. In practice runs, about three in four such projects opened inside this range: ${say(f[1])} to ${say(f[3])}. Chance of opening by August 2029: ${Math.round(f[0]*100)}%.`}
+  else if(r.o==='unfinished'){big=say(last[1]);line=`Latest filed date, too far ahead to forecast.${f?` Chance of opening by August 2029: ${Math.round(f[0]*100)}%.`:''}`}
+  else if(r.o==='sealed'){big='Sealed';line='Unfinished at the end of 2023. What happened next is hidden until the final test.'}
+  else if(r.o==='unclear'){big='Unclear';line='Later filings show it running, but no opening month was filed.'}
+  else{big=r.o==='went quiet'?'Went quiet':r.o==='cancelled'?'Cancelled':'Postponed';line=r.o==='went quiet'?`Dropped out of the filings after ${say(r.d)}.`:`Filed as ${r.o==='cancelled'?'cancelled':'indefinitely postponed'} by ${say(r.d)}.`}
+  const steps=[];for(const p of r.p)if(steps.at(-1)?.[1]!==p[1])steps.push(p);
+  const show=steps.length>9?[...steps.slice(0,4),...steps.slice(-5)]:steps,hidden=steps.length-show.length;
+  const xs=[...steps.map(p=>ym(p[1])),r.o==='opened'?ym(r.d):null,...(f?.[2]?[ym(f[1]),ym(f[3])]:[])].filter(x=>x!==null),a=Math.min(...xs)-2,b=Math.max(...xs)+2,at=m=>(m-a)/(b-a)*78+1;
+  const mark=(x,t,c='')=>`<div class="t"><i class="${c}" style="left:${at(x)}%"></i><em style="${at(x)>55?`right:${101-at(x)}%`:`left:${at(x)+1.5}%`}">${t}</em></div>`;
+  let rows=show.map((p,i)=>(hidden&&i===4?`<span></span><span class="note">${hidden} more changes</span>`:'')+`<span>Filed ${say(p[0])}</span>${mark(ym(p[1]),'promised '+say(p[1]))}`).join('');
+  if(r.o==='opened')rows+=`<b>Opened</b>${mark(ym(r.d),'<b>'+say(r.d)+'</b>','r')}`;
+  if(f?.[2])rows+=`<b>Forecast</b><div class="t"><span class="span" style="left:${at(ym(f[1]))}%;width:${at(ym(f[3]))-at(ym(f[1]))}%"></span><i class="r" style="left:${at(ym(f[2]))}%"></i></div>`;
+  const q=(t,x,g)=>`<blockquote><b>${t}</b><p>“${x}”</p><a href="${link(g)}">${filed(g)}</a></blockquote>`,id=`Plant Code ${esc(plant)}, Generator ID ${esc(r.g)}, Status `;
+  const m=s=>[+s.slice(5,7),s.slice(0,4)];
+  $('card').innerHTML=`<h3>${esc(r.n)}</h3><p class="note">${esc(kind(r.k))}${r.w?`, ${r.w.toLocaleString()} MW`:''}, ${esc(r.s||'US')}, unit ${esc(r.u)}</p><div class="big">${big}</div><p>${line}</p><div class="rows">${rows}</div>`
+   +q('First promise',`${id}${first[2]}, Planned Operation Month ${m(first[1])[0]}, Planned Operation Year ${m(first[1])[1]}`,first[3])
+   +(r.e?q(r.o==='opened'?'Real opening':'How it ended',`${id}${esc(r.e[1])}${r.o==='opened'?`, Operating Month ${m(r.d)[0]}, Operating Year ${m(r.d)[1]}`:''}`,r.e[0]):'')
+   +`<p class="note">Status when first filed: ${ST[first[2]]||'other'}.</p>`;
+}
+function draw(){
+  $('list').innerHTML=hits.slice(0,shown).map(r=>`<li><button data-i="${esc(r.i)}" aria-pressed="${r===pick}"><b>${esc(r.n)}</b><small>${tag(r)}</small><small>${esc(kind(r.k))}, ${esc(r.s||'US')}</small></button></li>`).join('');
+  $('more').hidden=hits.length<=shown;$('count').textContent=`${hits.length.toLocaleString()} projects`;
+}
+function search(){
+  const q=$('q').value.trim().toLowerCase(),k=$('kind').value,s=$('state').value,o=$('status').value;
+  hits=all.filter(r=>(!q||r.n.toLowerCase().includes(q))&&(!k||r.k===k)&&(!s||r.s===s)&&(!o||(o==='stopped'?stopped(r):r.o===o)));
+  shown=12;if(!hits.includes(pick)){pick=hits[0]||null;pick?card(pick):$('card').textContent='No project matches. Try a shorter name or fewer filters.'}draw();
+}
+const bars=(rows,max)=>rows.map(([n,v,t,c])=>`<span>${esc(n)}</span><div class="${c||''}"><i style="width:${Math.max(v/max*78,.5)}%"></i><b>${t}</b></div>`).join('');
+try{
+  const [s,rows]=await Promise.all(['summary.json','projects.json'].map(u=>fetch(u).then(r=>{if(!r.ok)throw Error(u);return r.json()})));
+  all=rows;
+  $('lead').textContent=`Of ${s.opened.toLocaleString()} projects that opened by the end of 2023, ${Math.round(s.share_late*100)}% missed the first date they filed, and ${Math.round(s.share_year_late*100)}% missed it by a year or more. The average is ${s.mean_late} months late. Look up any project below to see every date it was given.`;
+  for(const [id,key,name] of [['kind','k',kind],['state','s',x=>x]])$(id).insertAdjacentHTML('beforeend',[...new Set(all.map(r=>r[key]).filter(Boolean))].map(v=>[v,name(v)]).sort((a,b)=>a[1].localeCompare(b[1])).map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join(''));
+  $('kinds').innerHTML=bars(s.kinds.map(k=>[`${kind(k[0])} (${k[1].toLocaleString()})`,k[2],k[2].toFixed(1)]),s.kinds[0][2]);
+  const P=s.practice,avg=k=>P.reduce((t,p)=>t+p.miss[k],0)/P.length,wins=k=>P.filter(p=>p.gain[k][1]>0).length,ways=[['official','Official date'],['average','Average for its kind'],['median','Median for its kind'],['model','This forecast','r']];
+  $('verdict').textContent=`In practice, yes, by a modest margin. On six past days between December 2018 and February 2021, the model saw only earlier openings and forecast the next ones. Its lead over the official date is clear on ${wins('official')} of the 6 days, over the average for the kind on ${wins('average')}, and over the median for the kind, which is harder to beat, on ${wins('median')}.`;
+  $('practice').style.gridTemplateColumns='minmax(0,1fr)';
+  $('practice').innerHTML=`<div><h3>Average miss, in months (shorter is better)</h3><div class="bars" style="margin-top:14px">${bars(ways.map(([k,n,c])=>[n,avg(k),avg(k).toFixed(1),c]),avg('official'))}</div></div>`;
+  $('stand').innerHTML=[`Collected: ${s.total.toLocaleString()} registry projects, against a target of 10,000 across all sources. ${(s.total-s.shown).toLocaleString()} are held back for the final test.`,`Forecast: ${s.unfinished.toLocaleString()} unfinished projects, as of ${say(s.day)}.`,'Wikipedia page history: the reader is written and tested, waiting for access.','300 random records checked by hand: not started.','Final sealed test: not run.'].map(t=>`<li>${esc(t)}</li>`).join('');
+  pick=all.find(r=>r.i.startsWith('eia-649-3-'))||all.find(r=>r.o==='opened');
+  hits=all;card(pick);draw();
+  for(const i of ['q','kind','state','status'])$(i).addEventListener('input',search);
+  $('list').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;pick=all.find(r=>r.i===b.dataset.i);card(pick);draw();if(innerWidth<760)$('card').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})});
+  $('more').addEventListener('click',()=>{shown+=24;draw()});
+}catch(e){$('lead').textContent='The record could not be loaded. Reload the page to try again.';console.error(e)}
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{was[e.id]=v(e)}));let n=0;addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i);if(e&&b!==a){e.value=b;e.dispatchEvent(new Event('input',{bubbles:true}))}})})</script>
+</body></html>

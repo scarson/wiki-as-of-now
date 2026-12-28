@@ -5,9 +5,10 @@ from record.forecast import KindAverage, errors, features, paired_interval, snap
 
 
 def rec(**k):
+    monthly = "https://x/eia860m/a.xlsx"
     base = dict(id="x", kind="Solar", region="TX", unit_mw=5.0, first_seen="2018-12", outcome="opened", outcome_date="2021-06",
-                promises=[dict(as_of="2018-12", date="2019-12", status="P"), dict(as_of="2019-12", date="2020-10", status="U"),
-                          dict(as_of="2020-12", date="2021-05", status="V")])
+                promises=[dict(as_of="2018-12", date="2019-12", status="P", url=monthly), dict(as_of="2019-12", date="2020-10", status="U", url=monthly),
+                          dict(as_of="2020-12", date="2021-05", status="V", url=k.pop("last_url", monthly))])
     return base | k
 
 
@@ -43,3 +44,9 @@ def test_past_official_date_becomes_next_month_and_errors_count_openings_only():
 def test_paired_interval_brackets_the_mean():
     m, lo, hi = paired_interval(np.array([3.0, 4, 5, 6]), np.array([1.0, 1, 1, 1]), list("abcd"))
     assert m == 3.5 and lo <= m <= hi
+
+
+def test_yearly_filing_counts_only_once_published():
+    r = rec(last_url="https://x/eia860/a.zip")
+    assert features(r, ym("2020-12"))["official"] == ym("2020-10")
+    assert features(r, ym("2021-09"))["official"] == ym("2021-05")
