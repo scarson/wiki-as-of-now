@@ -120,7 +120,7 @@ export class UsPlaces {
   }
 }
 
-export type SwissMeasure = "population" | "foreigners" | "young" | "working" | "old" | "households" | "employed" | "primary" | "secondary" | "tertiary" | "building";
+export type SwissMeasure = "population" | "sexes" | "foreigners" | "young" | "working" | "old" | "households" | "employed" | "primary" | "secondary" | "tertiary" | "building";
 
 const SWISS_CLAIMS: [SwissMeasure, RegExp][] = [
   ["primary", /people employed in the primary economic sector/i],
@@ -128,6 +128,7 @@ const SWISS_CLAIMS: [SwissMeasure, RegExp][] = [
   ["tertiary", /people (?:were )?employed in the tertiary sector/i],
   ["employed", /there were a total of [\d,]+ people employed in the municipality/i],
   ["foreigners", /\d% of the population (?:are|were|was|is) (?:made up of )?(?:resident )?foreign nationals/i],
+  ["sexes", /^As of [^,]{4,25},? the (?:gender distribution of the )?population was [\d.]+% male and [\d.]+% female/i],
   ["building", /construction rate of new housing units was/i],
   ["households", /there were [\d,]+ private households/i],
   ["young", /children and teenagers \(0.19 years old\) make up/i],
@@ -141,21 +142,22 @@ export class SwissCommunes {
   private readonly header: string[];
 
   /** `table` starts with its header row; `at` names the column of each measure. Column 1 is the commune's name. */
-  constructor(table: string[][], private readonly at: Partial<Record<SwissMeasure, number>>) {
+  constructor(table: string[][], private readonly at: Partial<Record<SwissMeasure, number | number[]>>, private readonly fileYear = SWISS_FILE_YEAR) {
     this.header = table[0];
     for (const r of table.slice(1)) this.byName.set(r[1], r);
   }
 
   settle(c: FigureClaim): OfficialRecord | null {
-    if (!/\bSwitzerland\b|\bSwiss\b/.test(c.lead + c.shortDescription) || Number(c.due.slice(0, 4)) >= SWISS_FILE_YEAR - 3) return null;
+    if (!/\bSwitzerland\b|\bSwiss\b/.test(c.lead + c.shortDescription) || Number(c.due.slice(0, 4)) >= this.fileYear - 3) return null;
     const measure = SWISS_CLAIMS.find(([, r]) => r.test(c.sentence))?.[0] ?? (statedPopulation(c.sentence) !== null && /\bpopulation\b|\binhabitants\b/.test(c.sentence) && !/\b(?:working|sector|speaks?|households?)\b/.test(c.sentence) ? "population" : null);
     const column = measure ? this.at[measure] : undefined;
     if (column === undefined) return null;
     const [name, region = ""] = c.title.replace(/\s*\(([^)]*)\)$/, ", $1").split(/,\s*/);
     const canton = CANTONS[fold(region)];
     const row = (canton && this.byName.get(`${name} (${canton})`)) || this.byName.get(name);
-    if (!row || !row[column]) return null;
-    return { columns: [this.header[1], this.header[column]], cells: [row[1], row[column]] };
+    const shown = [1, column].flat();
+    if (!row || shown.some((i) => !row[i])) return null;
+    return { columns: shown.map((i) => this.header[i]), cells: shown.map((i) => row[i]) };
   }
 }
 

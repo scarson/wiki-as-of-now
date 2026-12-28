@@ -40,7 +40,7 @@ const header = rows[top].map((h, i) => {
   return rows[top + 1][i] ? `${name}, ${rows[top + 1][i]}` : name;
 });
 const column = (start: string) => header.findIndex((h) => h.startsWith(start));
-const at: Record<SwissMeasure, number> = {
+const at: Record<Exclude<SwissMeasure, "sexes">, number> = {
   population: column("Einwohner"), foreigners: column("Ausländer"), young: column("0-19"), working: column("20-64"), old: column("65 Jahre"),
   households: column("Anzahl Privathaushalte"), employed: column("Beschäftigte total"), primary: column("Beschäftigte im 1."), secondary: column("Beschäftigte im 2."),
   tertiary: column("Beschäftigte im 3."), building: column("Neu gebaute"),
@@ -179,8 +179,15 @@ function sweden(): Source {
       : { name: r[2], regions: [r[4]], value: Number(r[newest]), old: Object.fromEntries(old.filter(([, k]) => r[k] !== "").map(([y, k]) => [y, Number(r[k])])) }));
 }
 
+function swissResidents(): Source {
+  const t = table("ch_sex/communes_2025.csv");
+  const list = new SwissCommunes([t.header, ...t.rows], { population: 2, sexes: [3, 4] }, 2025);
+  return { table: t, url: "https://www.pxweb.bfs.admin.ch/pxweb/en/px-x-0102010000_101/px-x-0102010000_101/px-x-0102010000_101.px/", title: "Permanent resident population by commune and sex, 2025 (table)", site: "bfs.admin.ch", published: "2026", about: /\bSwi(?:tzerland|ss)\b/, settle: (c) => list.settle(c) };
+}
+
 const SOURCES: Record<string, Source> = {
   us: { table: estimates, url: CENSUS, title: "City and Town Population Totals: 2020–2025 (data file)", site: "census.gov", published: "2026", about: /./, settle: (c) => us.settle(c) },
+  ...(existsSync(`${dir}/ch_sex`) && { residents: swissResidents() }),
   ch: { table: swissTable, url: SWISS, title: "Regionalporträts 2021: Kennzahlen aller Gemeinden (table)", site: "bfs.admin.ch", published: "2021", about: /\bSwi(?:tzerland|ss)\b/, settle: (c) => swiss.settle(c) },
   ...(existsSync(`${dir}/serbia`) && { rs: serbia() }),
   ...(existsSync(`${dir}/croatia`) && { hr: croatia() }),

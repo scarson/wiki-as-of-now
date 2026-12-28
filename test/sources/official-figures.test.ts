@@ -79,6 +79,20 @@ describe("SwissCommunes", () => {
   ])("does not settle %s: %s", (t, s, due) => expect(ch(t, s, due)).toBeNull());
 });
 
+describe("SwissCommunes with a register of residents by sex", () => {
+  const residents = new SwissCommunes([
+    ["code", "commune", "Sex - total", "Male", "Female"],
+    ["0492", "Erlach", "1393", "680", "713"],
+  ], { population: 2, sexes: [3, 4] }, 2025);
+  const settle = (sentence: string, due = "2008-12-31") => residents.settle({ title: "Erlach, Switzerland", sentence, due, lead: "Erlach is a municipality in Switzerland.", shortDescription: "" });
+  it("answers a split by sex with both counts", () =>
+    expect(settle("As of 2008, the population was 48.0% male and 52.0% female.")).toEqual({ columns: ["commune", "Male", "Female"], cells: ["Erlach", "680", "713"] }));
+  it("uses the year of its own file", () => {
+    expect(settle("Erlach has a population (as of 31 December 2020) of 1,390.", "2020-12-31")?.cells).toEqual(["Erlach", "1393"]);
+    expect(settle("Erlach has a population (as of 31 December 2023) of 1,390.", "2023-12-31")).toBeNull();
+  });
+});
+
 describe("cellsMatch", () => {
   const table = parseDelimited("A,B,C\nx,1,\"2, two\"\n");
   it("confirms each cell stands in the named column of one row", () => {
