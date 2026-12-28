@@ -41,9 +41,12 @@ const REPORTED =
 /** Verbs that make "will" or "plans to" a report of what was said at the time. */
 const PAST_REPORT = /\b(?:was|were|had|did|began|said|made|became|won|told|wrote|gave|led|\w{3,}ed)\b/i;
 const ANNOUNCEMENT = /\b(?:announced|revealed|confirmed|proposed|unveiled|approved|agreed|decided|signed|stated|said|reported)\b/i;
-const PRESENT_VERB = /\b(?:is|are|am|has|have|will|currently|now|being)\b/i;
+
+const ANNOUNCEMENT_FRAME =
+  /^\W*(?:(?:Then|Later|However|Subsequently|Also),? )?(?:On|In|By|During|At)\b[^;]*\b(?:announced|revealed|confirmed|unveiled|approved|agreed|decided|signed|stated|said|reported|warned|told|declared|predicted|published)\b/i;
 /** Main verbs that leave the work still going on, so a trailing "scheduled for completion in …" is still open. */
 const WORK_STARTED = /\b(?:began|begun|started|commenced|broke ground|under construction|underway|under way)\b/i;
+const PRESENT_VERB = /\b(?:is|are|am|has|have|will|currently|now|being|includes?|operates?|plans?)\b/i;
 const PAST_VERB =
   /\b(?:was|would|were|had|did|began|announced|signed|recorded|released|made|became|returned|introduced|won|said|stated|approved|started|received|acquired|\w{3,}ed)\b/i;
 
@@ -101,6 +104,8 @@ function findCues(s: string): Cue[] {
     if (word === "set" && !/^(?:to|for)$/i.test(link ?? "")) continue;
     if (word === "due" && link === "to" && (/^\s+(?:the|a|an|its|his|her|their|covid\S*|failure|lack|\w+ing|financial|concerns)\b/i.test(after) || !/^\s+[a-z]+\b/.test(after))) continue;
     if (!auxiliary && link?.toLowerCase() === "by" && !/^\s+(?:the (?:end|start|beginning|middle|summer|spring|fall|autumn|winter|first|second|third|fourth|last)|early|mid|late|spring|summer|autumn|fall|winter|Q[1-4]|\d|(?:January|February|March|April|May|June|July|August|September|October|November|December)\b)/i.test(after)) continue;
+    // "the scheduled 22 January elections" uses the word as an adjective.
+    if (!auxiliary && !link && /\b(?:the|a|an|its|their|his|her|\d+)\s+(?:\w+\s+)?$/i.test(s.slice(0, m.index + (whole.length - participle.length)).slice(-24))) continue;
     const aux = (auxiliary ?? "").toLowerCase();
     const lead = s.slice(Math.max(0, m.index - 25), m.index);
     let tense: CueTense;
@@ -166,6 +171,11 @@ export function findOverduePlan(sentence: string, today: string): PlanFinding | 
         return { tense: "open", cue: c.text, date: governing, rule: `${c.tense}-dateline` };
       }
       if (governing.year < 2000) continue;
+      // "On 28 March it was announced that the show will be held in October" records an announcement.
+      if (ANNOUNCEMENT_FRAME.test(text.slice(0, c.start))) {
+        if (!RESOLVED.test(text)) past ??= { tense: "past", cue: c.text, date: governing, rule: `announced-${c.tense}` };
+        continue;
+      }
       return { tense: "open", cue: c.text, date: governing, rule: c.tense };
     }
     // A past plan needs its own deadline after the cue; "was estimated to be" and "was intended to" describe, not schedule.
@@ -174,7 +184,9 @@ export function findOverduePlan(sentence: string, today: string): PlanFinding | 
     if (RESOLVED.test(text) || CONTRAST.test(after) || /\b(?:al)?though (?:\w+ )?(?:\w+ly )?$/i.test(text.slice(0, c.start).slice(-30))) continue;
     if (c.tense === "bare") {
       const before = text.slice(0, c.start);
-      if (latest >= 2000 && (PRESENT_VERB.test(before) || WORK_STARTED.test(before) || !PAST_VERB.test(before))) {
+      // With no main verb before the cue, the verb after it sets the tense: "a march scheduled for June, he called…".
+      const main = PRESENT_VERB.test(before) ? before : before + text.slice(governing.stop);
+      if (governing.year >= 2000 && (WORK_STARTED.test(before) || !PAST_VERB.test(main))) {
         return { tense: "open", cue: c.text, date: governing, rule: "bare" };
       }
       past ??= { tense: "past", cue: c.text, date: governing, rule: "bare-past" };

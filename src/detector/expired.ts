@@ -6,10 +6,11 @@ import { findOverduePlan } from "./plans";
 
 /**
  * overdue_plan    — still written as the future, though its date has passed.
- * dated_statement — an "as of <date>" value or status that has had years to change.
+ * dated_statement — an "as of <date>" figure, rank, post-holder or unfinished state that has had years to change.
+ * dated_status    — any other "as of <date>" statement: old, but it may still hold.
  * past_plan       — written as a past plan, with no word on what happened.
  */
-export type ExpiredKind = "overdue_plan" | "dated_statement" | "past_plan";
+export type ExpiredKind = "overdue_plan" | "dated_statement" | "dated_status" | "past_plan";
 
 export interface SentenceContext {
   text: string;
@@ -37,7 +38,9 @@ export interface ExpiredClaim {
 const FICTION = /\b(?:plot|synopsis|storyline|story|fictional|characters?|in-universe|premise|episodes?)\b/i;
 const NAME_LISTS = /\b(?:discography|bibliography|filmography|winners|recipients|publications|chart)\b/i;
 /** "1980 in sports", "May 26": chronicles written in the narrative future. */
-const CHRONICLE_TITLE = /^(?:\d{3,4}s?(?: BC)?(?: in\b.*)?|(?:January|February|March|April|May|June|July|August|September|October|November|December)(?: \d{1,2}| \d{4})?|Timeline of .*)$/;
+const CHRONICLE_TITLE = /^(?:\d{3,4}s?(?: BC)?(?: in\b.*)?|(?:January|February|March|April|May|June|July|August|September|October|November|December)(?: \d{1,2}| \d{4}(?: in\b.*)?)?|Timeline of .*)$/;
+/** "June 20, 2006 – The minister announces …" */
+const CHRONICLE_ENTRY = /^(?:(?:\d{1,2} )?(?:January|February|March|April|May|June|July|August|September|October|November|December)(?: \d{1,2})?,?(?: \d{4})?|\d{4})\s*[–—:-]\s/;
 const OUTCOME =
   /\b(?:opened|completed|released|launched|cancel+ed|postponed|delayed|abandoned|scrapped|shelved|finished|premiered|did not|never|was held|were held|took place|instead|failed|began|started|entered service|rescheduled|suspended|fell through)\b/i;
 
@@ -47,12 +50,12 @@ export function classifySentence(c: SentenceContext, today: string): ExpiredClai
   const snapshot = findDatedStatement(c.text, c.heading, today, [c.previous, c.next], c.subject ?? "");
   if (snapshot) {
     const { date } = snapshot;
-    return { kind: "dated_statement", cue: snapshot.cue, date: c.text.slice(date.start, date.stop), due: date.end, year: date.year, rule: snapshot.rule };
+    return { kind: snapshot.changing ? "dated_statement" : "dated_status", cue: snapshot.cue, date: c.text.slice(date.start, date.stop), due: date.end, year: date.year, rule: snapshot.rule };
   }
   // A fresh "as of" date says the plan was checked recently.
   if (snapshotDates(c.text).some((s) => s.date.end >= `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`)) return null;
 
-  if (CHRONICLE_TITLE.test(c.title ?? "")) return null;
+  if (CHRONICLE_TITLE.test(c.title ?? "") || CHRONICLE_ENTRY.test(c.text)) return null;
   const plan = findOverduePlan(c.text, today);
   if (!plan) return null;
   if (plan.tense === "past" && OUTCOME.test(c.next) && findDates(c.next).some((d) => d.end >= plan.date.end || hasPassed(d, today))) return null;

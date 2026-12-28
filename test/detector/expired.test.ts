@@ -19,6 +19,7 @@ describe("overdue plans still written as the future", () => {
     "In 2018, the arena will host the finals.",
     "Work began in October 2023 on flood defences, scheduled for completion in autumn 2025.",
     "It is currently under construction, with completion expected in 2020.",
+    "It will be available on Channel 114 as of 18 October 2021.",
     "An upcoming fourth series will premiere in February 2025.",
   ])("lists: %s", (s) => expect(kind(s)).toBe("overdue_plan"));
 
@@ -43,11 +44,13 @@ describe("overdue plans still written as the future", () => {
     "It will be paid under the Income Tax Ordinance, 2011.",
     "A further 30 of the older Mirage 2000s will be upgraded to Mirage 2000 standard.",
     "He will adapt the screenplay following the successful 2017 revival in London.",
+    "The scheduled 22 January 2007 elections were marred by controversy.",
     "The label will be the main one following the closures of two others in 2016.",
   ])("does not list: %s", (s) => expect(kind(s)).toBeNull());
 
   it("leaves out year chronicles, which narrate the past in the future tense", () => {
     expect(kind("On May 26, 2004 his son will repeat the feat.", { title: "1980 in sports" })).toBeNull();
+    expect(kind("The game will be moved to Atlanta in 2006.", { title: "October 2005 in sports" })).toBeNull();
     expect(kind("The tournament will be held in June 2019.", { title: "2019 Pan Cup" })).toBe("overdue_plan");
   });
 
@@ -59,6 +62,9 @@ describe("overdue plans still written as the future", () => {
 describe("past-tense plans with no outcome", () => {
   it.each([
     "In 2021, the accelerator announced that it will create its headquarters in Newark.",
+    "On 28 March 2022, it was announced that the show will be held on 15 October 2022 in London.",
+    "Scheduled to be released on June 11, 2021, the film began production in Merritt in 2020.",
+    "In a letter protesting a march scheduled for 3 June 2007, he called it an outrage.",
     "On 13 May 2025 the team announced a project that will enhance the dressing room.",
     "The hotel was planned to open in 2019.",
     "The line was expected to be completed by 2016.",
@@ -76,6 +82,11 @@ describe("dated statements", () => {
     "As of the 2011 census, the village had 1,204 residents.",
     "As of the end of March 2018, it operates 40 stores.",
     "As of October 2001, the game had been downloaded a million times.",
+    "Annual production exceeds 72 million litres as of 2017.",
+    "As of 2016, 600 cities in Iran had access to 3G networks.",
+    "As of 2012, it was the fifth-poorest county in Virginia.",
+    "As of 2015, the extension is still under construction.",
+    "As of March 2014, the mayor is John Doe.",
   ])("lists: %s", (s) => expect(kind(s)).toBe("dated_statement"));
 
   it.each([
@@ -84,7 +95,24 @@ describe("dated statements", () => {
     "As of 2011, it had 12 stores, but by 2024 it had closed them all.",
     "As of 1943, the regiment had three battalions.",
     "As of the 2021 census, the city had a population of 94,415.",
+    "The population was 1,468 as of 2020.",
+    "Postcards cost 50 cents, or $18 as of 2016 adjusted for inflation.",
   ])("does not list: %s", (s) => expect(kind(s)).toBeNull());
+
+  it.each([
+    "As of 2016, the species is classified as a member of the genus Exemplum.",
+    "As of 2009, the two singers have reconciled.",
+  ])("keeps softer statuses, which may still hold, in their own group: %s", (s) => expect(kind(s)).toBe("dated_status"));
+
+  it("does not treat the last figure for something that has ended as out of date", () => {
+    expect(kind("As of 2011, the party had 340 members.", { subject: "Defunct political party Example was a political party in Spain." })).not.toBe("dated_statement");
+  });
+
+  it("waits five years before calling a figure out of date, and three before mentioning it at all", () => {
+    expect(kind("As of June 2021, the company has 340 employees.")).toBe("dated_statement");
+    expect(kind("As of June 2023, the company has 340 employees.")).toBe("dated_status");
+    expect(kind("As of June 2024, the company has 340 employees.")).toBeNull();
+  });
 
   it("knows India's newest census is still 2011", () => {
     const s = "As of the 2011 census, the village had 1,204 residents.";
@@ -95,6 +123,10 @@ describe("dated statements", () => {
   it("is superseded by a later dated statement beside it", () => {
     expect(kind("As of 2011, it had 340 employees.", { next: "As of 2025, it had 512 employees." })).toBeNull();
   });
+});
+
+it("is not superseded by a neighbour that is itself years old", () => {
+  expect(kind("As of 2016, it is the leading magazine.", { previous: "It was edited by others as of 2017." })).toBe("dated_status");
 });
 
 it("explains itself with the words and date that triggered it", () => {

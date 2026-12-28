@@ -4,6 +4,8 @@ import { findDates, type CalendarDate } from "./dates";
 import { blankQuotations } from "./plans";
 
 export interface DatedStatement {
+  /** True when the statement gives a figure, rank, post-holder or unfinished state: things that move on by themselves. */
+  changing: boolean;
   cue: string;
   date: CalendarDate;
   rule: string;
@@ -11,6 +13,8 @@ export interface DatedStatement {
 
 /** A snapshot is only treated as out of date once it is at least this many years old. */
 export const MIN_AGE_YEARS = 3;
+/** Figures and post-holders this old have, in practice, moved on. */
+export const SETTLED_AGE_YEARS = 5;
 /** Older snapshots are overwhelmingly deliberate history rather than neglected present-day facts. */
 export const EARLIEST_YEAR = 2000;
 
@@ -22,7 +26,30 @@ const HISTORICAL_HEADING = /\b(?:former|defunct|past|historical|(?:19|20)\d\d(?:
 /** Census rounds run about every ten years, so a figure from the current round is still the newest there is. */
 const CURRENT_CENSUS_ROUND = 2020;
 const isNewestCensus = (text: string, subject: string, year: number) =>
-  /\bcensus\b/i.test(text) && (year >= CURRENT_CENSUS_ROUND || (year === 2011 && /\bIndian?\b/.test(`${subject} ${text}`)));
+  (/\bcensus\b/i.test(text) || (/\b(?:population|inhabitants|residents|households)\b/i.test(text) && (year === CURRENT_CENSUS_ROUND || year === CURRENT_CENSUS_ROUND + 1))) &&
+  (year >= CURRENT_CENSUS_ROUND || (year === 2011 && /\bIndian?\b/.test(`${subject} ${text}`)));
+
+const WITHOUT_YEARS = /\b(?:19|20)\d\d(?:\s*[–/-]\s*\d{2,4})?\b/g;
+const NUMBER = String.raw`(?:\d[\d,.]*|dozens?|hundreds?|thousands?|millions?|billions?|half|a quarter|a third)`;
+/** A count or amount of something: "340 employees", "$1.2 billion", "12.6% of", "a population of 5,000". */
+const QUANTITY = new RegExp(
+  String.raw`[$£€¥₹]\s?\d|\d\s?(?:%|percent|per cent)|\b(?:population|circulation|enrol?lment|membership|workforce|budget|revenue|income|turnover|capacity|endowment|net worth|literacy rate|unemployment|density|output|production|staff|fleet|audience|total|average|area)\b[^.;]{0,40}\d|\b(?:about|around|over|under|nearly|almost|approximately|roughly|some|only|at least|more than|fewer than|less than|up to|exceeds?)\s+${NUMBER}\b|\b${NUMBER}\s+(?:\p{L}[\p{L}'’-]*\s+){0,4}?\p{Ll}[\p{L}'’-]*(?:s|men|women|people|children|staff|aircraft|personnel|km|mi|ha|acres|times)\b`,
+  "iu"
+);
+const NUMBERED_RANK = /\brank(?:s|ed|ing)?\b[^.;]{0,40}\d|\b(?:second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|\d+(?:st|nd|rd|th))[- ](?:largest|most|highest|biggest|poorest|richest|busiest|oldest|tallest|longest)\b/i;
+const UNFINISHED = /\b(?:under (?:construction|development|renovation|review|way)|underway|in (?:progress|development|production|talks)|not yet|yet to|still|ongoing|pending|planned|planning|proposed|awaiting|incomplete|unfinished|unreleased|remains? (?:un\w+|in|closed|open|vacant)|being \w+ed|(?:is|are|was|were) \w+ing)\b/i;
+const POST_HOLDER = /\b(?:mayor|president|chair(?:man|woman|person)?|CEO|chief \w+|director|head coach|coach|manager|captain|principal|chancellor|governor|minister|leader|owner|owned by|headed by|led by|editor|presenters?|hosts?|champions?|sponsor|anchors?|commander|superintendent|plays? (?:in|for)|compet(?:es?|ing) in)\b/i;
+/** "$18 as of 2016" restates an old price in later money. */
+const INFLATION = /\binflation\b|\bequivalent to\b|[$£€]\s?[,)]/i;
+const EFFECTIVE_PHRASE = /\b(?:will|shall|effective|in effect|available|took effect|started|began|new)\b/i;
+/** An opening sentence written in the past, or a short description saying so: the last figure is the final figure. */
+const ENDED = /\b(?:defunct|former|disbanded|dissolved|demolished|discontinued|closed|extinct|cancelled|abolished|\d{4}\s*[–-]\s*\d{4})\b/i;
+
+export function hasEnded(subject: string): boolean {
+  if (ENDED.test(subject.slice(0, 90))) return true;
+  const verb = /\b(is|are|was|were)\b/i.exec(subject);
+  return verb !== null && /^w/i.test(verb[1]);
+}
 
 const isoYearsAgo = (today: string, years: number) => `${Number(today.slice(0, 4)) - years}${today.slice(4)}`;
 
@@ -37,6 +64,10 @@ export function snapshotDates(sentence: string): { date: CalendarDate; cue: stri
   return out;
 }
 
+/** True when the sentence carries an "as of" date too recent to have gone out of date. */
+export const isRecentSnapshot = (sentence: string, today: string) =>
+  snapshotDates(sentence).some((s) => s.date.end >= isoYearsAgo(today, MIN_AGE_YEARS));
+
 export function findDatedStatement(sentence: string, heading: string, today: string, neighbours: string[] = [], subject = ""): DatedStatement | null {
   const snapshots = snapshotDates(sentence);
   if (snapshots.length === 0) return null;
@@ -47,9 +78,14 @@ export function findDatedStatement(sentence: string, heading: string, today: str
   if (isNewestCensus(text, subject, date.year)) return null;
   if (findDates(text).some((d) => d.end > date.end && d.year > date.year)) return null;
   if (text.split(/\s+/).length < 7 && /:$/.test(text)) return null;
-  if (date.precision === "day" && EFFECTIVE_EVENT.test(text)) return null;
+  if (date.precision === "day" && (EFFECTIVE_EVENT.test(text) || EFFECTIVE_PHRASE.test(text))) return null;
+  if (INFLATION.test(text)) return null;
   const lastHeading = heading.split(" / ").pop() ?? "";
   if (HISTORICAL_HEADING.test(lastHeading)) return null;
-  if (neighbours.some((n) => snapshotDates(n).some((s) => s.date.end > date.end))) return null;
-  return { cue, date, rule: `${cue}-${date.precision}` };
+  if (neighbours.some((n) => isRecentSnapshot(n, today))) return null;
+  const body = text.replace(WITHOUT_YEARS, " ");
+  const sort = QUANTITY.test(body) ? "figure" : UNFINISHED.test(body) ? "unfinished" : POST_HOLDER.test(body) ? "holder" : NUMBERED_RANK.test(body) ? "rank" : "status";
+  const ended = hasEnded(subject);
+  const settled = date.end < isoYearsAgo(today, SETTLED_AGE_YEARS);
+  return { cue, date, changing: sort !== "status" && !ended && settled, rule: ended ? `${sort}-ended` : settled ? sort : `${sort}-recent` };
 }
