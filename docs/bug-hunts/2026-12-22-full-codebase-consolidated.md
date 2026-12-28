@@ -105,6 +105,24 @@ An independent review of the first fixes found three problems that they had intr
 - **Joined text.** Reading wrapped lines as a browser does (ef3ed1a) let a quote cross some breaks that readers see (24596d3).
 - **Hidden text.** The same change could reveal hidden text after an unclosed head in unusual markup (24596d3).
 
+A second independent review covered the later commits. It found 11 problems, nine of them now fixed:
+
+| Problem | Fixed in |
+|---|---|
+| A one-day outage of the search or model service removed healthy claims from seeding for good | b6d8911 |
+| One user's failed runs could use up the failure budget of everyone | b6d8911 |
+| A run that was cut off, or whose result could not be saved, was not counted | b6d8911 |
+| A temporary failure on the second fetch of a page was stored as a permanent empty result | ecd7a7c |
+| Two kinds of stale sentence were no longer flagged ("When completed in late 2022, …"; a revised date that has passed) | e8c7c72 |
+| The detector took quadratic time on a sentence with many years | e8c7c72 |
+| Some throttled Wikimedia replies counted as permanent errors | 969af45 |
+| The easy-win list forgot which claims had failed to send | a148f9b |
+| Text in `<template>`, `<datalist>` and `<title>` could be quoted | ecd7a7c |
+
+Two are left. A claim stored in two Unicode forms gets up to twice the failed runs before it drops out of seeding, which the
+daily budget still bounds. And text in `<noscript>`, `<iframe>` or a closed `<dialog>` can still match a quote, because some
+readers do see it; the person must open the source in any case.
+
 One effect remains by choice: pages with more than 512 nested or unclosed elements are read only up to that point.
 
 The UI review lists items 1, 4, 5 and 9 as not fixed because they were outside its files. They have since been fixed in
@@ -118,6 +136,6 @@ The UI review lists items 1, 4, 5 and 9 as not fixed because they were outside i
 | Tests counted stored results, not paid calls | cap checked after spending | Testing pitfall: count metered calls |
 | Write and read paths were tested apart | unreadable packs | Testing pitfall: round-trip near every bound |
 | Tests used one small data set | seeding stops after 150 | A test with more packed rows than the selection window |
-| Only the first failure was tested, not what repeats of it cost | unlimited retries | Implementation pitfall GATE-5 |
+| Only the first failure was tested, not what repeats of it cost | unlimited retries | Implementation pitfall GATE-5 (a retry must be bounded, counted and unable to block other work) |
 | A test asserted the wrong behaviour | 429 and network errors as permanent failures | Those tests now use a lasting failure |
 | Timing tests used delimiter spam only | quadratic scans | Growth tests on unclosed openers and whitespace runs |

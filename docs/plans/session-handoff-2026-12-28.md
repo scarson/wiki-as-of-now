@@ -14,7 +14,7 @@ reviewed by Sam.
 - **Classification: Review**, because it touches source fetching, rate limits and spending caps, and upgrades Next.js.
 - **Merging deploys dev and applies two migrations** there: `0011_page_and_day_indexes.sql` (two indexes) and
   `0012_research_failures.sql` (one new table). Neither changes existing rows. Releasing to `main` does the same in production.
-- **Tests:** 1,222 node and 90 worker tests pass, with type check, lint and production build.
+- **Tests:** 1,242 node and 91 worker tests pass, with type check, lint and production build.
 - Nothing is running, and no agent holds unfinished work.
 - A security review was given to Sam directly. It has open items and is kept out of this public repository. Ask Sam for it
   before working on authentication, abuse limits or deployment settings, and keep details out of commits and pull requests.
@@ -52,8 +52,9 @@ reviewed by Sam.
    gate version, or accept them. Purging deletes stored rows, so it needs explicit approval.
 4. **Re-look-up listed articles before seeding again.** Rows from detector 1.0.0 stay until an article is captured again. Claims
    whose target year changes lose the link to their earlier pack.
-5. **Limits I chose:** failed runs per day equal to the global daily cap; a claim drops out of seeding after 8 failed runs;
-   10 minutes between retries; 10 seconds for a search call; pages read to 512 nested elements.
+5. **Limits I chose:** runs without a result have a daily budget equal to the pack caps, per user and in total; a claim is not
+   seeded after 8 failed runs within 7 days; 10 minutes between retries; 10 seconds for a search call; pages read to 512
+   nested elements.
 6. **Which Workers plan is in use?** A full easy-win list makes 102 database queries and a 50-claim request 200. The free
    plan allows 50 per request.
 
@@ -80,8 +81,8 @@ reviewed by Sam.
 - **Pull requests 67 to 72 landed on `dev` while this branch was open.** Two of them fixed problems this branch had also
   fixed: citation details (68) and the research-record link (70). `dev`'s version was kept both times. This branch adds
   page titles, copy-failure messages and per-card keys on top.
-- **Retry behaviour changed twice.** 1fe6115 made outages retryable without a limit; a355d33 added the limit. Do not revert
-  a355d33 alone.
+- **Retry behaviour changed three times.** 1fe6115 made outages retryable without a limit; a355d33 added the limit, and b6d8911
+  reworked it. Do not revert the later two alone.
 - **The capture rate limit was built twice.** `src/app/api/fetch-budget.ts` is the one kept.
 - **Individual hunter reports describe the code at 3c2d762.** Use the consolidated report for current status.
 - **The UI review lists nine unfixed items.** Items 1, 4, 5 and 9 have since been fixed.
@@ -91,9 +92,9 @@ reviewed by Sam.
 - A deployed queue under load, and live Brave and Workers AI calls.
 - Whether each new test fails without its fix, checked as a set. Tests were seen failing before most fixes, but Sam
   stopped the systematic check.
-- The second-model review ("codex gate") could not run in this environment. A separate review agent did it instead and found
-  three problems in the early fixes, all since fixed. A second
-  review covers the commits from a355d33 on; its result is not in yet.
+- The second-model review ("codex gate") could not run in this environment. Two separate review agents did it instead, one
+  on the earlier commits and one on the later ones. The fixes for the second review (b6d8911 to a148f9b) have tests but
+  no review of their own.
 - The detector's 52% to 71% improvement was judged by one agent, not blind, on the examples used to write the rules.
 - Screen readers were not listened to.
 

@@ -77,7 +77,7 @@ Most of the fixable classes share one cause. The detector takes the earliest pas
 **Suppression (`suppress.ts`, `score.ts`).**
 - *A fired rule is now a veto.* It used to subtract 100 from a score that grows with the claim's age, so suppressed narration about years up to 1927 was still flagged, and the cutoff moved each January. The bug hunt reported this one (H06, "historical narration about years up to 1927 is flagged as stale"). No fixture sentence is old enough to be affected.
 - *Rule 4 (attribution)* no longer reads "to be released in 2018" as a past release.
-- *Rule 5 (reported setback)* covers a delay or cancellation told in the same sentence, either after "but/however" or as the main clause of an aside plan ("Originally planned to open in 2018, the project was repeatedly delayed"). Hypothetical setbacks ("but could be delayed") do not count.
+- *Rule 5 (reported setback)* covers a delay or cancellation told in the same sentence, either after "but/however" or as the main clause of an aside plan ("Originally planned to open in 2018, the project was repeatedly delayed"). Hypothetical setbacks ("but could be delayed") do not count, and neither does a setback followed by a revised date that has passed as well ("was delayed and is now expected to open in 2022").
 
 **Lexicon (`markers.ts`).** `planned for`, `expected in`, `expects to`, `intends to`, `hopes to`.
 

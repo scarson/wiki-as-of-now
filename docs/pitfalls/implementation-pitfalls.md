@@ -316,7 +316,7 @@ The working fix is NOT whole-sentence suppression but a **year-eligibility filte
 
 **Why It Matters:** The stored pack blocks real research for that claim and revision for good, and the worksheet tells the editor that nothing was found when nothing was read.
 
-**The Fix:** Return a typed failure where the fault occurs, and map "nothing could be read" to `ProviderUnavailableError`, which stores nothing and is retried. Keep lasting failures (an HTTP 404, a redirect, an unsupported type) terminal, and bound the retries (GATE-5).
+**The Fix:** Return a typed failure where the fault occurs, and map "nothing could be read" to `ProviderUnavailableError`, which stores nothing and is retried. Check every fetch on the path: a page is fetched again for the quote check, and that second fetch can fail on its own. Keep lasting failures (an HTTP 404, a redirect, an unsupported type) terminal, and bound the retries (GATE-5).
 
 **The Lesson:** Before writing a permanent "none", ask whether the code looked and found nothing, or never looked.
 
@@ -328,7 +328,9 @@ The working fix is NOT whole-sentence suppression but a **year-eligibility filte
 
 **Why It Matters:** In a simulation with ten unreachable claims at the front, no other claim was ever researched, while each day paid for 120 model calls and 720 searches that no cap could see.
 
-**The Fix:** `research_failures` counts every run that ends without a pack, per claim and UTC day. The day's total has its own budget, checked before any paid call; failed claims are seeded last and drop out after a set number of failures; and redelivery waits (`RETRY_DELAY_SECONDS`) so a short outage does not use up every attempt at once.
+**The Fix:** Each run gets a `research_failures` row before it spends anything, and the batch that stores its pack removes the row, so a run that is cut off midway still counts. Rows have their own daily budget, per user and in total. Failed claims are seeded last and drop out after a set number of failures, which expire after `FAILURE_WINDOW_DAYS`. Redelivery waits (`RETRY_DELAY_SECONDS`) so a short outage does not use up every attempt at once.
+
+**Mistakes made on the way:** counting only in a `catch` missed runs that were killed; one shared budget let a single user stop everyone; and a count that never expired let a one-day provider outage retire healthy claims for good.
 
 **The Lesson:** Whenever a path changes from "store and stop" to "retry", ask what bounds the total, which counter sees the cost, and what waits behind it.
 
