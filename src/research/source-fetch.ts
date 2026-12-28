@@ -83,7 +83,7 @@ const HEAD_CONTENT_TAGS = new Set([
 ]);
 
 // Elements that render the line breaks in their source text.
-const PREFORMATTED_TAGS = new Set(["pre", "textarea"]);
+const PREFORMATTED_TAGS = new Set(["pre", "textarea", "xmp", "listing", "plaintext"]);
 
 // The parser searches and shifts its list of open elements for each tag, so unbounded nesting takes
 // quadratic time on a hostile page. 512 is the depth at which browsers stop nesting.
@@ -191,7 +191,26 @@ function isHiddenByAttrs(attrs: Record<string, string>): boolean {
 
 /** True when an element renders the line breaks in its source text, by tag or by inline style. */
 function preservesLineBreaks(name: string, attrs: Record<string, string>): boolean {
-  return PREFORMATTED_TAGS.has(name) || /white-space\s*:\s*(?:pre|break-spaces)/i.test(attrs["style"] ?? "");
+  return PREFORMATTED_TAGS.has(name) || /white-space(?:-collapse)?\s*:\s*(?:pre|break-spaces)/i.test(attrs["style"] ?? "");
+}
+
+/** True when an element's edges may be a visible boundary: any tag not known to be inline, or one styled out of the line. */
+function isBlock(name: string, attrs: Record<string, string>): boolean {
+  if (!INLINE_TAGS.has(name)) return true;
+  const display = /(?:^|;)\s*display\s*:\s*([a-z-]+)/i.exec(attrs["style"] ?? "");
+  return display !== null && display[1].toLowerCase() !== "inline";
+}
+
+/** What applies to text directly inside one open element. */
+interface OpenElement {
+  /** Inside <script>, <style>, <head> or a hidden element: no text is emitted. */
+  suppressed: boolean;
+  /** Inside an element whose source line breaks are visible to readers. */
+  preformatted: boolean;
+  /** Emits a block boundary at its edges. */
+  block: boolean;
+  /** A <head> that nothing has ended yet. */
+  openHead: boolean;
 }
 
 /**
@@ -202,87 +221,71 @@ function preservesLineBreaks(name: string, attrs: Record<string, string>): boole
  * - Unknown/custom elements default to block-separator behavior.
  * - Drops text inside elements with hidden/aria-hidden/display:none/visibility:hidden.
  * - Collapses source whitespace inside text to one space, as a browser renders it, except where the
- *   element preserves line breaks. A line wrap in the source is therefore not a block boundary.
+ *   element preserves line breaks. A line wrap in the source is therefore not a block boundary, unless it
+ *   is all there is between two tags: CSS often sets such neighbours apart (a date and a title, menu items).
  * - htmlparser2 decodes HTML entities automatically in text nodes.
  * - Stops at MAX_OPEN_ELEMENTS nested elements and returns the text read so far.
  */
 function extractTextFromHtml(html: string): string {
   const parts: string[] = [];
 
-  // skipDepth > 0: inside a subtree we suppress (script/style/head).
-  let skipDepth = 0;
-  // hiddenDepth > 0: inside a hidden subtree (hidden attr, aria-hidden, display:none, etc.).
-  let hiddenDepth = 0;
-  // preformattedDepth > 0: inside a subtree whose source line breaks are visible to readers.
-  let preformattedDepth = 0;
-  // True while the outermost skipped subtree is <head>.
-  let skippingHead = false;
-  let openElements = 0;
+  // One entry per open element, so whatever closes restores exactly the state its parent had.
+  const stack: OpenElement[] = [{ suppressed: false, preformatted: false, block: false, openHead: false }];
+  let afterTag = false;
+  // A line wrap seen straight after a tag. Whether it is a boundary depends on whether a tag comes next.
+  let pendingWrap = false;
+
+  const atTag = () => {
+    if (pendingWrap) parts.push("\n");
+    pendingWrap = false;
+    afterTag = true;
+  };
 
   const parser = new HtmlParser(
     {
       onopentag(name: string, attrs: Record<string, string>) {
-        openElements++;
-        if (openElements > MAX_OPEN_ELEMENTS) {
+        if (stack.length > MAX_OPEN_ELEMENTS) {
           parser.pause();
           return;
         }
-        if (skipDepth === 1 && skippingHead && !HEAD_CONTENT_TAGS.has(name)) {
-          skipDepth = 0;
+        atTag();
+        const parent = stack[stack.length - 1];
+        if (parent.openHead && !HEAD_CONTENT_TAGS.has(name)) {
+          // The head ended without a closing tag; what follows belongs to the element around it.
+          parent.openHead = false;
+          parent.suppressed = stack[stack.length - 2].suppressed;
         }
-        // If already inside a skip subtree, extend it.
-        if (skipDepth > 0) {
-          skipDepth++;
-          return;
-        }
-        if (SKIP_SUBTREES.has(name)) {
-          skipDepth++;
-          skippingHead = name === "head";
-          return;
-        }
-
-        // Hidden subtree tracking.
-        if (hiddenDepth > 0) {
-          hiddenDepth++;
-          return;
-        }
-        if (isHiddenByAttrs(attrs)) {
-          hiddenDepth++;
-          return;
-        }
-
-        if (preformattedDepth > 0 || preservesLineBreaks(name, attrs)) {
-          preformattedDepth++;
-        }
-
-        // Block-level (or unknown) → insert separator before.
-        if (!INLINE_TAGS.has(name)) {
-          parts.push("\n");
-        }
+        const element: OpenElement = {
+          suppressed: parent.suppressed || SKIP_SUBTREES.has(name) || isHiddenByAttrs(attrs),
+          preformatted: parent.preformatted || preservesLineBreaks(name, attrs),
+          block: isBlock(name, attrs),
+          openHead: name === "head" && !parent.suppressed,
+        };
+        stack.push(element);
+        if (element.block && !element.suppressed) parts.push("\n");
       },
 
       ontext(text: string) {
-        if (skipDepth > 0 || hiddenDepth > 0) return;
-        parts.push(preformattedDepth > 0 ? text : text.replace(/[ \t\n\f\r]+/g, " "));
+        const { suppressed, preformatted } = stack[stack.length - 1];
+        if (suppressed) return;
+        if (preformatted) {
+          parts.push(text);
+          return;
+        }
+        if ((afterTag || pendingWrap) && /^[ \t\n\f\r]*$/.test(text) && /[\n\r]/.test(text)) {
+          pendingWrap = true;
+        } else {
+          if (pendingWrap) parts.push(" ");
+          pendingWrap = false;
+          parts.push(text.replace(/[ \t\n\f\r]+/g, " "));
+        }
+        afterTag = false;
       },
 
-      onclosetag(name: string) {
-        openElements--;
-        if (skipDepth > 0) {
-          skipDepth--;
-          return;
-        }
-        if (hiddenDepth > 0) {
-          hiddenDepth--;
-          return;
-        }
-        if (preformattedDepth > 0) {
-          preformattedDepth--;
-        }
-        // Block-level (or unknown) → insert separator after.
-        if (!INLINE_TAGS.has(name)) {
-          parts.push("\n");
-        }
+      onclosetag() {
+        atTag();
+        const element = stack.pop() as OpenElement;
+        if (element.block && !element.suppressed) parts.push("\n");
       },
 
       // Never emit comment content — oncomment is intentionally absent.

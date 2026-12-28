@@ -941,6 +941,49 @@ describe("fetchSourceText — whitespace inside HTML text", () => {
 // Optional head/body tags
 // ---------------------------------------------------------------------------
 
+describe("fetchSourceText — line breaks a reader may see are kept", () => {
+  async function lines(html: string): Promise<string[]> {
+    const impl: FetchImpl = async () => ({
+      status: 200,
+      headers: new Headers({ "content-type": "text/html; charset=utf-8" }),
+      body: makeStream([new TextEncoder().encode(html)]),
+    });
+    const r = await fetchSourceText("https://example.com/page", { fetchImpl: impl });
+    if (!r.ok) throw new Error(`fetch failed: ${r.reason}`);
+    return r.text.split("\n").map((l) => l.trim()).filter((l) => l !== "");
+  }
+
+  it("separates inline siblings that sit on different source lines, since CSS often lays those out apart", async () => {
+    expect(await lines("<div><span>12 May 2024</span>\n  <span>Bridge opens</span></div>")).toEqual(["12 May 2024", "Bridge opens"]);
+    expect(await lines("<div><span>12 May</span> <span>2024</span></div>")).toEqual(["12 May 2024"]);
+  });
+
+  it.each(["block", "flex", "inline-block", "table-cell"])("treats an inline tag styled display:%s as its own block", async (display) => {
+    expect(await lines(`<p><span style="color:red; display: ${display}">One</span><span style="display:${display}">Two</span></p>`))
+      .toEqual(["One", "Two"]);
+  });
+
+  it("keeps an inline tag inline when its style says display:inline", async () => {
+    expect(await lines('<p>One <b style="display:inline">two</b> three</p>')).toEqual(["One two three"]);
+  });
+
+  it.each(["<xmp>One\nTwo</xmp>", "<listing>One\nTwo</listing>", "<plaintext>One\nTwo"])("keeps line breaks in %j", async (html) => {
+    expect(await lines(html)).toEqual(["One", "Two"]);
+  });
+
+  it("keeps line breaks under white-space-collapse: preserve-breaks", async () => {
+    expect(await lines('<p style="white-space-collapse: preserve-breaks">One\nTwo</p>')).toEqual(["One", "Two"]);
+  });
+
+  it("still hides text after a <head> inside a hidden element ends without its closing tag", async () => {
+    expect(await lines("<div hidden><head><p>a</p></head>secret</div><p>Visible.</p>")).toEqual(["Visible."]);
+  });
+
+  it("still keeps line breaks after a <head> inside <pre> ends without its closing tag", async () => {
+    expect(await lines("<pre><head><b>x</b></head>One\nTwo</pre>")).toEqual(["x", "One", "Two"]);
+  });
+});
+
 describe("fetchSourceText — omitted head and body tags", () => {
   async function textOf(html: string): Promise<SourceFetchResult> {
     const fetchImpl: FetchImpl = async () => ({
