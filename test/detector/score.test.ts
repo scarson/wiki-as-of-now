@@ -29,13 +29,28 @@ describe("scoreClaim", () => {
     expect(r.breakdown.futureTenseConfidence).toBe(0);
     expect(r.total).toBe(9); // temporalRisk 9 + confidence 0 - suppression 0
   });
-  it("subtracts suppression and keeps breakdown.total in sync with total", () => {
+  it("vetoes a suppressed claim however old its year is", () => {
+    for (const [year, asOfYear] of [[1910, 2026], [1927, 2026], [1960, 2026], [1960, 2099]]) {
+      const r = scoreClaim({
+        sentence: `In ${year}, the company planned to extend the line.`,
+        year, marker: "planned to", asOfYear,
+      });
+      expect(r.breakdown.suppression).toBeGreaterThan(0); // the dateline rule fires
+      expect(r.total).toBe(0);
+      expect(r.breakdown.total).toBe(0);
+    }
+    // An unsuppressed claim of the same age keeps its full score.
+    expect(
+      scoreClaim({ sentence: "The line is planned to open in 1910.", year: 1910, marker: "planned to", asOfYear: 2026 }).total
+    ).toBe(118);
+  });
+  it("reports suppression and keeps breakdown.total in sync with total", () => {
     const r = scoreClaim({
       sentence: 'A spokesman said it "is expected to launch in 2017".',
       year: 2017, marker: "is expected to", asOfYear: 2026,
     });
     expect(r.breakdown.suppression).toBeGreaterThan(0); // quotation rule fires
-    expect(r.total).toBe(0); // veto-strength suppression drives total to 0
+    expect(r.total).toBe(0); // a fired rule vetoes the claim
     expect(r.breakdown.total).toBe(r.total);
   });
 });

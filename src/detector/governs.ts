@@ -1,6 +1,7 @@
 // ABOUTME: Year-eligibility filter — returns the past years a forward marker grammatically governs.
 // ABOUTME: Deterministic and LLM-free; drops incidental years (side-clause asides, noun/label/range years).
-import { DATELINE_REGEX } from "./suppress";
+import { findExpectationMarkers } from "./markers";
+import { DATELINE_DATE_TOKEN, DATELINE_REGEX, NOT_FORWARD_PASSIVE, STATEMENT_VERB } from "./suppress";
 
 /** A 4-digit year with its character span in the sentence. */
 export interface YearOccurrence {
@@ -30,9 +31,10 @@ export function yearOccurrences(sentence: string): YearOccurrence[] {
  */
 export function governedYears(sentence: string, marker: string, pastYears: number[]): number[] {
   const markerIndex = markerPosition(sentence, marker);
+  const firstMarkerIndex = Math.min(...findExpectationMarkers(sentence).map(m => markerPosition(sentence, m)));
   const past = new Set(pastYears);
   const eligible = yearOccurrences(sentence).filter(
-    occ => past.has(occ.value) && !isIncidental(sentence, markerIndex, occ)
+    occ => past.has(occ.value) && !isIncidental(sentence, markerIndex, firstMarkerIndex, occ)
   );
   return [...new Set(eligible.map(o => o.value))];
 }
@@ -49,9 +51,18 @@ function markerPosition(sentence: string, marker: string): number {
 }
 
 /** Composes the role discriminators. Built up across Phase 2. */
-function isIncidental(sentence: string, markerIndex: number, occ: YearOccurrence): boolean {
+function isIncidental(
+  sentence: string,
+  markerIndex: number,
+  firstMarkerIndex: number,
+  occ: YearOccurrence
+): boolean {
   if (isLeadingDatelineYear(sentence, occ)) return false; // §2.2 — defer to suppress Rule 1
   return (
+    isBeforeLeadingDateline(sentence, occ) ||
+    isAsOfDate(sentence, occ) ||
+    isPastEventDate(sentence, firstMarkerIndex, occ) ||
+    isStatementDate(sentence, markerIndex, firstMarkerIndex, occ) ||
     isCrossClauseAside(sentence, markerIndex, occ) ||
     isNounModifier(sentence, markerIndex, occ) ||
     isNamedEntity(sentence, markerIndex, occ) ||
@@ -72,6 +83,90 @@ function isLeadingDatelineYear(sentence: string, occ: YearOccurrence): boolean {
 }
 
 /**
+ * True when `occ` is earlier than the sentence-initial dateline year. A sentence
+ * set in 2021 ("In December 2021, … had invested since 2011 …") can only point
+ * backwards at 2011, so 2011 must not displace the dateline as the anchor and
+ * slip past suppress.ts Rule 1.
+ */
+function isBeforeLeadingDateline(sentence: string, occ: YearOccurrence): boolean {
+  const m = DATELINE_REGEX.exec(sentence);
+  return m !== null && occ.value < Number(m[1]);
+}
+
+/**
+ * The text running up to `occ`, cut to `length` characters. Every pattern that
+ * looks back from a year reads a bounded window: a crafted sentence can hold
+ * thousands of years, so an unbounded look-back would cost quadratic time.
+ */
+function textBefore(sentence: string, occ: YearOccurrence, length: number): string {
+  return sentence.slice(Math.max(0, occ.start - length), occ.start);
+}
+
+/** Look-back that holds a date frame ("as of early May "). */
+const DATE_FRAME_WINDOW = 40;
+
+/** Look-back that holds a past event verb, up to 60 characters of detail, and a date frame. */
+const PAST_EVENT_WINDOW = 140;
+
+/** An "as of <date>" frame running up to the year ("as of 2024", "as of early May 2021"). */
+const AS_OF_BEFORE = new RegExp(`\\bas of\\s+(?:${DATELINE_DATE_TOKEN}){0,3}$`, "i");
+
+/**
+ * True when `occ` is a mid-sentence as-of date. It says when the article's
+ * information was current, so it is never the time a marker points at. The
+ * sentence-initial form is a dateline and is left to `isLeadingDatelineYear`.
+ */
+function isAsOfDate(sentence: string, occ: YearOccurrence): boolean {
+  return AS_OF_BEFORE.test(textBefore(sentence, occ, DATE_FRAME_WINDOW));
+}
+
+/** Past-tense verbs for a start, finish, or opening — events an article states as having happened. */
+const PAST_EVENT_VERB = "began|commenced|started|opened|launched|completed|concluded|ended|built";
+
+/** A past event with its date running up to the year ("construction began on 1 October 2020"). */
+const PAST_EVENT_BEFORE = new RegExp(
+  `${NOT_FORWARD_PASSIVE}\\b(?:${PAST_EVENT_VERB})\\b[^.,;]{0,60}?\\b(?:in|on|by)\\s+(?:${DATELINE_DATE_TOKEN}){0,3}$`,
+  "i"
+);
+
+/**
+ * True when `occ` dates a completed event stated ahead of the marker
+ * ("Construction began in 2020 and is scheduled to finish in 2031"): the year
+ * belongs to what already happened, not to what the marker predicts. A year that
+ * an earlier marker may point at ("will have opened in 2022 and is expected to …")
+ * is not a past event and is kept.
+ */
+function isPastEventDate(sentence: string, firstMarkerIndex: number, occ: YearOccurrence): boolean {
+  return occ.start < firstMarkerIndex && PAST_EVENT_BEFORE.test(textBefore(sentence, occ, PAST_EVENT_WINDOW));
+}
+
+/** An "in|on <date>" frame running up to the year ("in December 2024", "on October 4, 2024"). */
+const POINT_DATE_BEFORE = new RegExp(`\\b(?:in|on)\\s+(?:${DATELINE_DATE_TOKEN}){0,3}$`, "i");
+
+/** A statement verb reached from the year without leaving its clause ("…, it was announced"). */
+const STATEMENT_AFTER = new RegExp(`^[^.;]{0,80}?\\b(?:${STATEMENT_VERB})\\b`, "i");
+
+/**
+ * True when `occ` dates a reported statement that introduces the marker
+ * ("in December 2024, the minister stated that the station will …"): date, then
+ * statement verb, then marker. This mirrors suppress.ts Rule 4 (verb, then date),
+ * but removes the year rather than the sentence, so a later target the marker
+ * governs still anchors the claim.
+ */
+function isStatementDate(
+  sentence: string,
+  markerIndex: number,
+  firstMarkerIndex: number,
+  occ: YearOccurrence
+): boolean {
+  return (
+    occ.start < firstMarkerIndex &&
+    POINT_DATE_BEFORE.test(textBefore(sentence, occ, DATE_FRAME_WINDOW)) &&
+    STATEMENT_AFTER.test(sentence.slice(occ.end, markerIndex))
+  );
+}
+
+/**
  * Past-participle verbs that head an aside ("…, built in 1910", "…, updated in
  * 2019,"): the year belongs to the aside, not the marker. Extended only to
  * participles the curated `cross-clause-aside` entries (or a locked mixed-case
@@ -89,12 +184,15 @@ const CLAUSE_BOUNDARY = /[,;—]|\b(?:which|who|that|where)\b/i;
 
 /**
  * A non-leading dateline frame ("… km. In 2017, …"): a sentence-period followed
- * by an In/By/During/On/As-of frame immediately before the year. The two-sentence
+ * by an In/By/During/On/As-of date frame running up to the year. The two-sentence
  * unit the parser merged dates a SEPARATE trailing clause to that year; the period
  * is the clause boundary. Distinct from the protected sentence-INITIAL dateline
  * (§2.2), which `isLeadingDatelineYear` keeps eligible.
  */
-const NONLEADING_DATELINE = /[.]\s+(?:In|By|During|On|As of)\s+$/i;
+const NONLEADING_DATELINE = new RegExp(
+  `[.]\\s+(?:In|By|During|On|As of)\\s+(?:${DATELINE_DATE_TOKEN}){0,3}$`,
+  "i"
+);
 
 /**
  * Subordinating conjunctions that open a leading status clause ("Though tunneling

@@ -6,15 +6,16 @@ import { findExpectationMarkers } from "./markers";
  * A single "date-ish" token that can legitimately sit between a leading frame
  * word and the year: a day number (1–2 digits), a month name (full or common
  * abbreviation), or a loose qualifier (early/late/mid), each optionally trailed
- * by a `.`/`,` and required whitespace. Allowing a small, bounded run of these
+ * by a `.`/`,` and required whitespace; a qualifier may instead be hyphenated to
+ * what it qualifies ("mid-2024", "mid-March"). Allowing a small, bounded run of these
  * lets the dateline frame absorb full dates ("On 30 August 2018", "On April 6,
  * 2009") and month datelines ("In March 2013", "In early 2007") — while NOT
  * matching filler words, so "In the 2008 budget, the Navy plans to..." is left
  * alone (the forward claim survives).
  */
-const DATELINE_DATE_TOKEN =
-  "(?:\\d{1,2}|January|February|March|April|May|June|July|August|September|October|November|December|" +
-  "Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept|Sep|Oct|Nov|Dec|early|late|mid)\\.?,?\\s+";
+export const DATELINE_DATE_TOKEN =
+  "(?:(?:\\d{1,2}|January|February|March|April|May|June|July|August|September|October|November|December|" +
+  "Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept|Sep|Oct|Nov|Dec|early|late|mid)\\.?,?\\s+|(?:early|late|mid)-)";
 
 /**
  * A sentence-initial temporal frame: In/By/During/As of/On + up to three
@@ -44,6 +45,31 @@ const RESOLUTION_REGEX =
   /\b(?:later|subsequently|ultimately)\s+(?:was\s+|were\s+|been\s+)?(?:completed|cancell?ed|abandoned|withdrawn|terminated|scrapped|halted|shelved|delivered|finished|resolved|retired|decommissioned|dropped|suspended|postponed|delayed|moved|pushed|slipped|revised|rescheduled|deferred)\b/i;
 
 /**
+ * A contrast ("but", "however") that reports a delay or cancellation, within one
+ * clause. Words that make the setback hypothetical, absent, or still ahead stop
+ * the match ("but could be delayed", "but no delays were reported").
+ */
+const SETBACK_REGEX =
+  /\b(?:but|however)\b(?:(?!\b(?:may|might|could|would|can|should|will|if|no)\b)[^.;]){0,100}?\b(?:delays|delayed|postponed|cancell?ed|scrapped|scrubbed|abandoned|shelved|pushed back|moved to (?:\w+ )?(?:19|20)\d\d)\b/i;
+
+/**
+ * A plan stated as an aside, whose main clause then reports a delay or
+ * cancellation ("Originally planned to open in 2018, the project was repeatedly
+ * delayed"). A finite plan ("is expected to open in 2022, …") is a claim of its
+ * own and does not match.
+ */
+const ASIDE_PLAN_SETBACK_REGEX =
+  /(?<!\b(?:is|are|was|were|be|been)\s(?:\w{1,20}\s)?)\b(?:scheduled|planned|expected)\s(?:to|for|in|by)\b[^.;,]{0,60},\s[^.;,]{0,80}?\b(?:(?:was|were|has been|have been|had been)\s(?:\w{1,20}ly\s)?(?:delayed|postponed|cancell?ed|scrapped|abandoned|shelved|pushed back)|slipped)\b/i;
+
+/**
+ * Past-tense verbs that report a statement ("announced", "said"). A date attached to
+ * one is the date of the statement, whichever side of the verb it stands on.
+ */
+export const STATEMENT_VERB =
+  "announced|reported|stated|said|revealed|disclosed|noted|explained|pledged|confirmed|published|" +
+  "claimed|predicted|warned|suggested|indicated|wrote";
+
+/**
  * Past-tense speech/announcement/acquisition-event verbs. When one of these is
  * followed (within the same clause) by an "on/in <date>" of the claim's year,
  * the sentence is narrating a past event and attributing the forward claim to
@@ -54,18 +80,20 @@ const RESOLUTION_REGEX =
  * target ("will be delivered in 2019") is never mistaken for a dateline.
  */
 const REPORTING_VERB =
-  "announced|reported|stated|said|revealed|disclosed|noted|explained|pledged|confirmed|" +
-  "unveiled|released|awarded|ordered|signed|allocated|published|selected|approved|adopted|" +
-  "claimed|predicted|estimated|warned|suggested|indicated|wrote|forecast|projected";
+  `${STATEMENT_VERB}|unveiled|released|awarded|ordered|signed|allocated|selected|approved|adopted|` +
+  "estimated|forecast|projected";
 
 /**
- * Veto-strength penalty applied when a suppression rule fires.
- *
- * Magnitude is calibrated to out-weigh `temporalRisk` in score.ts's
- * `total = max(0, temporalRisk + futureTenseConfidence - suppression)`,
- * ensuring a fired suppression rule drops even old claims that would
- * otherwise score high. Calibrated against the Task 2.7 precision gate;
- * this value embodies the precision-over-recall design choice.
+ * Asserts that the verb which follows is not in the forward passive ("to be
+ * selected", "will be formally awarded"). There the verb is the predicted event
+ * itself, so a date after it is the claim's target rather than an attribution.
+ */
+export const NOT_FORWARD_PASSIVE = "(?<!\\bbe\\s+(?:\\w+ly\\s+)?)";
+
+/**
+ * Penalty reported for each suppression rule that fires. Its size carries no
+ * weight: score.ts drops a claim whenever the penalty is non-zero, which embodies
+ * the precision-over-recall design choice.
  */
 const SUPPRESSION_PENALTY = 100;
 
@@ -74,7 +102,7 @@ const SUPPRESSION_PENALTY = 100;
  *
  * Returns `SUPPRESSION_PENALTY × (number of rules that fire)`, or `0` if
  * none fire. A non-zero return signals that the sentence matches a known
- * false-positive pattern and should be down-weighted by the scorer.
+ * false-positive pattern; the scorer treats it as a veto.
  *
  * @param sentence - The sentence under evaluation.
  * @param year     - The claim's anchor year (the past year the scorer is
@@ -138,12 +166,35 @@ export function suppressionScore(sentence: string, year: number): number {
   // (e.g. "X announced plans to acquire ... in January 2010", "Reuters reported
   // on 1 June 2022 that ... plans to ..."). Tying the date to the claim year and
   // requiring the verb to PRECEDE the date keeps it precise — a directly-asserted
-  // forward target ("will be delivered in 2019") has no reporting verb before it.
+  // forward target ("will be delivered in 2019") has no reporting verb before it,
+  // and one whose own verb is on the list ("to be selected in 2018") is excluded by
+  // NOT_FORWARD_PASSIVE.
   const attributionRegex = new RegExp(
-    `\\b(?:${REPORTING_VERB})\\b[^.]{0,80}?\\b(?:on|in)\\s+(?:${DATELINE_DATE_TOKEN}){0,3}${year}\\b`,
+    `${NOT_FORWARD_PASSIVE}\\b(?:${REPORTING_VERB})\\b[^.]{0,80}?\\b(?:on|in)\\s+(?:${DATELINE_DATE_TOKEN}){0,3}${year}\\b`,
     "i"
   );
   if (attributionRegex.test(sentence)) {
+    rulesHit++;
+  }
+
+  // Rule 5 — reported setback.
+  // Fires when a claim is followed in the same sentence by a contrast reporting
+  // that it was delayed or cancelled (SETBACK_REGEX), i.e. the article already
+  // records what became of it ("was planned to enter service in 2011 but was
+  // delayed until October 2013"). The marker must come first: after "was delayed,
+  // but is scheduled for 2025" the claim is the live one. Only the semicolon clause
+  // the contrast answers is searched, so a setback to one item does not veto a
+  // claim about another.
+  const setback = SETBACK_REGEX.exec(sentence);
+  if (setback) {
+    const before = sentence.slice(0, setback.index).replace(/[;,\s]+$/, "");
+    const contrastedClause = before.slice(before.lastIndexOf(";") + 1);
+    if (findExpectationMarkers(contrastedClause).length > 0) {
+      rulesHit++;
+    }
+  }
+  // The same outcome told with the plan as an aside to it (ASIDE_PLAN_SETBACK_REGEX).
+  if (ASIDE_PLAN_SETBACK_REGEX.test(sentence)) {
     rulesHit++;
   }
 

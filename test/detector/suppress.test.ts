@@ -41,6 +41,12 @@ describe("suppression", () => {
     // ("plans to procure") must survive. The month slot must not match the filler word "the".
     expect(suppressionScore("In the 2008 budget, the Navy plans to procure 14 ships.", 2008)).toBe(0);
   });
+  it("suppresses hyphenated qualifier datelines (mid-2024)", () => {
+    expect(suppressionScore("By mid-2024, the first machine was scheduled to begin digging in 2025.", 2024)).toBeGreaterThan(0);
+    expect(suppressionScore("In mid-March 2019, the Army planned to downselect.", 2019)).toBeGreaterThan(0);
+    // Rule 4 shares the date token: a hyphenated date still attributes the statement.
+    expect(suppressionScore("The group said in mid-2022 that the rule will apply.", 2022)).toBeGreaterThan(0);
+  });
   it("only treats later/subsequently/ultimately as resolution when a resolution verb follows", () => {
     // Resolution narration — the claim was resolved nearby; suppress.
     expect(suppressionScore("The merger, later completed, was expected to close in 2018.", 2018)).toBeGreaterThan(0);
@@ -69,6 +75,53 @@ describe("suppression", () => {
     // No reporting/event verb precedes the target year — the forward "in 2019" is the claim,
     // not a dateline. ("signed" appears only AFTER the year, so the verb-then-date shape fails.)
     expect(suppressionScore("The radar will be delivered in 2019, years after the contract was signed.", 2019)).toBe(0);
+  });
+  it("does not read a forward passive (a verb that is itself the claim) as attribution", () => {
+    // "to be selected in 2018" / "will be awarded ... in August 2024" ARE the forward claim:
+    // the year is the target of the event, not the date of a past announcement.
+    expect(suppressionScore("A winner is planned to be selected in 2018 to build 204 vehicles.", 2018)).toBe(0);
+    expect(suppressionScore("The contracts were expected to be awarded in September 2013.", 2013)).toBe(0);
+    expect(suppressionScore("It was expected that the contract will be formally signed in August 2024.", 2024)).toBe(0);
+    // A completed passive still dates a past event.
+    expect(suppressionScore("The plan was approved in 2015 and will be funded by tolls.", 2015)).toBeGreaterThan(0);
+    // A past verb elsewhere in the sentence still attributes, even beside a forward passive.
+    expect(suppressionScore("Reuters reported in 2022 that the ship is to be ordered and will be large.", 2022)).toBeGreaterThan(0);
+  });
+  it("suppresses a claim the same sentence says was delayed or cancelled", () => {
+    expect(suppressionScore("Archer was planned to enter service in 2011 but was delayed until October 2013.", 2011)).toBeGreaterThan(0);
+    expect(suppressionScore("The prototype was expected to fly in 2015; however, delivery was delayed again until 2018.", 2015)).toBeGreaterThan(0);
+    expect(suppressionScore("The launch was scheduled for August 24, 2025, but was scrubbed shortly before liftoff.", 2025)).toBeGreaterThan(0);
+    expect(suppressionScore("The module was planned to be the SQS-62, but the Navy canceled it in 2022.", 2022)).toBeGreaterThan(0);
+    expect(suppressionScore("The first launch was initially scheduled for 2019 but faced multiple delays.", 2019)).toBeGreaterThan(0);
+  });
+  it("suppresses a plan stated as an aside to a clause that reports its delay or cancellation", () => {
+    expect(suppressionScore("Originally planned to open in 2018, the project was repeatedly delayed.", 2018)).toBeGreaterThan(0);
+    expect(suppressionScore("The first launch, originally scheduled for 2016, was delayed repeatedly.", 2016)).toBeGreaterThan(0);
+    expect(suppressionScore("Another mission, planned for 1979, was cancelled due to complexity.", 1979)).toBeGreaterThan(0);
+    expect(suppressionScore("Originally planned for late 2016, the first flight slipped many times.", 2016)).toBeGreaterThan(0);
+  });
+  it("does not suppress an aside plan whose main clause reports something else", () => {
+    // Starting work is not an outcome of the opening claim.
+    expect(suppressionScore("The line, expected to open in 2022, began construction with one crew.", 2022)).toBe(0);
+    expect(suppressionScore("The line, expected to open in 2022, could be delayed.", 2022)).toBe(0);
+    // A finite claim followed by a delay to something else.
+    expect(suppressionScore("The line is expected to open in 2022, the branch was delayed.", 2022)).toBe(0);
+  });
+  it("does not suppress a claim that is live after a delay, or only at risk of one", () => {
+    // The delay comes before the claim: the claim is the rescheduled, live date.
+    expect(suppressionScore("The launch was delayed, but is scheduled for May 2025.", 2025)).toBe(0);
+    // The delay is a possibility, not an outcome.
+    expect(suppressionScore("The line is expected to open in 2022, but could be delayed.", 2022)).toBe(0);
+    expect(suppressionScore("The line is expected to open in 2022, but no delays were reported.", 2022)).toBe(0);
+    // "moved to" counts only for a date.
+    expect(suppressionScore("The plant is expected to open in 2022, but its owner moved to Texas.", 2022)).toBe(0);
+    expect(suppressionScore("A sale was planned to close in 2021 but was moved to 2022.", 2021)).toBeGreaterThan(0);
+    // The setback belongs to a different semicolon clause than the claim.
+    expect(
+      suppressionScore("The line is expected to open in 2022; a branch was proposed as well, but was cancelled.", 2022)
+    ).toBe(0);
+    // No contrast: the delay is background to a claim still asserted.
+    expect(suppressionScore("The line is expected to open in 2022 after it was delayed by floods.", 2022)).toBe(0);
   });
   it("covers more speech verbs in attribution and schedule-change verbs in resolution", () => {
     // Rule 4: 'claimed/predicted' are reporting verbs (policy/biomedical prose).
