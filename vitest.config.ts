@@ -1,8 +1,14 @@
 // ABOUTME: Vitest configuration for unit and integration tests.
 // ABOUTME: Uses the Node environment so native modules (better-sqlite3) load correctly.
 import { defineConfig } from "vitest/config";
+import { fileURLToPath } from "node:url";
 
 export default defineConfig({
+  resolve: {
+    // Pages and components under src/app/** use the "@/*" → "./src/*" alias (matching tsconfig paths),
+    // so tests that render them need it too.
+    alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
+  },
   test: {
     environment: "node",
     setupFiles: ["./test/setup/pristine.ts"],
