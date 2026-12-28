@@ -2,3 +2,4 @@ node_modules/
 # Downloaded official copies of the CFR and derived intermediates; every file is re-fetchable with scripts/fetch-ecfr.ts.
 data/raw/
 data/work/
+!data/split.json
