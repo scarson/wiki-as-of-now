@@ -295,7 +295,7 @@ YOU MUST follow this debugging framework for any non-obvious issue — anything 
 **Three-layer memory pattern for load-bearing findings.** When a finding is important enough that a future session rediscovering the hard way would be costly, capture it in all three of the following layers:
 
 1. `docs/pitfalls/*.md` — the read-before-you-code checklist that travels with the repo. Prevents regressions at write-time because reviewers hit this file on the normal path.
-2. User-scoped memory (e.g., gstack learnings at `~/.gstack/projects/<slug>/learnings.jsonl`, or your agent framework's equivalent user-scoped store). Prevents regressions at session-restore time because future sessions auto-load recent learnings.
+2. User-scoped memory (e.g., your agent framework's user-scoped store). Prevents regressions at session-restore time because future sessions auto-load recent learnings.
 3. A per-phase or per-cycle report document at `docs/plans/<topic>/` or equivalent. Preserves chronology for retrospective analysis and auditable decision trails.
 
 Redundancy is the feature. Each layer has different durability and different access patterns: pitfalls live on the reviewer's path, user-scoped memory survives compaction, reports preserve time-ordered evidence. The marginal cost per finding is roughly 15 minutes; the return is three independent ways for a future session to rediscover the lesson. When in doubt about whether a finding clears the bar for all three, default to capturing it in pitfalls + user-scoped memory and skip the dedicated report only when the finding is a minor tactical detail.
@@ -436,40 +436,12 @@ exist yet. -->
 When the user's request matches an available skill, you MUST invoke it using the Skill tool as your FIRST action. Do NOT answer directly, do NOT use other tools first. The skill has specialized workflows that produce better results than ad-hoc answers.
 
 <!-- TODO: Key routing rules — trigger phrase → skill. If some workspace skills
-are intentionally NOT routed (e.g., gstack web-product skills in a CLI project),
+are intentionally NOT routed (e.g., web-product skills in a CLI project),
 list them with an explicit "invoke only if user explicitly asks" note.
 
 Starter shape:
 
 Key routing rules:
-- Bugs, errors, "why is this broken" → invoke investigate
-- Ship, deploy, push, create PR → invoke ship
-- Code review, check my diff → invoke review
-- Save progress, checkpoint, resume → invoke checkpoint
 - Writing implementation plans → invoke writing-plans-enhanced
 - Review a plan before committing → invoke plan-review-cycle
 -->
-
-## gstack (REQUIRED — global install)
-
-**Before doing ANY work, verify gstack is installed:**
-
-```bash
-test -d ~/.claude/skills/gstack/bin && echo "GSTACK_OK" || echo "GSTACK_MISSING"
-```
-
-If GSTACK_MISSING: STOP. Do not proceed. Tell the user:
-
-> gstack is required for all AI-assisted work in this repo.
-> Install it:
-> ```bash
-> git clone --depth 1 https://github.com/garrytan/gstack.git ~/.claude/skills/gstack
-> cd ~/.claude/skills/gstack && ./setup --team
-> ```
-> Then restart your AI coding tool.
-
-Do not skip skills, ignore gstack errors, or work around missing gstack.
-
-Using gstack skills: After install, skills like /qa, /ship, /review, /investigate,
-and /browse are available. Use /browse for all web browsing.
-Use ~/.claude/skills/gstack/... for gstack file paths (the global path).
