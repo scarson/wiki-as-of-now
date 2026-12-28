@@ -189,22 +189,22 @@ export async function fetchArticle(title: string, options: FetchArticleOptions =
   let body: MwResponse;
   try {
     body = (await res.json()) as MwResponse;
-  } catch {
-    if (res.ok) throw new WikimediaResponseError(`Wikimedia returned a non-JSON body (HTTP ${res.status})`);
-    throw httpStatusError("Wikimedia, with an unreadable body,", res.status);
+  } catch (e) {
+    if (!res.ok) throw httpStatusError("Wikimedia, with an unreadable body,", res.status);
+    // Only a parse failure says something about the body; any other error means it did not arrive whole.
+    if (!(e instanceof SyntaxError)) throw new WikimediaUnavailableError("The connection to Wikimedia was lost");
+    throw new WikimediaResponseError(`Wikimedia returned a non-JSON body (HTTP ${res.status})`);
   }
   // Captured at response-parse time (not by a downstream new Date()), so fetchedAt
   // describes the same moment as the snapshot it timestamps (spec §5 / R4-6).
   const fetchedAt = new Date().toISOString();
 
-  if (body.error) {
-    if (body.error.code === "maxlag") {
-      throw new WikimediaUnavailableError(`Wikimedia is lagging (maxlag): ${body.error.info ?? ""}`.trim());
-    }
-    throw new WikimediaResponseError(`Wikimedia API error: ${body.error.code ?? "unknown"}`);
+  if (body.error?.code === "maxlag") {
+    throw new WikimediaUnavailableError(`Wikimedia is lagging (maxlag): ${body.error.info ?? ""}`.trim());
   }
 
   if (!res.ok) throw httpStatusError("Wikimedia", res.status);
+  if (body.error) throw new WikimediaResponseError(`Wikimedia API error: ${body.error.code ?? "unknown"}`);
 
   const page = body.query?.pages?.[0];
   if (!page) {

@@ -217,6 +217,18 @@ describe("fetchArticle", () => {
     await expect(fetchArticle("Anything", { fetchFn: html.fetchFn })).rejects.toBeInstanceOf(WikimediaUnavailableError);
   });
 
+  it("treats 429 and 503 as retryable when the body carries an API error too", async () => {
+    for (const status of [429, 503]) {
+      const { fetchFn } = stubFetch({ error: { code: "ratelimited", info: "slow down" } }, { ok: false, status });
+      await expect(fetchArticle("Anything", { fetchFn })).rejects.toBeInstanceOf(WikimediaUnavailableError);
+    }
+  });
+
+  it("throws the retryable WikimediaUnavailableError when the connection drops while the body is read", async () => {
+    const fetchFn = async () => ({ ok: true, status: 200, json: async () => { throw new TypeError("terminated"); } });
+    await expect(fetchArticle("Anything", { fetchFn })).rejects.toBeInstanceOf(WikimediaUnavailableError);
+  });
+
   it("throws the retryable WikimediaUnavailableError when the request itself fails", async () => {
     const fetchFn = async () => { throw new TypeError("fetch failed"); };
     await expect(fetchArticle("Anything", { fetchFn })).rejects.toBeInstanceOf(WikimediaUnavailableError);
@@ -236,8 +248,7 @@ describe("fetchArticle", () => {
   // Additional coverage — API error with no `code` field: `body.error.code ?? "unknown"` branch.
   it("throws WikimediaResponseError on an API error with no code field (code ?? 'unknown' branch)", async () => {
     const { fetchFn } = stubFetch(
-      { error: { info: "something went wrong" } }, // no `code` key
-      { ok: false, status: 500 }
+      { error: { info: "something went wrong" } } // no `code` key
     );
     const err = await fetchArticle("Artemis program", { fetchFn }).catch(e => e);
     expect(err).toBeInstanceOf(WikimediaResponseError);
