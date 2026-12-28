@@ -45,12 +45,10 @@ const ANNOUNCEMENT = /\b(?:announced|revealed|confirmed|proposed|unveiled|approv
 const ANNOUNCEMENT_FRAME =
   /^\W*(?:(?:Then|Later|However|Subsequently|Also),? )?(?:On|In|By|During|At)\b[^;]*\b(?:announced|revealed|confirmed|unveiled|approved|agreed|decided|signed|stated|said|reported|warned|told|declared|predicted|published)\b/i;
 /** "X announced that it will…" reports what was said, not what is so. */
-const REPORTED_SPEECH = /(?<!\b(?:has|have) (?:\w+ )?)\b(?:announced|revealed|confirmed|stated|said|reported|declared|predicted|estimated|promised|pledged|indicated|claimed)\b(?! by\b)[^;]{0,140}$/i;
-/** Main verbs that leave the work still going on, so a trailing "scheduled for completion in …" is still open. */
-const WORK_STARTED = /\b(?:began|begun|started|commenced|broke ground|under construction|underway|under way)\b/i;
+const REPORTED_SPEECH = /(?<!\b(?:has|have) (?:\w+ )?)\b(?:announced|revealed|confirmed|stated|said|reported|declared|predicted|estimated|promised|pledged|indicated|claimed|notified|informed|told)\b(?! by\b)[^;]{0,140}$/i;
 const PRESENT_VERB = /\b(?:is|are|am|has|have|will|currently|now|being|includes?|operates?|plans?)\b/i;
 const PAST_VERB =
-  /\b(?:was|would|were|had|did|began|announced|signed|recorded|released|made|became|returned|introduced|won|said|stated|approved|started|received|acquired|\w{3,}ed)\b/i;
+  /\b(?:was|would|were|had|did|came|took|went|began|announced|signed|recorded|released|made|became|returned|introduced|won|said|stated|approved|started|received|acquired|\w{3,}ed)\b/i;
 
 /**
  * Quotations are someone's words at the time and quoted titles are names: blank both, keeping offsets.
@@ -70,7 +68,13 @@ function isBackground(text: string, d: CalendarDate, cues: Cue[]): boolean {
   if (/\b(?:since|after|following|despite|did in|style of|dated|as (?:it|they|he|she) did in|than in|like in|prior to|earlier in|back in|unlike in)\s+(?:the\s+)?(?:\w+\s+){0,2}$/i.test(before)) return true;
   const openParen = text.lastIndexOf("(", d.start);
   if (openParen >= 0 && text.indexOf(")", openParen) > d.start && !cues.some((c) => c.start > openParen && c.start < d.stop + 40)) return true;
+  // "…, and in 2019 the top level was renovated": the date opens a clause told in the past.
+  if (/(?:^|[,.;)]\s+|\b(?:and|so|but)\s+)(?:in|on|by|during)\s+$/i.test(before) && /^,?\s[^,;.]{0,60}?\b(?:was|were|had|did|remained|continued|began|became|took|came|won|made|opened)\b/i.test(text.slice(d.stop)) && !cues.some((c) => c.start >= d.stop && c.start < d.stop + 60)) return true;
   if (cues.some((c) => c.at <= d.start)) {
+    if (/\b(?:began|took place|became|came|went|fell|rose|grew)\s+(?:in|on|by|during|around)\s+(?:the\s+)?$/i.test(before)) return true;
+    const nearest = cues.filter((c) => c.at <= d.start).pop() as Cue;
+    // "The rest (except the shop, which will become a depot) was torn down in 2011."
+    if (nearest.tense !== "past" && /\b(?:was|were|had|did)\b/i.test(text.slice(nearest.at, d.start))) return true;
     // After the plan is mentioned, a finished event keeps its own date: ", which opened in 2025", "following the sale in 2016".
     if (/(?:,|\b(?:which|that|who|was|were|had|has|have|also|first|and))\s+(?:\w+ly\s+)?(?!schedul|expect|plann|slat|anticipat|project|intend|hoped|target|propos|estimat)(?:\w{2,}ed|built|begun|began|won|held|took|became|left|sold|came)\s+(?:\w+\s+){0,3}(?:in|on|by|during|from|between|around|until|at)\s+(?:the\s+)?$/i.test(before) && !/\bbe\s+(?:\w+ly\s+)?\w+ed\s+(?:\w+\s+){0,3}(?:in|on|by|during|from|between|around|until|at)\s+(?:the\s+)?$/i.test(before)) return true;
     return /\b(?:following|after|since|despite|because of|owing to|unlike|based on)\s+[^,;]{1,55}\s(?:in|on|of)\s+(?:the\s+)?$/i.test(before);
@@ -123,11 +127,11 @@ function findCues(s: string): Cue[] {
   }
   for (const m of s.matchAll(/(\S+)\s+(?:(?:also|now|still|currently|ultimately|\w+ly)\s+)*(plans|aims|intends|hopes|plan|aim|intend|hope)\s+(to|on)\b/g)) {
     const prev = m[1].toLowerCase();
-    if (/^(?:with|the|of|his|her|their|its|a|announced|announcing|initial|any|no|but|to|on|had|were|for|offensive|have|made|complicates|opposition|early|reported|revealed|whose|previous|future|new|under|and|ambitious|development|expansion|similar|earlier|original|further|government|military|unveiled|detailed|several|two|long-term|has|has|about|scrapped|cancelled|abandoned|by|in|,|project|construction|master|presented|outlined|released|submitted|filed|approved|drew|drawn|building|business|expansion|restructuring|marketing|flight|these|those|some|all|more|such|or)$/.test(prev) || /['’]s?$/.test(prev)) continue;
+    if (/^(?:with|the|of|his|her|their|its|a|announced|announcing|initial|any|no|but|to|on|had|were|for|offensive|have|made|complicates|opposition|early|reported|revealed|whose|previous|future|new|under|and|ambitious|development|expansion|similar|earlier|original|further|government|military|unveiled|detailed|several|two|long-term|has|has|about|scrapped|cancelled|abandoned|opposing|opposed|supporting|supported|backing|backed|by|in|,|project|construction|master|presented|outlined|released|submitted|filed|approved|drew|drawn|building|business|expansion|restructuring|marketing|flight|these|those|some|all|more|such|or)$/.test(prev) || /['’]s?$|[\d,)]$/.test(prev)) continue;
     if (/^(?:plan|aim|intend|hope)$/.test(m[2]) && !/^(?:they|we|i|\w+s)$/.test(prev)) continue;
     out.push({ tense: /^plans?$/.test(m[2]) ? "present" : "aspiration", text: `${m[2]} ${m[3]}`, start: m.index + m[1].length + 1, at: m.index + m[0].length });
   }
-  for (const m of s.matchAll(/\b(\w+)\s+(?:(?:also|had|originally|initially|\w+ly)\s+)*(planned|expected|hoped|intended|aimed)\s+to\b/g)) {
+  for (const m of s.matchAll(/\b(\w+)\s+(?:(?:also|had|originally|initially|\w+ly)\s+)*(planned|expected|hoped|intended|aimed)\s+(?:to|on)\b/g)) {
     if (!/^(?:was|were|is|are|been|be|now|being)$/i.test(m[1])) out.push({ tense: "past", text: `${m[2]} to`, start: m.index, at: m.index + m[0].length });
   }
   for (const m of s.matchAll(/\b(?:(?:with|and|its|the)\s+)?(?:\w+\s+)?(?:completion|opening|launch|release|delivery|construction|service)\s+(?:is\s+)?(expected|planned|scheduled|anticipated|slated|due|targeted)\s+(?:in|by|for|on|around|during|at)\b/gi)) {
@@ -188,7 +192,7 @@ export function findOverduePlan(sentence: string, today: string): PlanFinding | 
       const before = text.slice(0, c.start);
       // With no main verb before the cue, the verb after it sets the tense: "a march scheduled for June, he called…".
       const main = PRESENT_VERB.test(before) ? before : before + text.slice(governing.stop);
-      if (governing.year >= 2000 && (WORK_STARTED.test(before) || !PAST_VERB.test(main))) {
+      if (governing.year >= 2000 && PRESENT_VERB.test(before) && !PAST_VERB.test(main)) {
         return { tense: "open", cue: c.text, date: governing, rule: "bare" };
       }
       past ??= { tense: "past", cue: c.text, date: governing, rule: "bare-past" };

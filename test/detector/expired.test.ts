@@ -17,7 +17,6 @@ describe("overdue plans still written as the future", () => {
     "The company plans to launch the service in late 2022.",
     "The road is due to open in 2017.",
     "In 2018, the arena will host the finals.",
-    "Work began in October 2023 on flood defences, scheduled for completion in autumn 2025.",
     "It is currently under construction, with completion expected in 2020.",
     "It will be available on Channel 114 as of 18 October 2021.",
     "An upcoming fourth series will premiere in February 2025.",
@@ -46,7 +45,24 @@ describe("overdue plans still written as the future", () => {
     "He will adapt the screenplay following the successful 2017 revival in London.",
     "The scheduled 22 January 2007 elections were marred by controversy.",
     "The label will be the main one following the closures of two others in 2016.",
+    "In 2013, plans to build further units were suspended while funds will be sought.",
+    "In October 2017, plans to renew the site were given funding to develop the project.",
+    "This format was used at the 2014 Youth Games and will feature in the championships, which were held in 2015.",
+    "A medical centre will occupy the rest of the space, and in 2019 the top level was renovated.",
+    "The remainder of the campus (except the shop, which will become a depot) was torn down in 2011.",
+    "The final engine was delivered in 2019 and production will wind down.",
+    "The plan will be supported by loans, a part of which was disbursed to the state on 3 August 2021.",
+    "This railway is planned to connect the mine to the port and construction began in mid-2020.",
+    "The feeders will be placed along the route, but the state hampered the project so by 2020 the return remained on paper.",
+    "Some 60 members signed a motion opposing plans to set up a commission in May 2008.",
   ])("does not list: %s", (s) => expect(kind(s)).toBeNull());
+
+  it.each([
+    "The deal was signed in 2015, and the line will open in 2019.",
+    "Both were last contested in 2008 and will return in 2020.",
+    "He was a member of the council from 2013 to 2017 and will remain in this role until 2021.",
+    "The line was first projected to be complete by 2021; it is now planned to be fully operational by the end of 2025.",
+  ])("still lists a plan told after its background: %s", (s) => expect(kind(s)).toBe("overdue_plan"));
 
   it("leaves out year chronicles, which narrate the past in the future tense", () => {
     expect(kind("On May 26, 2004 his son will repeat the feat.", { title: "1980 in sports" })).toBeNull();
@@ -64,6 +80,18 @@ it("an open plan is settled when the next sentence says it happened", () => {
   expect(kind("The station will open in 2019.", { next: "It has two platforms." })).toBe("overdue_plan");
 });
 
+describe("future wording that is often told as history", () => {
+  it("keeps plans from before 2010, and very long sentences, apart", () => {
+    expect(kind("The station will open in 2007.")).toBe("past_plan");
+    expect(kind(`The station will open in 2019, ${"and trains call there on every working day ".repeat(4)}.`)).toBe("past_plan");
+  });
+  it("keeps a plan apart when the next sentence tells the same story in the past", () => {
+    const next = "The Westfield extension was approved by the council.";
+    expect(kind("The Westfield extension will open in 2019.", { next })).toBe("past_plan");
+    expect(kind("The Westfield extension will open in 2019.", { next: "It has two platforms." })).toBe("overdue_plan");
+  });
+});
+
 describe("past-tense plans with no outcome", () => {
   it.each([
     "The club announced that the stadium will be completed by 2013.",
@@ -72,6 +100,11 @@ describe("past-tense plans with no outcome", () => {
     "Scheduled to be released on June 11, 2021, the film began production in Merritt in 2020.",
     "In a letter protesting a march scheduled for 3 June 2007, he called it an outrage.",
     "On 13 May 2025 the team announced a project that will enhance the dressing room.",
+    "On June 14, 2006, the airline notified the Department that it will continue its service until October 2006.",
+    "In 2009 it was sold to a studio, which planned on launching an animated series in late 2015.",
+    "The riding came into effect upon the call of the election, scheduled for October 19, 2015.",
+    "The book, co-written with his son, scheduled for publication in 2011.",
+    "Work began in October 2023 on flood defences, scheduled for completion in autumn 2025.",
     "The hotel was planned to open in 2019.",
     "The line was expected to be completed by 2016.",
   ])("marks separately: %s", (s) => expect(kind(s)).toBe("past_plan"));
@@ -87,9 +120,9 @@ describe("dated statements", () => {
     "The town has a population of 5,000 as of 2016.",
     "As of the 2011 census, the village had 1,204 residents.",
     "As of the end of March 2018, it operates 40 stores.",
-    "As of October 2001, the game had been downloaded a million times.",
     "Annual production exceeds 72 million litres as of 2017.",
     "As of 2016, 600 cities in Iran had access to 3G networks.",
+    "As of 2010, the population density was 31 people per km2.",
     "As of 2012, it was the fifth-poorest county in Virginia.",
   ])("lists: %s", (s) => expect(kind(s)).toBe("dated_statement"));
 
@@ -108,10 +141,45 @@ describe("dated statements", () => {
     "As of 2009, the two singers have reconciled.",
     "As of 2015, the extension is still under construction.",
     "As of March 2014, the mayor is John Doe.",
+    "As of October 2001, the game had been downloaded a million times.",
+    "The song has sold 49,000 copies in the United States as of July 2016.",
+    "As of 2016, it covered an area of 2.66 ha.",
+    "The village has an area, as of 2009, of 2.67 km2.",
+    "As of 2020, the genus contains 14 species.",
+    "As of 2010, the state is divided into 12 districts.",
+    "As of 2019, the commune has 9 villages.",
+    "As of October 2014, the bill has 58 cosponsors.",
+    "As of 2016, New York has one of the largest mounted units, with 55 horses.",
+    "As of 2017, the trail runs for about 120 miles.",
+    "As of 2020, the town has a total area of 2.52 sqmi, all land.",
+    "As of November 2016, all 103 of the trains have been withdrawn.",
+    "He (born 28 March 1995) is a sprinter who as of 5 April 2017 represents Exampleland.",
+    "As of 2014 it is co-educational, after being a boys-only school for 117 years.",
+    "As of 2020, the bypass is being expanded to four lanes with a speed limit of 110 km per hour.",
+    "The 23 game hitting streak still stands, as of 2019, as a team record.",
   ])("keeps softer statuses, which may still hold, in their own group: %s", (s) => expect(kind(s)).toBe("dated_status"));
 
   it("does not treat the last figure for something that has ended as out of date", () => {
     expect(kind("As of 2011, the party had 340 members.", { subject: "Defunct political party Example was a political party in Spain." })).not.toBe("dated_statement");
+  });
+
+  it("does not expect new figures for a species or a single work", () => {
+    const s = "As of 2015, about 40 cases have been reported.";
+    expect(kind(s, { subject: "Species of beetle." })).toBe("dated_status");
+    expect(kind(s, { subject: "2004 studio album by Example." })).toBe("dated_status");
+    expect(kind(s, { subject: "Town in Norway." })).toBe("dated_statement");
+  });
+
+  it("treats figures in an article about one past year as part of that year", () => {
+    const s = "As of 20 January 2017, foreign-exchange reserves have reached 361 billion dollars.";
+    expect(kind(s, { title: "2017 Union budget of India" })).toBe("dated_status");
+    expect(kind(s, { title: "Economy of India" })).toBe("dated_statement");
+  });
+
+  it("knows which countries have held no census since the one quoted", () => {
+    const s = "As of the 2001 census, the village had 1,204 residents.";
+    expect(kind(s, { subject: "Village in Volyn Oblast, Ukraine" })).toBeNull();
+    expect(kind(s, { subject: "Village in Bihar, India" })).toBe("dated_statement");
   });
 
   it("waits five years before calling a figure out of date, and three before mentioning it at all", () => {
@@ -133,6 +201,9 @@ describe("dated statements", () => {
     const s = "As of the 2011 census, the village had 1,204 residents.";
     expect(kind(s, { subject: "Village in Bihar, India" })).toBeNull();
     expect(kind(s, { subject: "Village in Poland" })).toBe("dated_statement");
+    expect(kind("As of 2011, it had a population of 673, in 96 households.", { subject: "Village in Uttar Pradesh, India" })).toBeNull();
+    expect(kind("As of 2011, it had 2 primary schools and no healthcare facilities.", { subject: "Village in Uttar Pradesh, India" })).toBeNull();
+    expect(kind("As of 2011, the company has 340 employees.", { subject: "Indian software company" })).toBe("dated_statement");
   });
 
   it("is superseded by a later dated statement beside it", () => {

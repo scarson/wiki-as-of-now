@@ -8,7 +8,7 @@ import { findOverduePlan } from "./plans";
  * overdue_plan    — still written as the future, though its date has passed.
  * dated_statement — an "as of <date>" figure or numbered rank that has had years to change.
  * dated_status    — any other "as of <date>" statement: old, but it may still hold.
- * past_plan       — written as a past plan, with no word on what happened.
+ * past_plan       — a past plan with no word on what happened, or future wording that is often told as history.
  */
 export type ExpiredKind = "overdue_plan" | "dated_statement" | "dated_status" | "past_plan";
 
@@ -48,10 +48,27 @@ const OUTCOME =
 const SETTLED_NEXT =
   /^(?:It|This|They|These|The \w+(?: \w+)?|However,?(?: \w+){1,4}|But \w+|Later,? \w+|In .{3,25}, (?:it|the \w+)|On .{3,25}, (?:it|the \w+)) (?:was |were |had been |has been |has |have |finally |officially |later |eventually |ultimately |subsequently )*(?:opened|completed|released|launched|cancel+ed|postponed|delayed|abandoned|scrapped|shelved|finished|premiered|held|took place|failed|began|started|entered service|rescheduled|suspended|fell through|pushed back|blocked|inaugurated|did not|never)\b/;
 
+/** Before this year, "will" is mostly a story told in the narrative future. */
+const EARLIEST_OPEN_YEAR = 2010;
+const LONG_SENTENCE_WORDS = 30;
+const longWords = (s: string) => new Set(s.toLowerCase().match(/[a-z]{5,}/g) ?? []);
+
+/** Why an open plan may be history rather than neglect; null when nothing suggests it. */
+function doubt(c: SentenceContext, year: number, rule: string): string | null {
+  if (year < EARLIEST_OPEN_YEAR) return "old";
+  if (rule.startsWith("will") && c.text.split(/\s+/).length >= LONG_SENTENCE_WORDS) return "long";
+  const told = /\b(?:was|were|opened|began|won|\w{3,}ed)\b/.test(c.next) && !/\b(?:will|expected|scheduled)\b/.test(c.next);
+  if (told) {
+    const own = longWords(c.text);
+    if ([...longWords(c.next)].filter((w) => own.has(w)).length >= 2) return "told";
+  }
+  return null;
+}
+
 export function classifySentence(c: SentenceContext, today: string): ExpiredClaim | null {
   if (FICTION.test(c.heading) || NAME_LISTS.test(c.heading)) return null;
 
-  const snapshot = findDatedStatement(c.text, c.heading, today, [c.previous, c.next], c.subject ?? "");
+  const snapshot = findDatedStatement(c.text, c.heading, today, [c.previous, c.next], c.subject ?? "", c.title ?? "");
   if (snapshot) {
     const { date } = snapshot;
     return { kind: snapshot.changing ? "dated_statement" : "dated_status", cue: snapshot.cue, date: c.text.slice(date.start, date.stop), due: date.end, year: date.year, rule: snapshot.rule };
@@ -65,12 +82,13 @@ export function classifySentence(c: SentenceContext, today: string): ExpiredClai
   if (plan.tense === "open" && SETTLED_NEXT.test(c.next) && findDates(c.next).every((d) => hasPassed(d, today))) return null;
   if (plan.tense === "past" && OUTCOME.test(c.next) && findDates(c.next).some((d) => d.end >= plan.date.end || hasPassed(d, today))) return null;
   const { date } = plan;
+  const doubtful = plan.tense === "open" ? doubt(c, date.year, plan.rule) : null;
   return {
-    kind: plan.tense === "open" ? "overdue_plan" : "past_plan",
+    kind: plan.tense === "open" && !doubtful ? "overdue_plan" : "past_plan",
     cue: plan.cue,
     date: c.text.slice(date.start, date.stop),
     due: date.end,
     year: date.year,
-    rule: plan.rule,
+    rule: doubtful ? `${plan.rule}-${doubtful}` : plan.rule,
   };
 }

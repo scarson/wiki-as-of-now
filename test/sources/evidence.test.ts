@@ -12,6 +12,9 @@ describe("evidenceScore", () => {
   it("ignores sentences with nothing dated from the due year on", () => {
     expect(evidenceScore(claim, "The extension to Westfield was approved in 2014.")).toBe(0);
   });
+  it("can ask for dates after the due year, so an old figure is not answered by itself", () => {
+    expect(evidenceScore(claim, "The extension to Westfield was surveyed in 2019.", undefined, 2020)).toBe(0);
+  });
   it("does not count the article's title words, which every sentence about it shares", () => {
     expect(evidenceScore(claim, "The Example Tramway carried two million riders in 2022.")).toBe(0);
   });

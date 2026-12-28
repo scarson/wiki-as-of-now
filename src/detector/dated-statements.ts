@@ -25,13 +25,29 @@ const EFFECTIVE_EVENT =
 const NARRATIVE_HEADING = /\b(?:history|career|life|development|background|legacy|reception|aftermath|incidents?|accidents|controvers\w+|death|war|campaign|releases?|production|origins?|construction)\b|\b(?:19|20)\d\d\b/i;
 const HISTORICAL_HEADING = /\b(?:former|defunct|past|historical|(?:19|20)\d\d(?:\s*[–-]\s*(?:(?:19|20)?\d\d|present))?(?:s| census| season)?$|world war|timeline|chronology)\b|\b(?:19|20)\d\d\s*[–-]\s*(?:19|20)\d\d/i;
 
+/** Figures that rarely move or are seldom counted again: areas, subdivisions, known species, a work's sales. */
+const LASTING =
+  /\b(?:km2|km²|hectares?|ha|acres?|square (?:miles?|kilomet(?:er|re)s?)|sqmi)\b|\ball\b[^.;]{0,50}\b(?:have|had|has) (?:now )?been\b|\b(?:species|subspecies|genera|genomes?|papers)\b|\b(?:sold|copies|gross(?:ed)?|downloads?|downloaded|streams|streamed|views)\b|\b(?:consist(?:s|ed|ing)? of|compris(?:es?|ed|ing)|divided (?:in)?to|subdivided|cosponsors)\b|\b(?:has|had|have|contains?|contained|includes?|included|are|were)\s+(?:\w+\s+){0,2}\d+\s+(?:\w+\s+){0,2}(?:villages|hamlets|districts|sub-?districts|municipalities|wards|barangays|parishes|townships|communes|counties|phums)\b/i;
+/** Superlatives and lengths hold for longer than the figure quoted beside them. */
+const SLOW_TO_CHANGE = /\b(?:largest|biggest|most|highest|longest|oldest|tallest|only|first|last|height|tall|length|long|depth|elevation|metres|meters|feet|miles|km|villages|municipalit(?:y|ies)|districts|provinces|states|wards|barangays|counties)\b/i;
+/** Species, substances and single creative works are seldom counted again. */
+const SELDOM_RECOUNTED = /\b(?:album|song|single|film|novel|book|video game|series|EP|species|genus|gene|protein|enzyme|chemical|virus|drug|disease)\b/i;
+const PEOPLE_COUNT = /\b(?:population|inhabitants|residents|people|households|density)\b/i;
+/** "2017 Union budget", "1990–91 Wildcats season": every figure belongs to that year. */
+const YEAR_TITLE = /\b(?:1[89]|20)\d\d\b/;
+
 /** Census rounds run about every ten years, so a figure from the current round is still the newest there is. */
 const CURRENT_CENSUS_ROUND = 2020;
 const INDIA =
   /\b(?:Indian?|Andhra Pradesh|Arunachal Pradesh|Assam|Bihar|Chhattisgarh|Goa|Gujarat|Haryana|Himachal Pradesh|Jharkhand|Karnataka|Kerala|Madhya Pradesh|Maharashtra|Manipur|Meghalaya|Mizoram|Nagaland|Odisha|Orissa|Punjab|Rajasthan|Sikkim|Tamil Nadu|Telangana|Tripura|Uttar Pradesh|Uttarakhand|West Bengal|Kashmir)\b/;
-const isNewestCensus = (text: string, subject: string, year: number) =>
-  (/\bcensus\b/i.test(text) || (/\b(?:population|inhabitants|residents|households)\b/i.test(text) && (year === CURRENT_CENSUS_ROUND || year === CURRENT_CENSUS_ROUND + 1))) &&
-  (year >= CURRENT_CENSUS_ROUND || (year === 2011 && INDIA.test(`${subject} ${text}`)));
+/** Places with no census since the year given. */
+const LAST_CENSUS: [place: RegExp, year: number][] = [[INDIA, 2011], [/\bUkrain(?:e|ian)\b/, 2001], [/\bBosnia\b/, 2013]];
+const CENSUS_TOPIC = /\b(?:census|population|populous|inhabitants|residents|households|houses|families|literacy|literate|sex ratio|scheduled (?:castes?|tribes?)|castes?|males|females|(?:primary|secondary|elementary) schools?|speakers|density|people)\b/i;
+function isNewestCensus(text: string, subject: string, year: number): boolean {
+  if (/\bcensus\b/i.test(text) && year >= CURRENT_CENSUS_ROUND) return true;
+  if (/\b(?:population|inhabitants|residents|households)\b/i.test(text) && (year === CURRENT_CENSUS_ROUND || year === CURRENT_CENSUS_ROUND + 1)) return true;
+  return CENSUS_TOPIC.test(text) && LAST_CENSUS.some(([place, last]) => year === last && place.test(`${subject} ${text}`));
+}
 
 const WITHOUT_YEARS = /\b(?:19|20)\d\d(?:\s*[–/-]\s*\d{2,4})?\b/g;
 const NUMBER = String.raw`(?:\d[\d,.]*|dozens?|hundreds?|thousands?|millions?|billions?|half|a quarter|a third)`;
@@ -42,6 +58,9 @@ const QUANTITY = new RegExp(
 );
 const NUMBERED_RANK = /\brank(?:s|ed|ing)?\b[^.;]{0,40}\d|\b(?:second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|\d+(?:st|nd|rd|th))[- ](?:largest|most|highest|biggest|poorest|richest|busiest|oldest|tallest|longest)\b/i;
 const UNFINISHED = /\b(?:under (?:construction|development|renovation|review|way)|underway|in (?:progress|development|production|talks)|not yet|yet to|still|ongoing|pending|planned|planning|proposed|awaiting|incomplete|unfinished|unreleased|remains? (?:un\w+|in|closed|open|vacant)|being \w+ed|(?:is|are|was|were) \w+ing)\b/i;
+/** Work still going on outweighs any figure in the same sentence. */
+const IN_HAND = /\b(?:under construction|being \w+ed|(?:is|are) (?:planned|proposed)|still stands?)\b/i;
+const DURATION = /\b\d+\s+(?:years?|months?|weeks?|days?|hours?|minutes?)\b/gi;
 const POST_HOLDER = /\b(?:mayor|president|chair(?:man|woman|person)?|CEO|chief \w+|director|head coach|coach|manager|captain|principal|chancellor|governor|minister|leader|owner|owned by|headed by|led by|editor|presenters?|hosts?|champions?|sponsor|anchors?|commander|superintendent|plays? (?:in|for)|compet(?:es?|ing) in)\b/i;
 /** "$18 as of 2016" restates an old price in later money. */
 const INFLATION = /\binflation\b|\bequivalent to\b|[$£€]\s?[,)]/i;
@@ -80,7 +99,7 @@ function givesNewerValue(text: string, neighbour: string, date: CalendarDate): b
 export const isRecentSnapshot = (sentence: string, today: string) =>
   snapshotDates(sentence).some((s) => s.date.end >= isoYearsAgo(today, MIN_AGE_YEARS));
 
-export function findDatedStatement(sentence: string, heading: string, today: string, neighbours: string[] = [], subject = ""): DatedStatement | null {
+export function findDatedStatement(sentence: string, heading: string, today: string, neighbours: string[] = [], subject = "", title = ""): DatedStatement | null {
   const snapshots = snapshotDates(sentence);
   if (snapshots.length === 0) return null;
   const newest = snapshots.reduce((a, b) => (b.date.end > a.date.end ? b : a));
@@ -95,10 +114,12 @@ export function findDatedStatement(sentence: string, heading: string, today: str
   const lastHeading = heading.split(" / ").pop() ?? "";
   if (HISTORICAL_HEADING.test(lastHeading)) return null;
   if (neighbours.some((n) => isRecentSnapshot(n, today) || givesNewerValue(text, n, date))) return null;
-  const body = text.replace(WITHOUT_YEARS, " ");
-  const sort = QUANTITY.test(body) ? "figure" : UNFINISHED.test(body) ? "unfinished" : POST_HOLDER.test(body) ? "holder" : NUMBERED_RANK.test(body) ? "rank" : "status";
-  const ended = hasEnded(subject);
+  const undated = findDates(text).reduce((t, d) => t.slice(0, d.start) + " ".repeat(d.stop - d.start) + t.slice(d.stop), text);
+  const body = undated.replace(WITHOUT_YEARS, " ").replace(DURATION, " ");
+  const sort = IN_HAND.test(body) ? "unfinished" : QUANTITY.test(body) ? "figure" : UNFINISHED.test(body) ? "unfinished" : POST_HOLDER.test(body) ? "holder" : NUMBERED_RANK.test(body) ? "rank" : "status";
+  const ended = hasEnded(subject) || YEAR_TITLE.test(title);
+  const lasting = sort === "figure" && !PEOPLE_COUNT.test(body) && (LASTING.test(body) || SLOW_TO_CHANGE.test(body) || SELDOM_RECOUNTED.test(subject.slice(0, 120)) || !/\d/.test(body));
   const settled = date.end < isoYearsAgo(today, SETTLED_AGE_YEARS);
   const narrated = NARRATIVE_HEADING.test(heading);
-  return { cue, date, changing: (sort === "figure" || sort === "rank") && !ended && settled && !narrated, rule: narrated ? `${sort}-narrated` : ended ? `${sort}-ended` : settled ? sort : `${sort}-recent` };
+  return { cue, date, changing: (sort === "figure" || sort === "rank") && !ended && settled && !narrated && !lasting, rule: narrated ? `${sort}-narrated` : ended ? `${sort}-ended` : !settled ? `${sort}-recent` : lasting ? `${sort}-lasting` : sort };
 }

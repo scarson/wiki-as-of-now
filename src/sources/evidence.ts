@@ -22,11 +22,11 @@ export function prepareClaim(c: { title: string; sentence: string; due: string }
   return { dueYear: Number(c.due.slice(0, 4)), terms: new Set([...stems(c.sentence)].filter((t) => !title.has(t))) };
 }
 
-/** Claim terms shared with a sentence that carries a date from the due year on; 0 when none is. */
-export function evidenceScore(claim: PreparedClaim, sentence: string, sentenceStems: Set<string> = stems(sentence)): number {
+/** Claim terms shared with a sentence that carries a date from `fromYear` on (the due year, by default); 0 when none is. */
+export function evidenceScore(claim: PreparedClaim, sentence: string, sentenceStems: Set<string> = stems(sentence), fromYear = claim.dueYear): number {
   let shared = 0;
   for (const t of claim.terms) if (sentenceStems.has(t)) shared++;
-  if (shared === 0 || !findDates(sentence).some((d) => d.year >= claim.dueYear)) return 0;
+  if (shared === 0 || !findDates(sentence).some((d) => d.year >= fromYear)) return 0;
   return shared;
 }
 

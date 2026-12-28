@@ -15,7 +15,7 @@
   <nav aria-label="Views">
     <a href="#list">The list</a>
     <a href="#status">Where this stands</a>
-    <a href="#decisions">Decisions for Sam</a>
+    <a href="#decisions">Needed from Sam</a>
   </nav>
 </header>
 
@@ -42,7 +42,7 @@
       <legend>Show</legend>
       <label for="kind-0"><input type="checkbox" id="kind-0" checked> Still written as future</label>
       <label for="kind-1"><input type="checkbox" id="kind-1" checked> “As of” an old date</label>
-      <label for="kind-2"><input type="checkbox" id="kind-2"> Past plan, no outcome</label>
+      <label for="kind-2"><input type="checkbox" id="kind-2"> Past or unclear plan</label>
       <label for="kind-3"><input type="checkbox" id="kind-3"> Old, may still hold</label>
       <label for="sourced"><input type="checkbox" id="sourced"> Only with a checked source</label>
     </fieldset>
@@ -75,8 +75,8 @@
 </section>
 
 <section id="view-decisions" class="band prose" hidden>
-  <h2>Decisions for Sam</h2>
-  <p>Two choices are yours. Work goes on with the cautious default until you answer in the chat.</p>
+  <h2>What I need from Sam</h2>
+  <p>Two decisions and one permission are yours. Work goes on with the cautious default until you answer in the chat.</p>
   <article>
     <h3>May AI agents label example sentences that the rule-writers then learn from?</h3>
     <p><strong>In force now: no.</strong> Agents only score the list. The rules are written by hand, and the people or agents writing them see the scores, not the labelled sentences.</p>
@@ -86,6 +86,11 @@
     <h3>Do past-tense plans with no outcome count as out of date?</h3>
     <p><strong>In force now: no.</strong> A sentence such as “was planned to open in 2019” is true but unfinished. These are a separate group, off by default, and not part of the 9-in-10 figure.</p>
     <p>Yes would put them in the main list and in the figure. <span id="past-count"></span></p>
+  </article>
+  <article>
+    <h3>May the source checker open live web pages?</h3>
+    <p><strong>In force now: no.</strong> The machine doing this work can reach only a short list of sites, so quotes are checked against copies in Common Crawl, a public web archive. In a first trial it held a copy of about one candidate page in four.</p>
+    <p>Yes means allowing full internet access for this cloud environment. Many more sentences would then get a checked source. The checker only reads pages, and treats what they say as untrusted.</p>
   </article>
 </section>
 </main>

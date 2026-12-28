@@ -17,7 +17,7 @@
   const day = (n) => { const s = String(n).replaceAll("-", ""); return `${+s.slice(6, 8)} ${MONTHS[+s.slice(4, 6) - 1]} ${s.slice(0, 4)}`; };
   const fold = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const PAGE = 40, PER_ARTICLE = 3, SHARDS_PER_SEARCH = 4;
-  const KIND = ["Still written as future", "Old “as of” value", "Past plan, no outcome", "Old, may still hold"];
+  const KIND = ["Still written as future", "Old “as of” value", "Past or unclear plan", "Old, may still hold"];
   // Count tables are indexed by kind, plus HUMAN for human-only articles, plus SOURCED for a checked source.
   const HUMAN = 4, SOURCED = 8;
   // Field positions in the packed rows, as written by build-list.ts.
@@ -194,6 +194,7 @@
     const due = day(c[C.due]), now = day(M.checkedOn);
     if (c[C.kind] === 0) return `The sentence says “${cue}” about ${date}. That time ended on ${due}, and the list was checked on ${now}.`;
     if (c[C.kind] === 1 || c[C.kind] === 3) return `The sentence gives a value or status “${c[C.cueAt] < c[C.dateAt] ? c[C.text].slice(c[C.cueAt], c[C.dateAt] + c[C.dateLen]) : `${cue} ${date}`}”. That is at least ${Math.floor((+M.checkedOn.replaceAll("-", "") - c[C.due]) / 10000)} years before the list was checked on ${now}.${c[C.kind] === 3 ? " It may still hold: it is only a few years old, or its subject has ended, or it is not the kind of thing that is bound to change." : ""}`;
+    if (/-(?:old|long|told)$/.test(M.rules[c[C.rule]])) return `The sentence says “${cue}” about ${date}, which has passed. Wording like this is often a story told in the future tense, so it is kept out of the main list.`;
     return `The sentence describes a plan for ${date} in the past tense (“${cue}”). Neither it nor the next sentence was found to say what happened.`;
   }
 
@@ -317,13 +318,13 @@
       ["Random claims with a source that settles them", rate(s.sourceRate), note(s.sourceRate, "Target 7 in 10.")],
       ["Listed sentences with a checked source", num(src), "Every quote is matched word for word against the page."],
       ["Minutes for an editor to fix one", typeof s.minutesPerFix?.value === "number" ? String(s.minutesPerFix.value) : null, note(s.minutesPerFix, "Target 5, from 30 to 45.")],
-      ["Past plans with no outcome", num(past), "Kept separate and off by default."],
+      ["Past or unclear plans", num(past), "Kept separate and off by default."],
       ["Old statements that may still hold", num(may), "Kept separate and off by default."],
       ["In human-only articles", num(human), "Living people and disputed articles."],
     ];
     $("figures").replaceChildren(...rows.map(([k, v, n]) => el("div", {}, el("dt", {}, k), el("dd", {}, el("b", { class: v === null ? "no" : "" }, v ?? "Not measured yet"), el("span", {}, n)))));
     $("status-notes").replaceChildren(...(s.notes ?? []).map((t) => el("li", {}, t)));
-    $("past-count").textContent = `That would add ${num(past)} sentences.`;
+    $("past-count").textContent = `Most of the ${num(past)} sentences in that group would move.`;
     $("summary").textContent = `${num(M.claims)} sentences on ${num(M.articles)} articles whose stated date has passed${s.dumpDate ? `, from the copy of Wikipedia dated ${day(s.dumpDate)}` : ""}.${M.readersKnown ? " Most-read articles come first." : ""}`;
   }
 
