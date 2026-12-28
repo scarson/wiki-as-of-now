@@ -50,7 +50,12 @@ export function cellsMatch(table: FigureTable, columns: string[], cells: string[
 const number = (s: string) => Number(s.replace(/,/g, ""));
 
 /** The headcount a sentence states for a whole place, or null when it states another measure. */
-export function statedPopulation(sentence: string): number | null {
+export function statedPopulation(sentence: string, year?: number): number | null {
+  const byYear = [...sentence.matchAll(/\bpopulation (?:as of|in) (\d{4}) was (\d[\d,]*)\b(?!\s*%|\.\d)/gi)];
+  if (byYear.length > 0) {
+    const own = byYear.find((m) => Number(m[1]) === year);
+    return own ? number(own[2]) : null;
+  }
   const m = /\bthere (?:were|was|are) (?:a total of )?(\d[\d,]*) (?:people|residents|inhabitants)\b/i.exec(sentence)
     ?? /\b(?:has|had|with) (?:about |around |approximately |some )?(\d[\d,]*) (?:people|residents|inhabitants)\b/i.exec(sentence)
     ?? /\bpopulation (?:\((?:as of|at)[^)]{0,40}\) |of the (?:CDP|village|town|city|municipality|settlement|community) )?(?:was|is|of|stood at|totall?ed)(?: about| around)? (\d[\d,]*)\b(?!\s*%|\.\d)/i.exec(sentence);
@@ -188,7 +193,7 @@ export class PlaceRegister {
   settle(c: FigureClaim): OfficialRecord | null {
     const year = Number(c.due.slice(0, 4));
     if (year > this.file.year - 2) return null;
-    const stated = statedPopulation(c.sentence);
+    const stated = statedPopulation(c.sentence, year);
     if (stated === null || stated === 0) return null;
     const name = fold(c.title.replace(/\s*\(.*$/, "").split(",")[0]);
     const around = ` ${fold(`${c.title} ${c.shortDescription} ${c.lead}`)} `;
@@ -196,7 +201,7 @@ export class PlaceRegister {
     const same = (this.byName.get(name) ?? []).filter((p) => {
       const old = p.old[year];
       if (old !== undefined ? old !== stated : p.value * MAX_SIZE_RATIO < stated || p.value > stated * MAX_SIZE_RATIO) return false;
-      const regions = p.regions.map(fold).filter((r) => r && r !== name);
+      const regions = p.regions.map(fold).filter((r) => r && r !== name && !r.startsWith(`${name} `));
       if (regions.some((r) => sentence.includes(` ${r} `)) && !sentence.includes(` ${name} `)) return false;
       return regions.length === 0 || regions.some((r) => around.includes(` ${r} `));
     });

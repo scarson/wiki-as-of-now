@@ -118,6 +118,10 @@ describe("PlaceRegister", () => {
     expect(settle("Bregana", "According to the 2001 census, the town has 2,518 residents living in an area of 2.81 km2.", "Bregana is a settlement that is part of the town of Samobor, Croatia.", "2001-12-31")).toEqual(["Bregana", "2201"]);
     expect(settle("Brezje, Sveta Nedelja", "Brezje has a population of 1,506 (census 2011).", "Brezje is a settlement in Sveta Nedelja, Croatia.")).toEqual(["Brezje", "1700"]);
   });
+  it("accepts a place its larger area is named after", () => {
+    const parish = new PlaceRegister([{ name: "Haljala", regions: ["Haljala Parish"], cells: ["Haljala", "1093"], value: 1093, old: {} }], { columns: ["Place", "2021"], year: 2021 });
+    expect(parish.settle({ title: "Haljala", sentence: "As of the 2011 census, the settlement's population was 1,084.", due: "2011-12-31", lead: "Haljala is a small borough in Estonia.", shortDescription: "" })?.cells).toEqual(["Haljala", "1093"]);
+  });
   it("refuses another old value, another region, a far-off size, a recent claim and a part of the population", () => {
     const lead = "Bašin is a village in the municipality of Smederevska Palanka, Serbia.";
     expect(settle("Bašin", "According to the 2011 census, the village has a population of 445 people.", lead)).toBeNull();
@@ -132,6 +136,8 @@ describe("statedPopulation", () => {
   it("reads the figure however the sentence puts it", () => {
     expect(statedPopulation("As of the 2010 census, the population of the CDP was 878, compared to 3,414 for the entire town.")).toBe(878);
     expect(statedPopulation("As of the 2010 census the population was 757 residents.")).toBe(757);
+    expect(statedPopulation("Its population as of 1990 was 12,393; its population as of 2000 was 2,839.", 2000)).toBe(2839);
+    expect(statedPopulation("Its population as of 1990 was 12,393; its population as of 2000 was 2,839.", 2010)).toBeNull();
     expect(statedPopulation("As of 2005, the population of the village's northern half was 300 lower.")).toBeNull();
   });
 });
