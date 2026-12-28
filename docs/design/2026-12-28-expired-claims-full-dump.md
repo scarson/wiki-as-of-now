@@ -31,8 +31,9 @@ Biographies of living people and disputed articles sit in a separate human-only 
 | Listed sentences truly out of date | **92.9%** (91.3–94.5) | 90% | 1,000 random main-list sentences, drawn after the freeze, labelled by five separate agents. A second reader agreed on 197 of 200. |
 | Same measure, first detector (`src/detector/detect.ts`) | 27.5% (21–34) | – | 200 random sentences it flags in the same net |
 | Expired sentences caught | about 17% (rough range 9–28%); about 40% of those with a clear time word | – | 1,200 random unlisted sentences, scaled by stratum |
-| Random claims with a settling source | 30% (18–42) | 70% | 60 random claims while building, one reader each |
-| Most-read claims with a settling source | 42 of 80 | – | same method |
+| Random claims with a settling source | **35%** (25–45); 39% counting sources for the main figure only | 70% | fresh trial on 80 random claims, one reader each. An earlier trial of 60, used while building, gave 30%. |
+| Most-read claims with a settling source | 169 of 400 | – | same method; the last 160 were judged more strictly |
+| Official-file matches that name the right place | 146 of 150, 1 wrong, 3 unclear | – | read by a separate agent |
 | Sealed check of 500 random claims | not run | 70% | saved until a trial comes near the target, because a sealed set can be used once |
 | Minutes per fix | not measured | 5 | needs real editors |
 
@@ -44,7 +45,8 @@ The labels come from agents, not from Wikipedia editors. Readers of the same kin
 
 A source counts only when its words are found again on the page it is said to come from.
 
-- **Official data files** (`src/sources/official-figures.ts`). US places and Swiss communes are settled in bulk with no AI. A US place must also carry the claim's own old value in the official record, which keeps namesakes out. 12,189 claims were settled in eight seconds.
+- **Official data files** (`src/sources/official-figures.ts`). Statistics files of 15 countries answer about 29,000 claims in ten seconds with no AI: the United States, Switzerland, Spain, Serbia, Sweden, Italy, Mexico, Panama, Estonia, Hungary, Tanzania, Croatia, Japan, Bulgaria and Germany. A place must match by name and by the larger area its article names. Where the file holds the claim's old value, that must match too; elsewhere a size more than twice or less than half the old one is taken for a namesake. The addresses are in `scripts/sources/official-figures.ts`. Some files were first converted to CSV by hand-run scripts that are not in the repository.
+- **Settled or partly settled.** A census sentence often dates people, households and families together. A headcount answers only the first, so such a match is marked `part`. Of the listed sentences, 18,326 are settled and 11,044 partly.
 - **Web pages.** Agents search with neutral queries and name pages to read. `live-pages.ts` opens them, `passages.ts` picks a few word-for-word passages and table rows, a reading agent points at one, and `check-quotes.ts` confirms it. A quoted table row must be a run of whole neighbouring cells of one row.
 - **Refusals are respected.** The reader obeys robots.txt under its own name and under the names of Anthropic's readers, because its passages go to an AI reader. This costs coverage: one statistics site that turns such readers away would by itself have settled 10 more of the 60 trial claims.
 
@@ -56,10 +58,12 @@ A source counts only when its words are found again on the page it is said to co
 - **Competition rules read like plans.** "Players who lose shall not be credited" is a standing rule. Plans taken from an article's title therefore skip rules sections and conditional sentences.
 - **Completeness and precision pull apart.** What the list misses is mostly plain present-tense text with an old year and no time word. Adding it by rule would bring in far more correct history than expired claims.
 - **Considered and left:** citations in other Wikipedia articles as a bulk source. The harvest works, but it mostly returned pages that repeat the claim.
+- **Queries that hint at the answer.** Search agents sometimes put a guessed outcome in a query. They report it, and the sources of those claims are left off the list. In the fresh trial 9 of the 28 settled claims had at least one such query, so the neutral-only rate is lower than 35%.
+- **Tried and left:** Poland (the statistics service limits requests, and most claims there are recent), and Canada (the census site refuses AI readers).
 
 ## What is still uncertain
 
-- Whether 70% is reachable for random claims. About one listed sentence in ten is a Russian village headcount, and no public per-village 2021 census file has been found so far.
+- Whether 70% is reachable for random claims. About one listed sentence in ten is a Russian village headcount, and the official per-village 2021 census files cannot be reached from the build machine. Indian towns (about 3,800 claims) are in the same position. With both, the rate might approach 50%; the rest needs a search for each claim, which settled about a third in the fresh trial.
 - Whether a newer estimate settles an old census count for editors, or only a newer census does. Here a newer official value counts.
 - How far the agents' idea of "out of date" matches an editor's.
 
@@ -68,3 +72,4 @@ A source counts only when its words are found again on the page it is said to co
 1. May agents' labels be shown to the rule-writers?
 2. Do past-tense plans with no outcome count as out of date?
 3. Should these rules replace the detector on the live site? Until then `detect.ts` is unchanged.
+4. Can the owner download the Russian, Indian and Lithuanian census files, whose sites do not answer from here?
