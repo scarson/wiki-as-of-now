@@ -4,7 +4,7 @@ import { findDates, type CalendarDate } from "./dates";
 import { blankQuotations } from "./plans";
 
 export interface DatedStatement {
-  /** True when the statement gives a figure, rank, post-holder or unfinished state: things that move on by themselves. */
+  /** True when the statement gives a current figure or numbered rank: things that move on by themselves. */
   changing: boolean;
   cue: string;
   date: CalendarDate;
@@ -21,13 +21,17 @@ export const EARLIEST_YEAR = 2000;
 const FRAME = /\b(as (?:of|at|on)|as per)\b((?:\s+(?:the|end|start|beginning|close|middle|time|census|estimates?|official|national|decennial|most|recent|fiscal|financial|academic|school|season|year|its|last|latest|update|of|in|for|at|to|early|mid|late|spring|summer|autumn|fall|winter|final|first|second|third|fourth|quarter|half|\d{1,2}(?:st|nd|rd|th)?|January|February|March|April|May|June|July|August|September|October|November|December|Jan\.?|Feb\.?|Mar\.?|Apr\.?|Jun\.?|Jul\.?|Aug\.?|Sept?\.?|Oct\.?|Nov\.?|Dec\.?),?){0,6})\s*(?:mid-)?\(?$/i;
 const EFFECTIVE_EVENT =
   /\b(?:ceased|became|merged|dissolved|renamed|rebranded|abolished|replaced|transferred|closed|discontinued|expired|terminated|resigned|retired|(?:was|were|been) (?:sold|acquired|moved|split|removed|cancelled|canceled|suspended|disbanded|deactivated|decommissioned|upgraded|promoted|appointed))\b/i;
+/** Sections that tell a story: a dated figure there belongs to its moment. */
+const NARRATIVE_HEADING = /\b(?:history|career|life|development|background|legacy|reception|aftermath|incidents?|accidents|controvers\w+|death|war|campaign|releases?|production|origins?|construction)\b|\b(?:19|20)\d\d\b/i;
 const HISTORICAL_HEADING = /\b(?:former|defunct|past|historical|(?:19|20)\d\d(?:\s*[–-]\s*(?:(?:19|20)?\d\d|present))?(?:s| census| season)?$|world war|timeline|chronology)\b|\b(?:19|20)\d\d\s*[–-]\s*(?:19|20)\d\d/i;
 
 /** Census rounds run about every ten years, so a figure from the current round is still the newest there is. */
 const CURRENT_CENSUS_ROUND = 2020;
+const INDIA =
+  /\b(?:Indian?|Andhra Pradesh|Arunachal Pradesh|Assam|Bihar|Chhattisgarh|Goa|Gujarat|Haryana|Himachal Pradesh|Jharkhand|Karnataka|Kerala|Madhya Pradesh|Maharashtra|Manipur|Meghalaya|Mizoram|Nagaland|Odisha|Orissa|Punjab|Rajasthan|Sikkim|Tamil Nadu|Telangana|Tripura|Uttar Pradesh|Uttarakhand|West Bengal|Kashmir)\b/;
 const isNewestCensus = (text: string, subject: string, year: number) =>
   (/\bcensus\b/i.test(text) || (/\b(?:population|inhabitants|residents|households)\b/i.test(text) && (year === CURRENT_CENSUS_ROUND || year === CURRENT_CENSUS_ROUND + 1))) &&
-  (year >= CURRENT_CENSUS_ROUND || (year === 2011 && /\bIndian?\b/.test(`${subject} ${text}`)));
+  (year >= CURRENT_CENSUS_ROUND || (year === 2011 && INDIA.test(`${subject} ${text}`)));
 
 const WITHOUT_YEARS = /\b(?:19|20)\d\d(?:\s*[–/-]\s*\d{2,4})?\b/g;
 const NUMBER = String.raw`(?:\d[\d,.]*|dozens?|hundreds?|thousands?|millions?|billions?|half|a quarter|a third)`;
@@ -64,6 +68,14 @@ export function snapshotDates(sentence: string): { date: CalendarDate; cue: stri
   return out;
 }
 
+/** A neighbour with a later date, a figure and at least two of the same words reports the same thing again. */
+function givesNewerValue(text: string, neighbour: string, date: CalendarDate): boolean {
+  if (!/\d/.test(neighbour.replace(WITHOUT_YEARS, "")) || !findDates(neighbour).some((d) => d.year > date.year + 1)) return false;
+  const words = (s: string) => new Set(s.toLowerCase().match(/\p{L}{4,}/gu) ?? []);
+  const own = words(text);
+  return [...words(neighbour)].filter((w) => own.has(w) && !/^(?:with|from|that|were|which|there|have|this|their|been|about)$/.test(w)).length >= 2;
+}
+
 /** True when the sentence carries an "as of" date too recent to have gone out of date. */
 export const isRecentSnapshot = (sentence: string, today: string) =>
   snapshotDates(sentence).some((s) => s.date.end >= isoYearsAgo(today, MIN_AGE_YEARS));
@@ -78,14 +90,15 @@ export function findDatedStatement(sentence: string, heading: string, today: str
   if (isNewestCensus(text, subject, date.year)) return null;
   if (findDates(text).some((d) => d.end > date.end && d.year > date.year)) return null;
   if (text.split(/\s+/).length < 7 && /:$/.test(text)) return null;
-  if (date.precision === "day" && (EFFECTIVE_EVENT.test(text) || EFFECTIVE_PHRASE.test(text))) return null;
+  if ((date.precision === "day" || date.precision === "month") && (EFFECTIVE_EVENT.test(text) || EFFECTIVE_PHRASE.test(text))) return null;
   if (INFLATION.test(text)) return null;
   const lastHeading = heading.split(" / ").pop() ?? "";
   if (HISTORICAL_HEADING.test(lastHeading)) return null;
-  if (neighbours.some((n) => isRecentSnapshot(n, today))) return null;
+  if (neighbours.some((n) => isRecentSnapshot(n, today) || givesNewerValue(text, n, date))) return null;
   const body = text.replace(WITHOUT_YEARS, " ");
   const sort = QUANTITY.test(body) ? "figure" : UNFINISHED.test(body) ? "unfinished" : POST_HOLDER.test(body) ? "holder" : NUMBERED_RANK.test(body) ? "rank" : "status";
   const ended = hasEnded(subject);
   const settled = date.end < isoYearsAgo(today, SETTLED_AGE_YEARS);
-  return { cue, date, changing: sort !== "status" && !ended && settled, rule: ended ? `${sort}-ended` : settled ? sort : `${sort}-recent` };
+  const narrated = NARRATIVE_HEADING.test(heading);
+  return { cue, date, changing: (sort === "figure" || sort === "rank") && !ended && settled && !narrated, rule: narrated ? `${sort}-narrated` : ended ? `${sort}-ended` : settled ? sort : `${sort}-recent` };
 }

@@ -44,6 +44,8 @@ const ANNOUNCEMENT = /\b(?:announced|revealed|confirmed|proposed|unveiled|approv
 
 const ANNOUNCEMENT_FRAME =
   /^\W*(?:(?:Then|Later|However|Subsequently|Also),? )?(?:On|In|By|During|At)\b[^;]*\b(?:announced|revealed|confirmed|unveiled|approved|agreed|decided|signed|stated|said|reported|warned|told|declared|predicted|published)\b/i;
+/** "X announced that it will…" reports what was said, not what is so. */
+const REPORTED_SPEECH = /(?<!\b(?:has|have) (?:\w+ )?)\b(?:announced|revealed|confirmed|stated|said|reported|declared|predicted|estimated|promised|pledged|indicated|claimed)\b(?! by\b)[^;]{0,140}$/i;
 /** Main verbs that leave the work still going on, so a trailing "scheduled for completion in …" is still open. */
 const WORK_STARTED = /\b(?:began|begun|started|commenced|broke ground|under construction|underway|under way)\b/i;
 const PRESENT_VERB = /\b(?:is|are|am|has|have|will|currently|now|being|includes?|operates?|plans?)\b/i;
@@ -172,7 +174,7 @@ export function findOverduePlan(sentence: string, today: string): PlanFinding | 
       }
       if (governing.year < 2000) continue;
       // "On 28 March it was announced that the show will be held in October" records an announcement.
-      if (ANNOUNCEMENT_FRAME.test(text.slice(0, c.start))) {
+      if (ANNOUNCEMENT_FRAME.test(text.slice(0, c.start)) || REPORTED_SPEECH.test(clause)) {
         if (!RESOLVED.test(text)) past ??= { tense: "past", cue: c.text, date: governing, rule: `announced-${c.tense}` };
         continue;
       }

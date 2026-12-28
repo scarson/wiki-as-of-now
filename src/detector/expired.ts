@@ -6,7 +6,7 @@ import { findOverduePlan } from "./plans";
 
 /**
  * overdue_plan    — still written as the future, though its date has passed.
- * dated_statement — an "as of <date>" figure, rank, post-holder or unfinished state that has had years to change.
+ * dated_statement — an "as of <date>" figure or numbered rank that has had years to change.
  * dated_status    — any other "as of <date>" statement: old, but it may still hold.
  * past_plan       — written as a past plan, with no word on what happened.
  */
@@ -44,6 +44,10 @@ const CHRONICLE_ENTRY = /^(?:(?:\d{1,2} )?(?:January|February|March|April|May|Ju
 const OUTCOME =
   /\b(?:opened|completed|released|launched|cancel+ed|postponed|delayed|abandoned|scrapped|shelved|finished|premiered|did not|never|was held|were held|took place|instead|failed|began|started|entered service|rescheduled|suspended|fell through)\b/i;
 
+/** The next sentence picks the plan up again and says what came of it. */
+const SETTLED_NEXT =
+  /^(?:It|This|They|These|The \w+(?: \w+)?|However,?(?: \w+){1,4}|But \w+|Later,? \w+|In .{3,25}, (?:it|the \w+)|On .{3,25}, (?:it|the \w+)) (?:was |were |had been |has been |has |have |finally |officially |later |eventually |ultimately |subsequently )*(?:opened|completed|released|launched|cancel+ed|postponed|delayed|abandoned|scrapped|shelved|finished|premiered|held|took place|failed|began|started|entered service|rescheduled|suspended|fell through|pushed back|blocked|inaugurated|did not|never)\b/;
+
 export function classifySentence(c: SentenceContext, today: string): ExpiredClaim | null {
   if (FICTION.test(c.heading) || NAME_LISTS.test(c.heading)) return null;
 
@@ -58,6 +62,7 @@ export function classifySentence(c: SentenceContext, today: string): ExpiredClai
   if (CHRONICLE_TITLE.test(c.title ?? "") || CHRONICLE_ENTRY.test(c.text)) return null;
   const plan = findOverduePlan(c.text, today);
   if (!plan) return null;
+  if (plan.tense === "open" && SETTLED_NEXT.test(c.next) && findDates(c.next).every((d) => hasPassed(d, today))) return null;
   if (plan.tense === "past" && OUTCOME.test(c.next) && findDates(c.next).some((d) => d.end >= plan.date.end || hasPassed(d, today))) return null;
   const { date } = plan;
   return {

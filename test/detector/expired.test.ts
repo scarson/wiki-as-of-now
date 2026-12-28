@@ -59,8 +59,14 @@ describe("overdue plans still written as the future", () => {
   });
 });
 
+it("an open plan is settled when the next sentence says it happened", () => {
+  expect(kind("The station will open in 2019.", { next: "It opened on 3 May 2020." })).toBeNull();
+  expect(kind("The station will open in 2019.", { next: "It has two platforms." })).toBe("overdue_plan");
+});
+
 describe("past-tense plans with no outcome", () => {
   it.each([
+    "The club announced that the stadium will be completed by 2013.",
     "In 2021, the accelerator announced that it will create its headquarters in Newark.",
     "On 28 March 2022, it was announced that the show will be held on 15 October 2022 in London.",
     "Scheduled to be released on June 11, 2021, the film began production in Merritt in 2020.",
@@ -85,8 +91,6 @@ describe("dated statements", () => {
     "Annual production exceeds 72 million litres as of 2017.",
     "As of 2016, 600 cities in Iran had access to 3G networks.",
     "As of 2012, it was the fifth-poorest county in Virginia.",
-    "As of 2015, the extension is still under construction.",
-    "As of March 2014, the mayor is John Doe.",
   ])("lists: %s", (s) => expect(kind(s)).toBe("dated_statement"));
 
   it.each([
@@ -102,6 +106,8 @@ describe("dated statements", () => {
   it.each([
     "As of 2016, the species is classified as a member of the genus Exemplum.",
     "As of 2009, the two singers have reconciled.",
+    "As of 2015, the extension is still under construction.",
+    "As of March 2014, the mayor is John Doe.",
   ])("keeps softer statuses, which may still hold, in their own group: %s", (s) => expect(kind(s)).toBe("dated_status"));
 
   it("does not treat the last figure for something that has ended as out of date", () => {
@@ -112,6 +118,15 @@ describe("dated statements", () => {
     expect(kind("As of June 2021, the company has 340 employees.")).toBe("dated_statement");
     expect(kind("As of June 2023, the company has 340 employees.")).toBe("dated_status");
     expect(kind("As of June 2024, the company has 340 employees.")).toBeNull();
+  });
+
+  it("treats a figure under a history heading as part of the story", () => {
+    expect(kind("As of 2011, the company had 340 employees.", { heading: "History / Expansion" })).toBe("dated_status");
+    expect(kind("As of 2011, the company had 340 employees.", { heading: "Operations" })).toBe("dated_statement");
+  });
+
+  it("is settled when a neighbour gives a newer value in any words", () => {
+    expect(kind("As of 2011, the company had 340 employees.", { next: "By 2022 the company had grown to 512 employees." })).toBeNull();
   });
 
   it("knows India's newest census is still 2011", () => {
