@@ -50,10 +50,10 @@ export function cellsMatch(table: FigureTable, columns: string[], cells: string[
 const number = (s: string) => Number(s.replace(/,/g, ""));
 
 /** The headcount a sentence states for a whole place, or null when it states another measure. */
-function statedPopulation(sentence: string): number | null {
+export function statedPopulation(sentence: string): number | null {
   const m = /\bthere (?:were|was|are) (?:a total of )?(\d[\d,]*) (?:people|residents|inhabitants)\b/i.exec(sentence)
     ?? /\b(?:has|had|with) (?:about |around |approximately |some )?(\d[\d,]*) (?:people|residents|inhabitants)\b/i.exec(sentence)
-    ?? /\bpopulation (?:\((?:as of|at)[^)]{0,40}\) )?(?:was|is|of|stood at|totall?ed)(?: about| around)? (\d[\d,]*)\b(?!\s*%|\.\d)/i.exec(sentence);
+    ?? /\bpopulation (?:\((?:as of|at)[^)]{0,40}\) |of the (?:CDP|village|town|city|municipality|settlement|community) )?(?:was|is|of|stood at|totall?ed)(?: about| around)? (\d[\d,]*)\b(?!\s*%|\.\d)/i.exec(sentence);
   return m ? number(m[1]) : null;
 }
 

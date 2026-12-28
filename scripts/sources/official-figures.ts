@@ -13,6 +13,7 @@ const csv = (f: string) => parseDelimited(readFileSync(`${dir}/${f}`, "latin1"))
 
 /** Sheet cells as text; blanks keep their place, so columns stay aligned. */
 function sheet(file: string, number = 1): string[][] {
+  if (!existsSync(file)) throw new Error(`${file} is missing`);
   const part = (name: string) => spawnSync("unzip", ["-p", file, name], { maxBuffer: 1 << 28, encoding: "utf8" }).stdout;
   const plain = (s: string) => s.replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
   const shared = [...part("xl/sharedStrings.xml").matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => plain(m[1]));
@@ -63,7 +64,7 @@ function register(about: RegExp, page: Pick<Source, "url" | "title" | "site" | "
 }
 
 function serbia(): Source {
-  const all = sheet(`${dir}/serbia/4_uporedni.xlsx`);
+  const all = sheet(`${dir}/serbia/4_uporedni-pregled-broja-stanovnika-1948-2022.xlsx`);
   const years = ["1948", "1953", "1961", "1971", "1981", "1991", "2002", "2011", "2022"];
   const header = ["Насеље", "", ...years, "", "Settlement"];
   const rows = all.slice(all.findIndex((r) => r[2] === "1948") + 1);
@@ -85,11 +86,112 @@ function croatia(): Source {
     { header: all[top], rows }, ["Grad/općina Town/Municipality", "Naselje Settlement", "Ukupno Total"], 2021, (r) => ({ name: r[5], regions: [r[4]], value: Number(r[8]), old: {} }));
 }
 
+const table = (file: string, delimiter = ","): FigureTable => parseDelimited(readFileSync(`${dir}/${file}`, "utf8").replace(/^\uFEFF/, ""), delimiter);
+
+/** Both names of a bilingual place, with a trailing article moved to the front ("Herrera, La"). */
+const spellings = (name: string) => [name, ...name.split("/")].map((n) => n.replace(/^(.+), (\S+)$/, (_, noun: string, article: string) => (article.endsWith("'") ? article + noun : `${article} ${noun}`)));
+
+const SPANISH_PROVINCES: Record<string, string> = { Bizkaia: "Biscay", Navarra: "Navarre", Sevilla: "Seville", "Balears, Illes": "Balearic Islands", Lleida: "Lérida", Girona: "Gerona" };
+
+function spain(): Source {
+  const t = table("spain/pobmun26.csv");
+  const at = t.header.indexOf("NOMBRE");
+  const list = { header: t.header, rows: t.rows.flatMap((r) => [...new Set(spellings(r[at]))].map((n) => [...r, n])) };
+  return register(/\b(?:Spain|Spanish|Catalonia|Andalusia|Galicia|Basque)\b/, { url: "https://www.ine.es/dynt3/inebase/index.htm?padre=525", title: "Cifras oficiales de población de los municipios: 1 January 2026 (table)", site: "ine.es", published: "2026" },
+    list, ["PROVINCIA", "NOMBRE", "POB26"], 2026, (r) => ({ name: r[7], regions: [...spellings(r[1]), SPANISH_PROVINCES[r[1]] ?? ""], value: Number(r[4]), old: {} }));
+}
+
+function italy(): Source {
+  const all = table("italy/POSAS_2026_it_Comuni.csv", ";").rows;
+  const ALL_AGES = "999";
+  const rows = all.filter((r) => r[2] === ALL_AGES);
+  const header = all.find((r) => r[0] === "Codice comune")!;
+  return register(/\bcomune\b/, { url: "https://demo.istat.it/app/?i=POS&l=it", title: "Resident population by municipality: 1 January 2026 (data file)", site: "demo.istat.it", published: "2026" },
+    { header, rows }, ["Comune", header.at(-1)!], 2026, (r) => ({ name: r[1].split("/")[0], regions: [], value: Number(r.at(-1)), old: {} }));
+}
+
+const MEXICAN_STATES: Record<string, string> = { "México": "State of Mexico", "Michoacán de Ocampo": "Michoacán", "Coahuila de Zaragoza": "Coahuila", "Veracruz de Ignacio de la Llave": "Veracruz" };
+
+/** Municipalities and the towns inside them share names, so each has its own register. */
+function mexico(): Source {
+  const t = table("mexico/iter_2020_localities.csv");
+  const page = { url: "https://www.inegi.org.mx/programas/ccpv/2020/", title: "Censo de Población y Vivienda 2020: principales resultados por localidad (data file)", site: "inegi.org.mx", published: "2021" };
+  const [state, mun, loc, code, total] = ["NOM_ENT", "NOM_MUN", "NOM_LOC", "LOC", "POBTOT"].map((c) => t.header.indexOf(c));
+  const columns = ["NOM_ENT", "NOM_MUN", "NOM_LOC", "POBTOT"];
+  const WHOLE = "0000";
+  const inState = (r: string[]) => MEXICAN_STATES[r[state]] ?? r[state];
+  const wholes = register(/\bMexic/, page, t, columns, 2020, (r) => (r[code] !== WHOLE || r[mun].startsWith("Total") ? null : { name: r[mun], regions: [inState(r)], value: Number(r[total]), old: {} }));
+  const towns = register(/\bMexic/, page, t, columns, 2020, (r) => (r[code] === WHOLE || r[loc].startsWith("Localidades de") ? null
+    : { name: r[loc], regions: [r[loc] === r[mun] ? inState(r) : r[mun]], value: Number(r[total]), old: {} }));
+  return { ...wholes, settle: (c) => {
+    if (/\bmunicipality\b/i.test(c.sentence)) return wholes.settle({ ...c, title: c.title.replace(/ Municipality\b/, "") });
+    return /\b(?:town|city|village|community|locality|settlement)\b/i.test(c.sentence) ? towns.settle({ ...c, title: c.title.replace(/ Municipality\b/, "") }) : null;
+  } };
+}
+
+function panama(): Source {
+  const t = table("panama/CUADRO_10.csv");
+  const plain = (s: string) => s.replace(/\s*\(.*?\)/g, "").trim();
+  return register(/\bcorregimiento\b.*\bPanam/, { url: "https://www.inec.gob.pa/archivos/P0705547520231109105354CUADRO%2010.xls", title: "Censos Nacionales 2023, cuadro 10: population by province, district and corregimiento, 2000–2023 (table)", site: "inec.gob.pa", published: "2023" },
+    t, ["Distrito", "Corregimiento", "Población 2023"], 2023, (r) => (r[0] !== "corregimiento" ? null : { name: plain(r[3]), regions: [plain(r[2])], value: Number(r[7]), old: { 2000: Number(r[5]), 2010: Number(r[6]) } }));
+}
+
+function estonia(): Source {
+  const t = table("estonia/RL21003.csv");
+  let around = "";
+  return register(/\bEstonia/, { url: "https://andmed.stat.ee/en/stat/rahvaloendus__rel2021__rahvastiku_paiknemine__elukoht-ja-soo-vanusjaotus/RL21003", title: "RL21003: population by place of residence, 31 December 2021 (table)", site: "stat.ee", published: "2022" },
+    t, ["Place of residence (en)", "Population 31 December 2021"], 2021, (r) => {
+      const place = /^\.\.\.\.\d+ (.+?) (?:village|small town|town|city)$/.exec(r[1]);
+      if (place) return { name: place[1], regions: [around], value: Number(r[3]), old: {} };
+      if (/^\.\.[^.]/.test(r[1])) around = r[1].slice(2).replace(/ (?:rural municipality|city|town)$/, " Parish");
+      return null;
+    });
+}
+
+const US_STATES: Record<string, string> = { AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California", CO: "Colorado", CT: "Connecticut", DE: "Delaware", DC: "District of Columbia", FL: "Florida", GA: "Georgia", HI: "Hawaii", ID: "Idaho", IL: "Illinois", IN: "Indiana", IA: "Iowa", KS: "Kansas", KY: "Kentucky", LA: "Louisiana", ME: "Maine", MD: "Maryland", MA: "Massachusetts", MI: "Michigan", MN: "Minnesota", MS: "Mississippi", MO: "Missouri", MT: "Montana", NE: "Nebraska", NV: "Nevada", NH: "New Hampshire", NJ: "New Jersey", NM: "New Mexico", NY: "New York", NC: "North Carolina", ND: "North Dakota", OH: "Ohio", OK: "Oklahoma", OR: "Oregon", PA: "Pennsylvania", PR: "Puerto Rico", RI: "Rhode Island", SC: "South Carolina", SD: "South Dakota", TN: "Tennessee", TX: "Texas", UT: "Utah", VT: "Vermont", VA: "Virginia", WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming" };
+
+/** Census-designated places, which the yearly estimates leave out. */
+function usDesignatedPlaces(): Source {
+  const t = table("united_states/places_2020_census.csv");
+  const [name, state, total] = ["NAME", "STUSAB", "POP100 (2020 Census population)"].map((c) => t.header.indexOf(c));
+  return register(/\b(?:census-designated place|CDP|unincorporated|hamlet)\b/, { url: "https://www2.census.gov/programs-surveys/decennial/2020/data/01-Redistricting_File--PL_94-171/", title: "2020 Census Redistricting Data (P.L. 94-171), geographic header of each state (data files)", site: "census.gov", published: "2021" },
+    t, ["STUSAB", "NAME", "POP100 (2020 Census population)"], 2020, (r) => {
+      const place = /^(.+) CDP$/.exec(r[name]);
+      return place && { name: place[1], regions: [US_STATES[r[state]] ?? r[state]], value: Number(r[total]), old: {} };
+    });
+}
+
+function usTownships(): Source {
+  const t = table("us_pl/us2020_places.csv");
+  const COUNTY_SUBDIVISION = "060";
+  return register(/\btownship\b/i, { url: "https://www2.census.gov/programs-surveys/decennial/2020/data/01-Redistricting_File--PL_94-171/", title: "2020 Census Redistricting Data (P.L. 94-171), geographic header of each state (data files)", site: "census.gov", published: "2021" },
+    t, ["STUSAB", "COUNTY_NAME", "NAME", "POP100"], 2020, (r) => (r[0] !== COUNTY_SUBDIVISION ? null
+      : { name: r[3], regions: [`${r[2]}, ${US_STATES[r[1]] ?? r[1]}`], value: Number(r[4]), old: {} }));
+}
+
+function sweden(): Source {
+  const t = table("sweden/sweden_localities_2025.csv");
+  const years = [1990, 1995, 2000, 2005, 2010, 2015, 2018, 2020, 2023];
+  const old = years.map((y) => [y, t.header.indexOf(`population_${y}`)] as const);
+  const newest = t.header.indexOf("population_2025");
+  return register(/\bSwed/, { url: "https://www.statistikdatabasen.scb.se/pxweb/sv/ssd/START__MI__MI0810__MI0810A/LandarealTatortN/", title: "Folkmängd och landareal i tätorter, per tätort, 1960–2025 (table)", site: "scb.se", published: "2026" },
+    t, ["name", "population_2025"], 2025, (r) => (r[newest] === "" ? null
+      : { name: r[2], regions: [r[4]], value: Number(r[newest]), old: Object.fromEntries(old.filter(([, k]) => r[k] !== "").map(([y, k]) => [y, Number(r[k])])) }));
+}
+
 const SOURCES: Record<string, Source> = {
   us: { table: estimates, url: CENSUS, title: "City and Town Population Totals: 2020–2025 (data file)", site: "census.gov", published: "2026", about: /./, settle: (c) => us.settle(c) },
   ch: { table: swissTable, url: SWISS, title: "Regionalporträts 2021: Kennzahlen aller Gemeinden (table)", site: "bfs.admin.ch", published: "2021", about: /\bSwi(?:tzerland|ss)\b/, settle: (c) => swiss.settle(c) },
   ...(existsSync(`${dir}/serbia`) && { rs: serbia() }),
   ...(existsSync(`${dir}/croatia`) && { hr: croatia() }),
+  ...(existsSync(`${dir}/spain`) && { es: spain() }),
+  ...(existsSync(`${dir}/italy`) && { it: italy() }),
+  ...(existsSync(`${dir}/mexico`) && { mx: mexico() }),
+  ...(existsSync(`${dir}/panama`) && { pa: panama() }),
+  ...(existsSync(`${dir}/united_states`) && { cdp: usDesignatedPlaces() }),
+  ...(existsSync(`${dir}/us_pl`) && { township: usTownships() }),
+  ...(existsSync(`${dir}/sweden`) && { se: sweden() }),
+  ...(existsSync(`${dir}/estonia`) && { ee: estonia() }),
 };
 const out = createWriteStream(outFile);
 const counts: Record<string, number> = { failed_check: 0 };

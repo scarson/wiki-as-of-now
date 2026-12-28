@@ -132,4 +132,5 @@ await Promise.all(Array.from({ length: Number(parallel) }, async () => {
 }));
 gz.end();
 await once(file, "close");
-process.stdout.write(JSON.stringify({ pages: n, ok, failures }) + "\n");
+// Sites that never finish a response would otherwise keep the process alive.
+process.stdout.write(JSON.stringify({ pages: n, ok, failures }) + "\n", () => process.exit(0));

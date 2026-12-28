@@ -1,7 +1,7 @@
 // ABOUTME: Tests for settling old census and commune figures from official statistics files without any AI.
 // ABOUTME: A place counts as the same only when the claim's own old value also stands in the official record.
 import { describe, expect, it } from "vitest";
-import { PlaceRegister, SwissCommunes, UsPlaces, cellsMatch, parseDelimited } from "../../src/sources/official-figures";
+import { PlaceRegister, statedPopulation, SwissCommunes, UsPlaces, cellsMatch, parseDelimited } from "../../src/sources/official-figures";
 
 const H00 = "SUMLEV,STATE,COUNTY,PLACE,COUSUB,NAME,STNAME,ESTIMATESBASE2000,CENSUS2010POP";
 const H19 = "SUMLEV,STATE,COUNTY,PLACE,COUSUB,NAME,STNAME,CENSUS2010POP,POPESTIMATE2019";
@@ -111,5 +111,13 @@ describe("PlaceRegister", () => {
     expect(settle("Bregana", "As of 2001 it had a population of 25,180.", "A settlement in Samobor, Croatia.", "2001-12-31")).toBeNull();
     expect(settle("Bregana", "As of 2021 it had a population of 2,300.", "A settlement in Samobor, Croatia.", "2021-12-31")).toBeNull();
     expect(settle("Bašin", "According to the 2011 census, the municipality of Smederevska Palanka has a population of 444 people.", lead)).toBeNull();
+  });
+});
+
+describe("statedPopulation", () => {
+  it("reads the figure however the sentence puts it", () => {
+    expect(statedPopulation("As of the 2010 census, the population of the CDP was 878, compared to 3,414 for the entire town.")).toBe(878);
+    expect(statedPopulation("As of the 2010 census the population was 757 residents.")).toBe(757);
+    expect(statedPopulation("As of 2005, the population of the village's northern half was 300 lower.")).toBeNull();
   });
 });
