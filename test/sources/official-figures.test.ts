@@ -1,7 +1,7 @@
 // ABOUTME: Tests for settling old census and commune figures from official statistics files without any AI.
 // ABOUTME: A place counts as the same only when the claim's own old value also stands in the official record.
 import { describe, expect, it } from "vitest";
-import { PlaceRegister, statedPopulation, SwissCommunes, UsPlaces, cellsMatch, parseDelimited } from "../../src/sources/official-figures";
+import { hasFurtherFigures, PlaceRegister, statedPopulation, SwissCommunes, UsPlaces, cellsMatch, parseDelimited } from "../../src/sources/official-figures";
 
 const H00 = "SUMLEV,STATE,COUNTY,PLACE,COUSUB,NAME,STNAME,ESTIMATESBASE2000,CENSUS2010POP";
 const H19 = "SUMLEV,STATE,COUNTY,PLACE,COUSUB,NAME,STNAME,CENSUS2010POP,POPESTIMATE2019";
@@ -126,7 +126,7 @@ describe("PlaceRegister", () => {
     const lead = "Bašin is a village in the municipality of Smederevska Palanka, Serbia.";
     expect(settle("Bašin", "According to the 2011 census, the village has a population of 445 people.", lead)).toBeNull();
     expect(settle("Bašin", "According to the 2011 census, the village has a population of 444 people.", "A village in Leskovac, Serbia.")).toBeNull();
-    expect(settle("Bregana", "As of 2001 it had a population of 25,180.", "A settlement in Samobor, Croatia.", "2001-12-31")).toBeNull();
+    expect(settle("Bregana", "As of 2001 it had a population of 4,500.", "A settlement in Samobor, Croatia.", "2001-12-31")).toBeNull();
     expect(settle("Bregana", "As of 2021 it had a population of 2,300.", "A settlement in Samobor, Croatia.", "2021-12-31")).toBeNull();
     expect(settle("Bašin", "According to the 2011 census, the municipality of Smederevska Palanka has a population of 444 people.", lead)).toBeNull();
   });
@@ -140,4 +140,21 @@ describe("statedPopulation", () => {
     expect(statedPopulation("Its population as of 1990 was 12,393; its population as of 2000 was 2,839.", 2010)).toBeNull();
     expect(statedPopulation("As of 2005, the population of the village's northern half was 300 lower.")).toBeNull();
   });
+});
+
+describe("hasFurtherFigures", () => {
+  it.each([
+    "As of the census of 2000, there were 1,027 people, 485 households, and 317 families residing in the CDP.",
+    "As of the 2020 census, its population was 672 and it contained 278 housing units.",
+    "As of 2008, there were 76 people employed in the primary economic sector and about 28 businesses involved in this sector.",
+    "As of 2000, there were 190 private households in the municipality, and an average of 2.4 persons per household.",
+    "As of 2000, children and teenagers (0–19 years old) make up 24.7% of the population, while adults (20–64 years old) make up 59.7%.",
+    "As of 2010, the municipality had a total population of 7,000, up from 5,236 as of 2005, of whom 12.5% were under 5.",
+  ])("finds more than one dated figure: %s", (s) => expect(hasFurtherFigures(s)).toBe(true));
+  it.each([
+    "As of 31 December 2004, it had a population of 5,137 and an area of 8.0 km2.",
+    "As of 2008, the population was 48.0% male and 52.0% female.",
+    "As of 2000, there were 190 private households in the municipality.",
+    "As of 2010, the municipality had a total population of 7,000, up from 5,236 as of 2005.",
+  ])("finds one: %s", (s) => expect(hasFurtherFigures(s)).toBe(false));
 });

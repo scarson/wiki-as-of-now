@@ -62,6 +62,17 @@ export function statedPopulation(sentence: string, year?: number): number | null
   return m ? number(m[1]) : null;
 }
 
+const OTHER_FIGURES = [/\d[\d,]* (?:private )?households\b/i, /\d[\d,]* (?:housing|dwelling) units\b/i, /\d[\d,]* families\b/i, /\d[\d,]* businesses\b/i, /\b(?:people|residents|inhabitants)\b/i, /\baverage of [\d.]+/i, /\bdensity\b/i];
+
+/** True when a sentence dates several measures, so one official figure answers only part of it. Area does not change and is left out. */
+export function hasFurtherFigures(sentence: string): boolean {
+  const shares = [...sentence.matchAll(/\d%/g)].length;
+  if (/\d% male\b.*\d% female\b/i.test(sentence)) return shares > 2;
+  if (shares > 1) return true;
+  const measures = OTHER_FIGURES.filter((r) => r.test(sentence)).length;
+  return measures > 1 || (shares === 1 && statedPopulation(sentence) !== null) || (measures === 1 && /\bpopulation (?:was|of)\b/i.test(sentence) && !/\b(?:people|residents|inhabitants)\b/i.test(sentence));
+}
+
 const US_TYPE = /\s+(?:charter township|township|town|city|village|borough|plantation|municipality|unorganized territory)$/i;
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\bst\.?\s/g, "saint ").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
@@ -177,7 +188,7 @@ export interface RegisterPlace {
 }
 
 /** Without an old value to compare, a place of a very different size is taken for a namesake. */
-const MAX_SIZE_RATIO = 3;
+const MAX_SIZE_RATIO = 2;
 
 /** One country's official list of places with their newest population. */
 export class PlaceRegister {

@@ -164,7 +164,7 @@
         el("span", {}, marked(c)),
         el("small", {},
           el("span", { class: "pill r" }, `${c[C.kind] === 1 || c[C.kind] === 3 ? "as of" : "due"} ${String(c[C.due]).slice(0, 4)}`), KIND[c[C.kind]],
-          c[C.sources] && el("span", { class: "pill g" }, c[C.sources].some((s) => s[0]) ? "source may settle it" : "related source"),
+          c[C.sources] && el("span", { class: "pill g" }, c[C.sources].some((s) => s[0] === 1) ? "source may settle it" : c[C.sources].some((s) => s[0] === 2) ? "source for the main figure" : "related source"),
           c[C.tagged] ? el("span", {}, "marked by editors") : null));
       b.addEventListener("click", () => (selected === b ? close() : open(b, a, c, rank)));
       return b;
@@ -213,7 +213,7 @@
             el("p", { class: "meta" }, webLink(s[1], s[2] || s[1])),
             el("p", { class: "meta" }, [s[3] || host(s[1]), s[4] && `published ${s[4]}`, s[6] && `copy taken ${s[6]}`].filter(Boolean).join(", ")),
             el("p", { class: "meta ok" }, s[7] ? "✓ Every value found in this row of the source" : "✓ Quote found word for word on the page"),
-            el("p", { class: "meta" }, s[0] ? "Appears to say what happened. Confirm by reading it." : "On the same subject. It may not settle the claim.")))
+            el("p", { class: "meta" }, ["On the same subject. It may not settle the claim.", "Appears to say what happened. Confirm by reading it.", "Gives a newer value for the main figure only. The sentence’s other figures need a source of their own."][s[0]])))
         : el("p", {}, "No checked source yet for this one.");
     const body = el("div", { class: "open" },
       el("h2", {}, a[A.title]),

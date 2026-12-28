@@ -5,7 +5,7 @@ import { createReadStream, createWriteStream, existsSync, readFileSync } from "n
 import { once } from "node:events";
 import { createInterface } from "node:readline";
 import { latinSpellings } from "../../src/sources/kana";
-import { PlaceRegister, SwissCommunes, UsPlaces, cellsMatch, parseDelimited, type FigureClaim, type FigureTable, type OfficialRecord, type RegisterPlace, type SwissMeasure } from "../../src/sources/official-figures";
+import { hasFurtherFigures, PlaceRegister, SwissCommunes, UsPlaces, cellsMatch, parseDelimited, type FigureClaim, type FigureTable, type OfficialRecord, type RegisterPlace, type SwissMeasure } from "../../src/sources/official-figures";
 
 const [claimsFile, dir, outFile] = process.argv.slice(2);
 const CENSUS = "https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/cities/totals/sub-est2025.csv";
@@ -83,8 +83,10 @@ function croatia(): Source {
   const all = sheet(`${dir}/croatia/popis_2021-stanovnistvo_po_naseljima.xlsx`, 3);
   const top = all.findIndex((r) => r[0] === "Županija");
   const rows = all.slice(top + 1).filter((r) => r[7] === "All" && r[5]);
-  return register(/\bCroatia/, { url: "https://podaci.dzs.hr/media/rqybclnx/popis_2021-stanovnistvo_po_naseljima.xlsx", title: "Census 2021: population by settlements (table)", site: "dzs.gov.hr", published: "2022" },
+  const list = register(/\bCroatia/, { url: "https://podaci.dzs.hr/media/rqybclnx/popis_2021-stanovnistvo_po_naseljima.xlsx", title: "Census 2021: population by settlements (table)", site: "dzs.gov.hr", published: "2022" },
     { header: all[top], rows }, ["Grad/općina Town/Municipality", "Naselje Settlement", "Ukupno Total"], 2021, (r) => ({ name: r[5], regions: [r[4]], value: Number(r[8]), old: {} }));
+  // An article on a town or municipality may state the total of all its settlements, which these rows do not give.
+  return { ...list, settle: (c) => (/\bis an? (?:(?!in\b)[\p{L}-]+,? )*(?:municipality|town|city)\b/u.test(c.lead) ? null : list.settle(c)) };
 }
 
 const table = (file: string, delimiter = ","): FigureTable => parseDelimited(readFileSync(`${dir}/${file}`, "utf8").replace(/^\uFEFF/, ""), delimiter);
@@ -190,13 +192,13 @@ function bulgaria(): Source {
   const t = table("bulgaria/bulgaria_settlements_2025.csv");
   // Its yearly counts differ from census counts of the same year, so they are not compared with the claim.
   return register(/\bBulgaria/, { url: "https://www.nsi.bg/en/infostat/1089", title: "Population by settlements and sex, 31 December 2025 (table)", site: "nsi.bg", published: "2026" },
-    t, ["name", "population_2025"], 2025, (r) => (r[7] === "" || r[7] === "-" ? null : { name: r[1], regions: [r[4], r[6]], value: Number(r[7]), old: {} }));
+    t, ["municipality", "name", "population_2025"], 2025, (r) => (r[7] === "" || r[7] === "-" ? null : { name: r[1], regions: [r[4], r[6]], value: Number(r[7]), old: {} }));
 }
 
 function hungary(): Source {
   const t = table("hungary/hungary_settlements_2026.csv");
   return register(/\bHungary\b/, { url: "https://www.ksh.hu/docs/helysegnevtar/hnt_letoltes_2026.xlsx", title: "Magyarország helységnévtára (Gazetteer of Hungary), 1 January 2026 (table)", site: "ksh.hu", published: "2026" },
-    t, ["name", "population_2026-01-01"], 2026, (r) => ({ name: r[0], regions: [r[3]], value: Number(r[8]), old: {} }));
+    t, ["county", "name", "population_2026-01-01"], 2026, (r) => ({ name: r[0], regions: [r[3]], value: Number(r[8]), old: {} }));
 }
 
 /** The population file names places in kanji only; the ministry's code list gives their readings. */
@@ -216,6 +218,20 @@ function japan(): Source {
     { header: t.header, rows }, ["都道府県名", "市区町村名", "人口 計"], 2026, (r) => ({ name: r[7], regions: r[8].split("|"), value: Number(r[at]), old: {} }));
 }
 
+function tanzania(): Source {
+  const t = table("tanzania/tanzania_wards_2022.csv");
+  const plain = (council: string) => council.replace(/ (?:District|Town|Municipal|City) Council$/, "");
+  return register(/\bward\b.*\bTanzania/, { url: "https://www.nbs.go.tz/uploads/statistics/documents/en-1705484562-Administrative_units_Population_Distribution_Report_Tanzania_volume1a.pdf", title: "2022 Census: Administrative Units Population Distribution Report, Volume 1A (table)", site: "nbs.go.tz", published: "2022" },
+    t, ["council", "ward", "population_2022"], 2022, (r) => ({ name: r[0], regions: [plain(r[2])], value: Number(r[4].replace(/,/g, "")), old: {} }));
+}
+
+function germany(): Source {
+  const t = table("germany/germany_municipalities_2025.csv");
+  const plain = (name: string) => name.split(",")[0];
+  return register(/\bmunicipality\b.*\bGerman|\btown\b.*\bGerman/, { url: "https://www.destatis.de/DE/Themen/Laender-Regionen/Regionales/Gemeindeverzeichnis/Administrativ/Archiv/GVAuszugJ/31122025_Auszug_GV.html", title: "Gemeinden in Deutschland nach Fläche, Bevölkerung und Postleitzahl am 31.12.2025 (table)", site: "destatis.de", published: "2026" },
+    t, ["name", "district", "population_2025-12-31"], 2025, (r) => ({ name: plain(r[2]), regions: [plain(r[5])], value: Number(r[8]), old: {} }));
+}
+
 const SOURCES: Record<string, Source> = {
   us: { table: estimates, url: CENSUS, title: "City and Town Population Totals: 2020–2025 (data file)", site: "census.gov", published: "2026", about: /./, settle: (c) => us.settle(c) },
   ...(existsSync(`${dir}/ch_sex`) && { residents: swissResidents() }),
@@ -232,6 +248,8 @@ const SOURCES: Record<string, Source> = {
   ...(existsSync(`${dir}/bulgaria`) && { bg: bulgaria() }),
   ...(existsSync(`${dir}/hungary`) && { hu: hungary() }),
   ...(existsSync(`${dir}/japan`) && { jp: japan() }),
+  ...(existsSync(`${dir}/tanzania`) && { tz: tanzania() }),
+  ...(existsSync(`${dir}/germany`) && { de: germany() }),
   ...(existsSync(`${dir}/estonia`) && { ee: estonia() }),
 };
 const out = createWriteStream(outFile);
@@ -255,7 +273,7 @@ for await (const line of createInterface({ input: createReadStream(claimsFile) }
   if (!checked.get(id)) { counts.failed_check++; continue; }
   counts[file] = (counts[file] ?? 0) + 1;
   const { url, title, site, published } = SOURCES[file];
-  if (!out.write(JSON.stringify({ pageId: c.pageId, index: c.index, sources: [{ url, title, site, published, quote: record.cells.join(" | "), columns: record.columns.join(" | "), captured: today, checked: true, verdict: "settles", official: true }] }) + "\n")) await once(out, "drain");
+  if (!out.write(JSON.stringify({ pageId: c.pageId, index: c.index, sources: [{ url, title, site, published, quote: record.cells.join(" | "), columns: record.columns.join(" | "), captured: today, checked: true, verdict: hasFurtherFigures(c.sentence) ? "part" : "settles", official: true }] }) + "\n")) await once(out, "drain");
 }
 out.end();
 await once(out, "close");
