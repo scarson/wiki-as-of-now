@@ -200,14 +200,26 @@ describe("fetchArticle", () => {
     expect(err.message).toMatch(/no pages/i);
   });
 
-  // Gap 1 — line 200 else path: !res.ok with a non-503 status (e.g. 429 rate-limit) whose JSON
-  // body carries no error key → WikimediaResponseError mentioning the HTTP status code.
-  it("throws WikimediaResponseError on a non-503 non-ok response (e.g. 429) with no error body", async () => {
-    // body.error is absent, res.ok=false, res.status=429 → the else-branch of the 503 guard fires
-    const { fetchFn } = stubFetch({ query: { pages: [] } }, { ok: false, status: 429 });
+  // Gap 1: !res.ok with a status a retry will not cure (e.g. 403) whose JSON body carries no
+  // error key → WikimediaResponseError mentioning the HTTP status code.
+  it("throws WikimediaResponseError on a non-retryable non-ok response (e.g. 403) with no error body", async () => {
+    const { fetchFn } = stubFetch({ query: { pages: [] } }, { ok: false, status: 403 });
     const err = await fetchArticle("Artemis program", { fetchFn }).catch(e => e);
     expect(err).toBeInstanceOf(WikimediaResponseError);
-    expect(err.message).toMatch(/429/);
+    expect(err.message).toMatch(/403/);
+  });
+
+  it.each([429, 500, 502])("throws the retryable WikimediaUnavailableError on %d, with a JSON or an HTML body", async (status) => {
+    // Wikimedia's edge rate-limits per client address and answers 429 with an HTML page.
+    const json = stubFetch({}, { ok: false, status });
+    await expect(fetchArticle("Anything", { fetchFn: json.fetchFn })).rejects.toBeInstanceOf(WikimediaUnavailableError);
+    const html = stubFetch(null, { ok: false, status, throwJson: true });
+    await expect(fetchArticle("Anything", { fetchFn: html.fetchFn })).rejects.toBeInstanceOf(WikimediaUnavailableError);
+  });
+
+  it("throws the retryable WikimediaUnavailableError when the request itself fails", async () => {
+    const fetchFn = async () => { throw new TypeError("fetch failed"); };
+    await expect(fetchArticle("Anything", { fetchFn })).rejects.toBeInstanceOf(WikimediaUnavailableError);
   });
 
   // Additional coverage — maxlag error with no `info` field: `body.error.info ?? ""` branch.

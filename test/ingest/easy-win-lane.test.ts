@@ -534,10 +534,21 @@ describe("getEasyWinLane", () => {
     const exec = freshTestExecutor();
     await seedEasyWin(exec);
 
-    const unexpectedError = new TypeError("boom — unexpected network failure");
-    const throwingFetch: FetchLike = async () => { throw unexpectedError; };
+    // A blank stored title is a data bug, not a fetch failure.
+    await exec.prepare("UPDATE articles SET title = ' ' WHERE page_id = ?").bind(PAGE_ID).run();
 
-    await expect(getEasyWinLane(exec, { fetchFn: throwingFetch, now: NOW })).rejects.toBe(unexpectedError);
+    await expect(getEasyWinLane(exec, { fetchFn: seedFetch, now: NOW })).rejects.toThrow("title must be a non-empty string");
+  });
+
+  it("skips a page whose request fails at the network, keeping its verdict", async () => {
+    const exec = freshTestExecutor();
+    await seedEasyWin(exec);
+    const droppedConnection: FetchLike = async () => { throw new TypeError("fetch failed"); };
+
+    const result = await getEasyWinLane(exec, { fetchFn: droppedConnection, now: NOW });
+
+    expect(result.summary.skipped).toEqual([{ pageId: PAGE_ID, outcome: "fetch_unavailable" }]);
+    expect(await selectEasyWinPageIds(exec, GATE_VERSION)).toContain(PAGE_ID);
   });
 
   // Gap (easy-win-lane.ts line 125): options.now ?? new Date() — the default clock path.
