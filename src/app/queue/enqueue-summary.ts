@@ -4,6 +4,7 @@ const SKIP_REASONS: [outcome: string, label: string][] = [
   ["skipped_quota", "over the daily quota"],
   ["skipped_ineligible", "not eligible"],
   ["not_found", "no longer listed"],
+  ["failed", "could not be sent, try again"],
 ];
 
 export function enqueueSummary(results: { outcome: string }[]): string {

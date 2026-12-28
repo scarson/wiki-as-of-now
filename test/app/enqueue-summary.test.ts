@@ -16,6 +16,10 @@ describe("enqueueSummary", () => {
     );
   });
 
+  it("says that a failed request can be tried again", () => {
+    expect(enqueueSummary(results("enqueued", "failed"))).toBe("Queued 1 for research, 1 skipped (1 could not be sent, try again).");
+  });
+
   it("still counts an outcome it has no wording for", () => {
     expect(enqueueSummary(results("something_else"))).toBe("Queued 0 for research, 1 skipped.");
     expect(enqueueSummary(results("something_else", "skipped_quota"))).toBe(
