@@ -123,6 +123,15 @@ describe("suppression", () => {
     // No contrast: the delay is background to a claim still asserted.
     expect(suppressionScore("The line is expected to open in 2022 after it was delayed by floods.", 2022)).toBe(0);
   });
+  it("does not veto a claim whose revised date has passed too", () => {
+    const contrast = "The line was planned to open in 2018 but was delayed and is now expected to open in 2022.";
+    const aside = "Originally planned to open in 2018, the line was delayed and is now expected to open by late 2022.";
+    for (const sentence of [contrast, aside]) {
+      expect(suppressionScore(sentence, 2018, 2026)).toBe(0);
+      expect(suppressionScore(sentence, 2018, 2022)).toBeGreaterThan(0); // the revised date is still ahead
+    }
+    expect(suppressionScore("It was planned to open in 2018 but was delayed and will exceed its 2017 budget.", 2018, 2026)).toBeGreaterThan(0);
+  });
   it("covers more speech verbs in attribution and schedule-change verbs in resolution", () => {
     // Rule 4: 'claimed/predicted' are reporting verbs (policy/biomedical prose).
     expect(suppressionScore("Avalere claimed in July 2022 that revenue would be lost and the program will end.", 2022)).toBeGreaterThan(0);

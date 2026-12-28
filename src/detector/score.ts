@@ -39,7 +39,7 @@ export function scoreClaim(input: ScoreInput): ScoredClaim {
   const isPast = year < asOfYear;
   const temporalRisk = Math.max(0, asOfYear - year);
   const futureTenseConfidence = MARKER_STRENGTH[marker] ?? 0;
-  const suppression = suppressionScore(sentence, year);
+  const suppression = suppressionScore(sentence, year, asOfYear);
 
   const total = isPast && suppression === 0 ? temporalRisk + futureTenseConfidence : 0;
 

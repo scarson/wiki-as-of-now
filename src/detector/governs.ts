@@ -33,8 +33,10 @@ export function governedYears(sentence: string, marker: string, pastYears: numbe
   const markerIndex = markerPosition(sentence, marker);
   const firstMarkerIndex = Math.min(...findExpectationMarkers(sentence).map(m => markerPosition(sentence, m)));
   const past = new Set(pastYears);
-  const eligible = yearOccurrences(sentence).filter(
-    occ => past.has(occ.value) && !isIncidental(sentence, markerIndex, firstMarkerIndex, occ)
+  const occurrences = yearOccurrences(sentence);
+  const layout = sentenceLayout(sentence, markerIndex, occurrences);
+  const eligible = occurrences.filter(
+    occ => past.has(occ.value) && !isIncidental(sentence, layout, markerIndex, firstMarkerIndex, occ)
   );
   return [...new Set(eligible.map(o => o.value))];
 }
@@ -50,9 +52,57 @@ function markerPosition(sentence: string, marker: string): number {
   return m ? m.index : -1;
 }
 
+/** What the year rules need to know about the whole sentence, gathered once so that each year costs constant time. */
+interface SentenceLayout {
+  /** Start offsets of the years inside balanced parentheses. */
+  parenthesized: Set<number>;
+  /** Start offsets of the years in a "from <year> to <year>" or "between <year> and <year>" range. */
+  ranged: Set<number>;
+  /** Start of the last clause boundary before the marker, or -1. */
+  boundaryBeforeMarker: number;
+  /** End of the first clause boundary after the marker, or Infinity. */
+  boundaryAfterMarker: number;
+  /** Offset of the first comma, or -1. */
+  firstComma: number;
+}
+
+function sentenceLayout(sentence: string, markerIndex: number, occurrences: YearOccurrence[]): SentenceLayout {
+  const parenthesized = new Set<number>();
+  const lastClose = sentence.lastIndexOf(")");
+  let depth = 0;
+  let scanned = 0;
+  for (const occ of occurrences) {
+    for (; scanned < occ.start; scanned++) {
+      if (sentence[scanned] === "(") depth++;
+      else if (sentence[scanned] === ")") depth--;
+    }
+    if (depth > 0 && lastClose >= occ.end) parenthesized.add(occ.start);
+  }
+
+  const ranged = new Set<number>();
+  for (const { re, sentenceInitialSafe } of RANGE_PATTERNS) {
+    for (const m of sentence.matchAll(re)) {
+      if (sentenceInitialSafe && m.index === 0) continue;
+      for (const year of yearOccurrences(m[0])) ranged.add(m.index + year.start);
+    }
+  }
+
+  let boundaryBeforeMarker = -1;
+  let boundaryAfterMarker = Infinity;
+  for (const m of sentence.matchAll(CLAUSE_BOUNDARY)) {
+    if (m.index + m[0].length <= markerIndex) boundaryBeforeMarker = m.index;
+    else if (m.index >= markerIndex) {
+      boundaryAfterMarker = m.index + m[0].length;
+      break;
+    }
+  }
+  return { parenthesized, ranged, boundaryBeforeMarker, boundaryAfterMarker, firstComma: sentence.indexOf(",") };
+}
+
 /** Composes the role discriminators. Built up across Phase 2. */
 function isIncidental(
   sentence: string,
+  layout: SentenceLayout,
   markerIndex: number,
   firstMarkerIndex: number,
   occ: YearOccurrence
@@ -63,10 +113,10 @@ function isIncidental(
     isAsOfDate(sentence, occ) ||
     isPastEventDate(sentence, firstMarkerIndex, occ) ||
     isStatementDate(sentence, markerIndex, firstMarkerIndex, occ) ||
-    isCrossClauseAside(sentence, markerIndex, occ) ||
+    isCrossClauseAside(sentence, layout, markerIndex, occ) ||
     isNounModifier(sentence, markerIndex, occ) ||
     isNamedEntity(sentence, markerIndex, occ) ||
-    isParentheticalOrRange(sentence, occ)
+    isParentheticalOrRange(sentence, layout, occ)
   );
 }
 
@@ -123,9 +173,12 @@ function isAsOfDate(sentence: string, occ: YearOccurrence): boolean {
 /** Past-tense verbs for a start, finish, or opening — events an article states as having happened. */
 const PAST_EVENT_VERB = "began|commenced|started|opened|launched|completed|concluded|ended|built";
 
+/** Asserts that the verb does not open a clause about an event still awaited ("When fully opened in …, it will"). */
+const NOT_AWAITED = "(?<!\\b(?:when|once|if|until)\\s+(?:\\w{1,20}ly\\s+)?)";
+
 /** A past event with its date running up to the year ("construction began on 1 October 2020"). */
 const PAST_EVENT_BEFORE = new RegExp(
-  `${NOT_FORWARD_PASSIVE}\\b(?:${PAST_EVENT_VERB})\\b[^.,;]{0,60}?\\b(?:in|on|by)\\s+(?:${DATELINE_DATE_TOKEN}){0,3}$`,
+  `${NOT_FORWARD_PASSIVE}${NOT_AWAITED}\\b(?:${PAST_EVENT_VERB})\\b[^.,;]{0,60}?\\b(?:in|on|by)\\s+(?:${DATELINE_DATE_TOKEN}){0,3}$`,
   "i"
 );
 
@@ -180,7 +233,7 @@ const ASIDE_PARTICIPLE =
   /\b(?:built|constructed|opened|founded|established|completed|updated)\s+(?:in\s+)?$/i;
 
 /** Clause boundaries that separate an aside from the marker's clause (§2.1). */
-const CLAUSE_BOUNDARY = /[,;—]|\b(?:which|who|that|where)\b/i;
+const CLAUSE_BOUNDARY = /[,;—]|\b(?:which|who|that|where)\b/gi;
 
 /**
  * A non-leading dateline frame ("… km. In 2017, …"): a sentence-period followed
@@ -201,12 +254,16 @@ const NONLEADING_DATELINE = new RegExp(
  */
 const LEADING_SUBORDINATE = /^(?:Though|Although|While|Whilst|Whereas)\b/i;
 
-function isCrossClauseAside(sentence: string, markerIndex: number, occ: YearOccurrence): boolean {
+function isCrossClauseAside(
+  sentence: string,
+  layout: SentenceLayout,
+  markerIndex: number,
+  occ: YearOccurrence
+): boolean {
   if (markerIndex < 0) return false;
   const localBefore = sentence.slice(Math.max(0, occ.start - 40), occ.start);
-  const lo = Math.min(markerIndex, occ.start);
-  const hi = Math.max(markerIndex, occ.start);
-  const boundaryBetween = CLAUSE_BOUNDARY.test(sentence.slice(lo, hi)); // §2.1
+  const boundaryBetween = // §2.1
+    markerIndex < occ.start ? layout.boundaryAfterMarker <= occ.start : layout.boundaryBeforeMarker >= occ.start;
 
   // (1) Participial aside: a clause boundary between marker and year, and the year
   // is governed by an aside participle ("…, built in 1910").
@@ -220,8 +277,7 @@ function isCrossClauseAside(sentence: string, markerIndex: number, occ: YearOccu
   // (3) Leading subordinate clause: sentence opens with Though/Although/While… and
   // the year sits in that leading clause (before the first comma), the marker after.
   if (boundaryBetween && LEADING_SUBORDINATE.test(sentence)) {
-    const firstComma = sentence.indexOf(",");
-    if (firstComma > occ.start && firstComma < markerIndex) return true;
+    if (layout.firstComma > occ.start && layout.firstComma < markerIndex) return true;
   }
 
   return false;
@@ -342,6 +398,17 @@ function isNamedEntity(sentence: string, markerIndex: number, occ: YearOccurrenc
 }
 
 /**
+ * Multi-word year ranges. `sentenceInitialSafe` marks a pattern whose sentence-initial match is the marker's own
+ * temporal window and is kept eligible.
+ */
+const RANGE_PATTERNS: { re: RegExp; sentenceInitialSafe: boolean }[] = [
+  // "from <year> to <year>": sentence-initial form is the marker's window (KEEP).
+  { re: /\bfrom\s+\d{4}\s+to\s+\d{4}\b/gi, sentenceInitialSafe: true },
+  // "between <year> and <year>": always an incidental historical span (DROP).
+  { re: /\bbetween\s+\d{4}\s+and\s+\d{4}\b/gi, sentenceInitialSafe: false },
+];
+
+/**
  * True when `occ` is inside balanced parentheses, OR part of a
  * `<year>[–-]<year>` / "from `<year>` to `<year>`" / "between `<year>` and
  * `<year>`" range (design §2 row 4). A range is only excluded as an incidental
@@ -351,44 +418,10 @@ function isNamedEntity(sentence: string, markerIndex: number, occ: YearOccurrenc
  * own temporal window (e.g. "From 2015 to 2022, units will be manufactured")
  * and MUST NOT be dropped — design §5 / README "excluded as not-incidental".
  */
-function isParentheticalOrRange(sentence: string, occ: YearOccurrence): boolean {
-  // --- Parenthetical check ---
-  // Count unmatched open parens before the year; if there are more opens than
-  // closes, and a closing paren appears after the year (within the sentence),
-  // the year is inside balanced parentheses.
-  const before = sentence.slice(0, occ.start);
-  const opens = (before.match(/\(/g) || []).length;
-  const closes = (before.match(/\)/g) || []).length;
-  const inParens =
-    opens > closes && /^[^)]*\)/.test(sentence.slice(occ.end));
-  if (inParens) return true;
+function isParentheticalOrRange(sentence: string, layout: SentenceLayout, occ: YearOccurrence): boolean {
+  if (layout.parenthesized.has(occ.start) || layout.ranged.has(occ.start)) return true;
 
-  // --- Range check ---
   // Adjacent hyphen/en-dash range: <year>[–-]<year>
   const around = sentence.slice(Math.max(0, occ.start - 10), occ.end + 10);
-  if (/\d{4}\s*[–\-]\s*\d{4}/.test(around)) return true;
-
-  // Multi-word range patterns: scan the full sentence so the end year can see
-  // the opening keyword even when it sits > 10 characters before the year.
-  // Each pattern object carries sentenceInitialSafe: a sentence-initial match
-  // of that pattern is the marker's own temporal window and is kept eligible.
-  const rangePatterns: { re: RegExp; sentenceInitialSafe: boolean }[] = [
-    // "from <year> to <year>": sentence-initial form is the marker's window (KEEP).
-    { re: /\bfrom\s+\d{4}\s+to\s+\d{4}\b/gi, sentenceInitialSafe: true },
-    // "between <year> and <year>": always an incidental historical span (DROP).
-    { re: /\bbetween\s+\d{4}\s+and\s+\d{4}\b/gi, sentenceInitialSafe: false },
-  ];
-  for (const { re, sentenceInitialSafe } of rangePatterns) {
-    re.lastIndex = 0;
-    let m: RegExpExecArray | null;
-    while ((m = re.exec(sentence)) !== null) {
-      // Is this occurrence's start position inside this match span?
-      if (occ.start < m.index || occ.start >= m.index + m[0].length) continue;
-      // Sentence-initial "From X to Y" is the marker's forward window — KEEP.
-      if (sentenceInitialSafe && m.index === 0) continue;
-      return true;
-    }
-  }
-
-  return false;
+  return /\d{4}\s*[–\-]\s*\d{4}/.test(around);
 }

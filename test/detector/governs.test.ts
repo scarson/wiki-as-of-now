@@ -466,4 +466,25 @@ describe("governedYears — cost on crafted input", () => {
       expect(performance.now() - start).toBeLessThan(2000);
     }
   });
+
+  it("stays fast when every year reaches the clause, parenthesis and range checks", () => {
+    for (const unit of ["2019 ", "(2019 ", "built in 2019 ", "from 2019 to 2019 "]) {
+      const sentence = `It will open ${unit.repeat(40_000)}`;
+      const start = performance.now();
+      governedYears(sentence, "will", [2019]);
+      expect(performance.now() - start, unit).toBeLessThan(2000);
+    }
+  });
+});
+
+describe("governedYears — conditional completion clause", () => {
+  it("keeps the date of an event the sentence still awaits", () => {
+    expect(governedYears("When completed in late 2022, the tower will be the tallest in the city.", "will", [2022])).toEqual([2022]);
+    expect(governedYears("Once launched in 2021, the satellite will provide coverage.", "will", [2021])).toEqual([2021]);
+    expect(governedYears("When fully opened in March 2023, the line will serve ten stations.", "will", [2023])).toEqual([2023]);
+  });
+
+  it("still drops the date of an event that a subject has completed", () => {
+    expect(governedYears("When construction began in 2020, the line was expected to open later.", "expected to", [2020])).toEqual([]);
+  });
 });

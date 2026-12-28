@@ -1,6 +1,6 @@
 // ABOUTME: Negative-pattern suppression — returns a penalty score that reduces false positives
 // ABOUTME: in stale-claim detection by identifying historical narration, quotations, and resolved claims.
-import { findExpectationMarkers } from "./markers";
+import { findExpectationMarkers, markerPattern } from "./markers";
 
 /**
  * A single "date-ish" token that can legitimately sit between a leading frame
@@ -90,6 +90,21 @@ const REPORTING_VERB =
  */
 export const NOT_FORWARD_PASSIVE = "(?<!\\bbe\\s+(?:\\w+ly\\s+)?)";
 
+/** A marker's target date, close enough after it to belong to it ("expected to open in late 2022"). */
+const TARGET_DATE = new RegExp(`^[^.;]{0,60}?\\b(?:in|by|on|for)\\s+(?:${DATELINE_DATE_TOKEN}){0,3}((?:19|20)\\d\\d)\\b`, "i");
+
+/**
+ * True when the text after a reported setback makes a fresh forward claim whose own date has passed ("… but was
+ * delayed and is now expected to open in 2022"). The article then still asserts an outdated plan.
+ */
+function revisedTargetHasPassed(afterSetback: string, asOfYear: number): boolean {
+  return findExpectationMarkers(afterSetback).some((marker) => {
+    const at = markerPattern(marker).exec(afterSetback);
+    const target = at && TARGET_DATE.exec(afterSetback.slice(at.index + at[0].length));
+    return !!target && Number(target[1]) < asOfYear;
+  });
+}
+
 /**
  * Penalty reported for each suppression rule that fires. Its size carries no
  * weight: score.ts drops a claim whenever the penalty is non-zero, which embodies
@@ -108,8 +123,10 @@ const SUPPRESSION_PENALTY = 100;
  * @param year     - The claim's anchor year (the past year the scorer is
  *                  scoring). Used by the dateline rule: a leading temporal
  *                  frame is only narration when its year IS the claim's year.
+ * @param asOfYear - The reference year; a revised target before it has passed. Defaults to
+ *                  the first year in which the claim itself is past.
  */
-export function suppressionScore(sentence: string, year: number): number {
+export function suppressionScore(sentence: string, year: number, asOfYear: number = year + 1): number {
   let rulesHit = 0;
 
   // Rule 1 — historical dateline narration.
@@ -184,17 +201,20 @@ export function suppressionScore(sentence: string, year: number): number {
   // delayed until October 2013"). The marker must come first: after "was delayed,
   // but is scheduled for 2025" the claim is the live one. Only the semicolon clause
   // the contrast answers is searched, so a setback to one item does not veto a
-  // claim about another.
+  // claim about another. A revised target that has itself passed keeps the claim live
+  // (revisedTargetHasPassed).
   const setback = SETBACK_REGEX.exec(sentence);
   if (setback) {
     const before = sentence.slice(0, setback.index).replace(/[;,\s]+$/, "");
     const contrastedClause = before.slice(before.lastIndexOf(";") + 1);
-    if (findExpectationMarkers(contrastedClause).length > 0) {
+    const after = sentence.slice(setback.index + setback[0].length);
+    if (findExpectationMarkers(contrastedClause).length > 0 && !revisedTargetHasPassed(after, asOfYear)) {
       rulesHit++;
     }
   }
   // The same outcome told with the plan as an aside to it (ASIDE_PLAN_SETBACK_REGEX).
-  if (ASIDE_PLAN_SETBACK_REGEX.test(sentence)) {
+  const asideSetback = ASIDE_PLAN_SETBACK_REGEX.exec(sentence);
+  if (asideSetback && !revisedTargetHasPassed(sentence.slice(asideSetback.index + asideSetback[0].length), asOfYear)) {
     rulesHit++;
   }
 
