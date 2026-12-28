@@ -1,0 +1,4 @@
+# Marks this directory as its own workspace root so it installs independently of the parent repository.
+packages: []
+allowBuilds:
+  esbuild: true

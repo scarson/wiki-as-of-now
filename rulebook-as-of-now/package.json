@@ -1,0 +1,20 @@
+{
+	"name": "rulebook-as-of-now",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"description": "Finds passages in the US Code of Federal Regulations whose own date, program or cross-reference has expired, with the official proof.",
+	"scripts": {
+		"test": "vitest run",
+		"typecheck": "tsc --noEmit"
+	},
+	"dependencies": {
+		"htmlparser2": "^12.0.0"
+	},
+	"devDependencies": {
+		"@types/node": "^24.13.0",
+		"esbuild": "^0.28.2",
+		"typescript": "^5.7.4",
+		"vitest": "^4.1.8"
+	}
+}
