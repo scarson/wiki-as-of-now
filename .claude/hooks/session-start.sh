@@ -87,12 +87,13 @@ esac
 # pnpm install is idempotent (fast on a warm store); but `pnpm install` alone will
 # NOT recompile an unchanged dependency, so a native ABI mismatch (e.g. a cached
 # node_modules built under the old Node major) is repaired with a targeted rebuild
-# gated on an actual load probe.
+# gated on a probe that opens a database: better-sqlite3 loads its native addon on
+# first open, so a bare require succeeds even when the addon cannot load.
 if [ -f "$REPO_ROOT/package.json" ]; then
   log "Syncing project dependencies (pnpm)…"
   ( cd "$REPO_ROOT" && PATH="$BIN_DIR:$PATH" pnpm install ) \
     >/dev/null 2>&1 || log "WARN: pnpm install failed (network?) — deps may be incomplete"
-  if ! ( cd "$REPO_ROOT" && PATH="$BIN_DIR:$PATH" node -e 'require("better-sqlite3")' ) >/dev/null 2>&1; then
+  if ! ( cd "$REPO_ROOT" && PATH="$BIN_DIR:$PATH" node -e 'new (require("better-sqlite3"))(":memory:")' ) >/dev/null 2>&1; then
     log "Native ABI mismatch — rebuilding better-sqlite3 against $("$BIN_DIR/node" --version 2>/dev/null)…"
     ( cd "$REPO_ROOT" && PATH="$BIN_DIR:$PATH" pnpm rebuild better-sqlite3 ) \
       >/dev/null 2>&1 || log "WARN: better-sqlite3 rebuild failed — DB tests may not load the native module"
