@@ -64,6 +64,14 @@ describe("references that are not listed", () => {
 		"See 40 CFR part 77 as then in effect.",
 		"See § 52.99 contained in 40 CFR part 1, revised April 1, 2001.",
 		"This part supplements the rules that were published by the Council in 40 CFR part 77 and took effect earlier.",
+		"(1) OMB 1625-0040—40 CFR 52.21, 52.97, 52.98, 52.99.",
+		"45 CFR part 81—Practice and procedure for hearings under part 77 of this title",
+		"A taxpayer may apply § 52.99 as contained in TD 9564 to such years. In applying § 52.99(d)(3), use the edition revised April 1, 2013.",
 		"10 CFR 20.5", // title 10 is not in the index at all
 	])("%s", (text) => expect(dead(text)).toEqual([]));
+
+	test("an appendix that reprints its own part is not followed into it", () => {
+		expect(findDeadReferences("The floor described in § 52.99.", { title: 40, part: "52", type: "APPENDIX" }, index)).toEqual([]);
+		expect(findDeadReferences("The floor described in § 60.7.", { title: 40, part: "52", type: "APPENDIX" }, index)).toHaveLength(1);
+	});
 });

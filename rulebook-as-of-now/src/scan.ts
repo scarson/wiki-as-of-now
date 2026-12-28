@@ -1,11 +1,12 @@
 // ABOUTME: Runs every check over parsed CFR sections and produces located findings.
 // ABOUTME: Pure: callers supply the parsed titles, the index and the as-of date.
 import { detectText, type FindingKind } from "./detect.ts";
+import type { EndedFinding } from "./ended.ts";
 import type { Section } from "./parse.ts";
 import { findDeadReferences, type RulebookIndex } from "./references.ts";
 
 export interface LocatedFinding {
-	kind: FindingKind | "reference";
+	kind: FindingKind | "reference" | "ended";
 	title: number;
 	chapter: string;
 	part: string;
@@ -26,9 +27,12 @@ export interface LocatedFinding {
 	why: string;
 	context: string[];
 	history: string;
+	/** For ended agencies and programs, the official document that states the end. */
+	proofTitle?: string;
+	proofUrl?: string;
 }
 
-export function scanSection(s: Section, asOf: string, index: RulebookIndex | null): LocatedFinding[] {
+export function scanSection(s: Section, asOf: string, index: RulebookIndex | null, ended?: (text: string, asOf: string) => EndedFinding[]): LocatedFinding[] {
 	const out: LocatedFinding[] = [];
 	const history = s.history || s.partSource;
 	const base = { title: s.title, chapter: s.chapter, part: s.part, section: s.section, type: s.type, heading: s.heading, history };
@@ -40,6 +44,9 @@ export function scanSection(s: Section, asOf: string, index: RulebookIndex | nul
 			// Official commentary explains rules with worked cases, so only its stated periods are listed.
 			if (/^Supplement I\b/.test(s.section) && (f.kind === "deadline" || f.kind === "promise")) continue;
 			out.push({ ...place, kind: f.kind, date: f.date, trigger: f.dateText, quote: f.sentence, why: f.why });
+		}
+		if (!p.example && !contents) for (const e of ended?.(p.text, asOf) ?? []) {
+			out.push({ ...place, kind: "ended", date: e.date, trigger: e.trigger, target: e.name, quote: e.sentence, why: `The passage relies on something that has ended. ${e.what}`, proofTitle: e.proofTitle, proofUrl: e.proofUrl });
 		}
 		if (!index || p.example) continue;
 		for (const r of findDeadReferences(p.text, s, index)) {

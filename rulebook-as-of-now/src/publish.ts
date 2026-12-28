@@ -19,6 +19,8 @@ export interface PublicRecord {
 	link: string;
 	/** Federal Register citations from the section's official history note. */
 	history: string[];
+	proofTitle?: string;
+	proofUrl?: string;
 	was?: string;
 	gone?: string;
 }
@@ -54,6 +56,7 @@ export function toPublicRecord(f: LocatedFinding & { agency: string }, existence
 		cite, agency: f.agency, heading: f.heading, kind: f.kind, date: f.date, trigger: f.trigger,
 		quote: excerpt(f.quote, f.trigger), why: f.why, link: currentLink(f), history: registerCitations(f.history),
 	};
+	if (f.kind === "ended") return { ...record, proofTitle: f.proofTitle, proofUrl: f.proofUrl };
 	if (f.kind !== "reference") return record;
 	const proof = existence.get(f.target!);
 	if (!proof?.existed) return null;

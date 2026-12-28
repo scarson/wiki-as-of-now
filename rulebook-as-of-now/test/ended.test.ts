@@ -1,0 +1,47 @@
+// ABOUTME: Tests for passages that still give work to an abolished agency or set rules for an ended program.
+// ABOUTME: The table here is a small stand-in; the real one is data/ended.json, each row with an official proof.
+import { describe, expect, test } from "vitest";
+import { endedMatcher, type Ended } from "../src/ended.ts";
+
+const row = (type: Ended["type"], name: string, ended: string, aliases: string[] = []): Ended => ({ type, name, aliases, ended, what: `${name} ended.`, proofTitle: "Public Law 1-1", proofUrl: "https://www.govinfo.gov/x", quote: "ended" });
+const find = endedMatcher([
+	row("agency", "Interstate Commerce Commission", "1996-01-01", ["ICC"]),
+	row("agency", "General Accounting Office", "2004-07-07"),
+	row("agency", "Office of Thrift Supervision", "2011-10-19", ["OTS"]),
+	row("program", "semiautomatic assault weapon", "2004-09-13", ["semiautomatic assault weapons"]),
+	row("program", "AFDC", "1997-07-01"),
+]);
+const names = (t: string, asOf = "2026-12-28") => find(t, asOf).map((f) => f.name);
+
+describe("an ended agency or program that a passage still relies on", () => {
+	test.each([
+		["The question will be submitted to the Interstate Commerce Commission for determination.", "Interstate Commerce Commission"],
+		["The Interstate Commerce Commission is hereby authorized and directed upon request of the Board to determine the issue.", "Interstate Commerce Commission"],
+		["Payment shall be obtained by forwarding Standard Form 1145 to the Claims Division, General Accounting Office.", "General Accounting Office"],
+		["(b) A savings association must notify the Director of the Office of Thrift Supervision before closing.", "Office of Thrift Supervision"],
+		["(a) Prohibition. No person shall manufacture, transfer, or possess a semiautomatic assault weapon.", "semiautomatic assault weapon"],
+		["The State must provide Medicaid to individuals who would be eligible to receive AFDC.", "AFDC"],
+	])("%s", (text, name) => expect(names(text)).toEqual([name]));
+
+	test("carries the day it ended, the sentence and the proof", () => {
+		const text = "Intro. Each carrier must file with the Interstate Commerce Commission. End.";
+		expect(find(text, "2026-12-28")[0]).toMatchObject({ date: "1996-01-01", trigger: "Interstate Commerce Commission", sentence: "Each carrier must file with the Interstate Commerce Commission.", offset: 7, proofUrl: "https://www.govinfo.gov/x" });
+	});
+});
+
+describe("mentions that do not rely on it", () => {
+	test.each([
+		"Records of the former Interstate Commerce Commission must be kept by the Board.",
+		"The system of accounts prescribed by the Interstate Commerce Commission is described in part 1201.",
+		"The Surface Transportation Board, successor to the Interstate Commerce Commission, must approve the plan.",
+		"Orders issued by the Office of Thrift Supervision before July 21, 2011, shall remain in effect.",
+		"(4) The Director of the Office of Thrift Supervision;",
+		"The payment may not exceed the AFDC payment standard in effect as of July 16, 1996.",
+		"The Interstate Commerce Commission was abolished and its functions must be read as those of the Board.",
+		"The program shall follow the BICC manual.",
+	])("%s", (text) => expect(names(text)).toEqual([]));
+
+	test("nothing is listed before the end date", () => {
+		expect(names("The question will be submitted to the Interstate Commerce Commission.", "1995-06-01")).toEqual([]);
+	});
+});

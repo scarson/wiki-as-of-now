@@ -36,3 +36,8 @@ test("long passages are cut at spaces around the trigger and keep it", () => {
 test("history citations are unique and newest first", () => {
 	expect(registerCitations("[1 FR 2, Jan. 1, 1936, as amended at 3 FR 4; 3 FR 4]")).toEqual(["3 FR 4", "1 FR 2"]);
 });
+
+test("an ended agency carries the document that ended it", () => {
+	const r = toPublicRecord(f({ kind: "ended", target: "Interstate Commerce Commission", date: "1996-01-01", proofTitle: "Public Law 104-88, section 101", proofUrl: "https://www.govinfo.gov/link/plaw/104/public/88" }), new Map())!;
+	expect(r).toMatchObject({ kind: "ended", date: "1996-01-01", proofTitle: "Public Law 104-88, section 101", proofUrl: "https://www.govinfo.gov/link/plaw/104/public/88" });
+});

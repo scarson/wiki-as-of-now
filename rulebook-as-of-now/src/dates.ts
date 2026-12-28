@@ -20,7 +20,7 @@ const MONTH =
 	"Jan\\.?|Feb\\.?|Mar\\.?|Apr\\.?|Jun\\.?|Jul\\.?|Aug\\.?|Sept?\\.?|Oct\\.?|Nov\\.?|Dec\\.?)";
 const YEAR = "((?:19|20)\\d\\d)";
 /** "2004", "2004 through 2008", "2004, 2005, and 2006", "2004-2008", "2004/2005". */
-const YEAR_LIST = "(?:19|20)\\d\\d(?:(?:\\s*,\\s*(?:and\\s+|or\\s+)?|\\s*[-–/]\\s*|\\s+(?:and|or|through|to|thru)\\s+)(?:19|20)\\d\\d)*";
+const YEAR_LIST = "(?:19|20)\\d\\d(?:(?:\\s*,\\s*(?:and\\s+|or\\s+)?|\\s*[-–/]\\s*|\\s+(?:and|or|through(?:\\s+and\\s+including)?|to|thru)\\s+)(?:19|20)\\d\\d)*";
 const SEASON = "(?:crop|marketing|program|reinsurance|school|award|fishing|contract|academic)\\s+years?";
 
 const pad = (n: number) => String(n).padStart(2, "0");

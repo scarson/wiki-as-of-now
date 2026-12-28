@@ -70,7 +70,7 @@ const HISTORIC_AFTER = /^[^.;]{0,60}?\b(?:as (?:in effect|it existed|they existe
 const FOREIGN_AFTER = /^\s*(?:\([^)]*\)\s*)*,?\s*of\s+(?!this\b|the? ?(?:part|chapter|subpart|title)\b|title\s+\d|part\s+\d|\d+\s+CFR)/i;
 
 /** Record-keeping, source notes, reproduced captions and worked cases mention a number without sending the reader there. */
-const MENTION_ONLY = /\bPaperwork Reduction Act\b|\bOMB (?:control|approval)\b|\bcontrol numbers?\b|\bIBR approved\b|\b\d+ FR \d+|\bInternal Revenue Code of 1939\b|^§+\s*[\d.]+\w*\s+[A-Z][^.]*\.?$|\bthe same facts\b/;
+const MENTION_ONLY = /\bPaperwork Reduction Act\b|\bOMB (?:control|approval|\d{4}-\d{4})|\bcontrol numbers?\b|\bIBR approved\b|\b\d+ FR \d+|\bInternal Revenue Code of 1939\b|^§+\s*[\d.]+\w*\s+[A-Z][^.]*\.?$|\bthe same facts\b/;
 const EXAMPLE_PASSAGE = /^(?:\([^)\s]{1,5}\)\s*)*(?:Examples?|Illustrations?)\b/;
 const RANGE_JOIN = /^\s*(?:through|to|[-–—])\s*(?:§+\s*)?$/;
 
@@ -126,10 +126,13 @@ function lookup(index: RulebookIndex, title: number, raw: string): { state: "liv
 }
 
 /** Lists references in `text` whose target is missing from, or reserved in, the indexed rulebook. */
-export function findDeadReferences(text: string, here: { title: number; part: string }, index: RulebookIndex): DeadReference[] {
+export function findDeadReferences(text: string, here: { title: number; part: string; type?: Section["type"] }, index: RulebookIndex): DeadReference[] {
 	const out: DeadReference[] = [];
 	if (EXAMPLE_PASSAGE.test(text)) return out;
-	const add = (ref: DeadReference) => { if (!out.some((o) => o.target === ref.target)) out.push(ref); };
+	/** Named elsewhere in the paragraph as an older text: "§ 1.2T as contained in TD 9564". */
+	const olderText = new Set([...text.matchAll(new RegExp(`(${SECTION_NUMBER})\\s*,?\\s+as (?:contained|published|in effect)`, "g"))].map((m) => m[1].replace(/(?:\([^()]*\))+$/, "")));
+	const reprint = (ref: DeadReference) => here.type === "APPENDIX" && ref.title === here.title && ref.part === here.part;
+	const add = (ref: DeadReference) => { if (!reprint(ref) && !olderText.has(ref.text.replace(/(?:\([^()]*\))+$/, "")) && !out.some((o) => o.target === ref.target)) out.push(ref); };
 	const sentences = splitSentences(text);
 	const mentionOnly = (at: number) => {
 		const s = sentences.findLast((s) => s.offset <= at);
@@ -157,6 +160,8 @@ export function findDeadReferences(text: string, here: { title: number; part: st
 		const local = m[3] !== undefined;
 		if (!m[1] && !local) continue;
 		if (mentionOnly(m.index) || historic(m.index, end)) continue;
+		// "45 CFR part 81—… under part 80 of this title" is the name of a rule in the other title.
+		if (local && /\b\d+ CFR part \w+\s*[—–-][^.;]*$/.test(text.slice(0, m.index))) continue;
 		const title = m[1] ? Number(m[1]) : m[4] ? Number(m[4]) : here.title;
 		const known = index.parts.get(title);
 		if (!known) continue;

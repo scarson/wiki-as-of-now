@@ -62,7 +62,7 @@ table{border-collapse:collapse;width:100%}th,td{text-align:start;padding:10px 12
 <body>
 <header class="band"><div class="in">
 <h1>Expired rule passages</h1>
-<p>Passages in the US Code of Federal Regulations whose own date has passed, or that point to a section that is gone. Each one links to the official proof. A listing states only that; an expired date can still have legal force.</p>
+<p>Passages in the US Code of Federal Regulations whose own date has passed, that rely on an agency or program that has ended, or that point to a section that is gone. Each one links to the official proof. A listing states only that; an expired date can still have legal force.</p>
 <nav aria-label="Sections"><a href="#list">The list</a><a href="#try">Try a passage</a><a href="#accuracy">How accurate</a><a href="#needs">What I need from you</a></nav>
 </div></header>
 
@@ -72,7 +72,7 @@ table{border-collapse:collapse;width:100%}th,td{text-align:start;padding:10px 12
 <div class="axis"><span id="y0"></span><span id="ymid">Year the date passed</span><span id="y1"></span></div>
 <div class="controls">
 <label>Search words or citation<input id="q" type="search" placeholder="e.g. 47 CFR 54 or hospice"></label>
-<label>Why it is listed<select id="kind"><option value="">Any reason</option><option value="self-expiry">States its own end date</option><option value="window">A window that closed</option><option value="deadline">A one-time deadline that passed</option><option value="period">Covers only a past period</option><option value="promise">An agency said it would act by then</option><option value="reference">Points to a section that is gone</option></select></label>
+<label>Why it is listed<select id="kind"><option value="">Any reason</option><option value="self-expiry">States its own end date</option><option value="window">A window that closed</option><option value="deadline">A one-time deadline that passed</option><option value="period">Covers only a past period</option><option value="promise">An agency said it would act by then</option><option value="ended">Relies on an ended agency or program</option><option value="reference">Points to a section that is gone</option></select></label>
 <label>Agency<select id="agency"><option value="">All agencies</option></select></label>
 </div>
 <p id="count" role="status">Loading the list…</p>
@@ -107,7 +107,7 @@ function route() {
 }
 addEventListener("hashchange", route); route();
 
-const KIND = { "self-expiry": "States its own end date", window: "Window closed", deadline: "Deadline passed", period: "Past period only", promise: "Promised by then", reference: "Points to a gone section" };
+const KIND = { "self-expiry": "States its own end date", window: "Window closed", deadline: "Deadline passed", period: "Past period only", promise: "Promised by then", ended: "Agency or program ended", reference: "Points to a gone section" };
 let rows = [], shown = 25, year = "", hits = [];
 let wantedAgency = "";
 let votes = null, mine = new Map();
@@ -125,6 +125,7 @@ const day = (iso) => iso ? new Date(`${iso}T12:00:00`).toLocaleDateString("en-US
 function card(r) {
 	const proof = el("div", { className: "proof" });
 	proof.append(out(r.link, "Passage in today’s official CFR"));
+	if (r.proofUrl) proof.append(out(r.proofUrl, `Proof it ended: ${r.proofTitle}`));
 	if (r.was) proof.append(out(r.was, "The target when it existed"), out(r.gone, "The same place after it was gone"));
 	for (const c of r.history.slice(0, 3)) proof.append(out(`https://www.federalregister.gov/citation/${c.replace(/ /g, "-")}`, `Federal Register, ${c}`));
 	const a = el("article", {},
@@ -214,7 +215,7 @@ const csvCell = (v) => `"${String(v ?? "").replace(/^[=+\-@]/, "'$&").replace(/"
 	if (!downloads) return;
 	$("csv").hidden = false;
 	$("csv").onclick = async () => {
-		const cols = ["cite", "agency", "heading", "kind", "date", "trigger", "quote", "why", "link", "was", "gone"];
+		const cols = ["cite", "agency", "heading", "kind", "date", "trigger", "quote", "why", "link", "proofUrl", "was", "gone"];
 		const data = [cols.join(","), ...hits.map((r) => cols.map((c) => csvCell(r[c])).join(","))].join("\r\n");
 		try { await downloads.save({ filename: "expired-rule-passages.csv", data }); } catch { /* the viewer declined */ }
 	};
