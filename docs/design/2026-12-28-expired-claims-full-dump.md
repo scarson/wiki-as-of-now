@@ -1,0 +1,70 @@
+<!-- ABOUTME: How the whole English Wikipedia is read for expired claims: rules, sources, tests, results and the reasoning behind them. -->
+<!-- ABOUTME: Holds the measured numbers, the dead ends and the open questions, so the next revision need not rediscover them. -->
+
+# Expired claims across the whole of English Wikipedia
+
+**Status:** rules frozen at commit `1a823c7` for the sealed check. Source finding is still short of its target.
+**Contract:** [Wikipedia generative-AI compliance contract](../policy/wikipedia-genai-compliance.md). Detection uses no model, nothing here writes article text, and nothing edits Wikipedia.
+
+## What it does
+
+1. `scripts/scan/extract.ts` streams a public dump, reads each article to sentences (`src/scan/`), and keeps a wide net of candidate sentences with their neighbours. Re-running rules on the net takes about a minute; re-reading the dump takes about half an hour on four cores.
+2. `scripts/scan/classify.ts` applies the fixed rules in `src/detector/expired.ts`.
+3. `scripts/scan/build-list.ts` ranks articles by monthly readers and writes the browsable list.
+4. `scripts/sources/` finds and checks sources (below).
+
+Each sentence lands in one of four groups:
+
+| Group | Meaning | On the main list |
+|---|---|---|
+| `overdue_plan` | Still written as future, although the date has passed | yes |
+| `dated_statement` | A changing value given for an old date | yes |
+| `past_plan` | A past-tense plan with no outcome, or a story told in the future tense | no |
+| `dated_status` | An old statement that may still hold | no |
+
+Biographies of living people and disputed articles sit in a separate human-only view and never carry a prepared source.
+
+## Results
+
+| Measure | Result | Target | How |
+|---|---|---|---|
+| Listed sentences truly out of date | **92.9%** (91.3–94.5) | 90% | 1,000 random main-list sentences, drawn after the freeze, labelled by five separate agents. A second reader agreed on 197 of 200. |
+| Same measure, first detector (`src/detector/detect.ts`) | 27.5% (21–34) | – | 200 random sentences it flags in the same net |
+| Expired sentences caught | about 17% (rough range 9–28%); about 40% of those with a clear time word | – | 1,200 random unlisted sentences, scaled by stratum |
+| Random claims with a settling source | 30% (18–42) | 70% | 60 random claims while building, one reader each |
+| Most-read claims with a settling source | 42 of 80 | – | same method |
+| Sealed check of 500 random claims | not run | 70% | saved until a trial comes near the target, because a sealed set can be used once |
+| Minutes per fix | not measured | 5 | needs real editors |
+
+The labels come from agents, not from Wikipedia editors. Readers of the same kind can share a blind spot, so agreement between them is weaker evidence than agreement with an editor.
+
+**Later edits did not confirm the rules.** The rules were run on part of the June 2023 copy. By December 2026, 37% of 1,702 flagged sentences had changed, against 41% of similar unflagged ones. Most expired sentences are never touched, and busy articles change for every reason, so this test cannot tell the groups apart.
+
+## Sources
+
+A source counts only when its words are found again on the page it is said to come from.
+
+- **Official data files** (`src/sources/official-figures.ts`). US places and Swiss communes are settled in bulk with no AI. A US place must also carry the claim's own old value in the official record, which keeps namesakes out. 12,189 claims were settled in eight seconds.
+- **Web pages.** Agents search with neutral queries and name pages to read. `live-pages.ts` opens them, `passages.ts` picks a few word-for-word passages and table rows, a reading agent points at one, and `check-quotes.ts` confirms it. A quoted table row must be a run of whole neighbouring cells of one row.
+- **Refusals are respected.** The reader obeys robots.txt under its own name and under the names of Anthropic's readers, because its passages go to an AI reader. This costs coverage: one statistics site that turns such readers away would by itself have settled 10 more of the 60 trial claims.
+
+## Reasoning and dead ends
+
+- **Wide net first, rules second.** The first version read the dump with the rules built in, and every rule change cost a full re-read. Keeping a net separate made blind rounds affordable. The net itself then proved too narrow (bracketed figures, undated plans in articles about one event), so the dump was read a second time.
+- **Agents score, they do not teach.** Until the owner decides otherwise, labels reach the rule-writers only as totals per rule and per coded feature. Rules came from reading other random samples. Rounds went 78%, 85%, 85%, 85%, 88%, 92.8%, 90.2% after widening, and 92.9% sealed.
+- **Newest official figure.** An old census is not out of date where no later census exists. `LAST_CENSUS` lists such countries from general knowledge; it needs a check whenever a country publishes a new census.
+- **Competition rules read like plans.** "Players who lose shall not be credited" is a standing rule. Plans taken from an article's title therefore skip rules sections and conditional sentences.
+- **Completeness and precision pull apart.** What the list misses is mostly plain present-tense text with an old year and no time word. Adding it by rule would bring in far more correct history than expired claims.
+- **Considered and left:** citations in other Wikipedia articles as a bulk source. The harvest works, but it mostly returned pages that repeat the claim.
+
+## What is still uncertain
+
+- Whether 70% is reachable for random claims. About one listed sentence in ten is a Russian village headcount, and no public per-village 2021 census file has been found so far.
+- Whether a newer estimate settles an old census count for editors, or only a newer census does. Here a newer official value counts.
+- How far the agents' idea of "out of date" matches an editor's.
+
+## Open decisions for the owner
+
+1. May agents' labels be shown to the rule-writers?
+2. Do past-tense plans with no outcome count as out of date?
+3. Should these rules replace the detector on the live site? Until then `detect.ts` is unchanged.

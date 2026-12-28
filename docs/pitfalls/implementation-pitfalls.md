@@ -27,7 +27,7 @@ This document serves three audiences. Start here, then go directly to the sectio
 | § | Section | You're working on... | Entries | Checklist |
 |---|---------|---------------------|---------|-----------|
 | 1 | [Data Layer (D1 / SQLite)](#section-1-data-layer-d1--sqlite) | Schema, migrations, SqlExecutor, audit-log persistence | DB-1 – DB-3 | §1.C |
-| 2 | [Detector (deterministic stale-claim detection)](#section-2-detector-deterministic-stale-claim-detection) | `src/detector/*` — markers, suppression, scoring, orchestration, fixtures | DET-1 – DET-3 | §2.C |
+| 2 | [Detector (deterministic stale-claim detection)](#section-2-detector-deterministic-stale-claim-detection) | `src/detector/*` — markers, suppression, scoring, orchestration, fixtures | DET-1 – DET-5 | §2.C |
 | 3 | [Safe-lane / untrusted-content scanning](#section-3-safe-lane--untrusted-content-scanning) | `src/safelane/*` — wikitext signal scans running on attacker-controllable article content | SAFE-1 | §3.C |
 | 4 | [Deploy / CI (wrangler, GitHub Actions, OpenNext)](#section-4-deploy--ci-wrangler-github-actions-opennext) | `wrangler.jsonc`, `workers/research/wrangler.jsonc`, `.github/workflows/*`, OpenNext build | CI-1 – CI-4 | §4.C |
 | 5 | [Research enqueue gating & metered spend](#section-5-research-enqueue-gating--metered-spend) | every path onto the metered/G11 research lane; per-user + global quota | GATE-1 – GATE-2 | §5.C |
@@ -153,6 +153,26 @@ The working fix is NOT whole-sentence suppression but a **year-eligibility filte
 
 **The Lesson:** "no deterministic discriminator exists" was too pessimistic — it was true only for the *whole-sentence* framing. Re-framing the question from "should this sentence be suppressed?" to "which year does the marker govern?" exposed a deterministic signal (clause position + per-year role) that closes most of the class without trading a visible FP for an invisible recall loss. When a deterministic approach hits a wall, check whether you're solving at the wrong granularity before declaring the floor irreducible.
 
+### DET-4: A Rule Tested Only on What It Flags Hides What It Misses
+
+**The Flaw:** Blind rounds on listed sentences rose from 78% to 93% right, and nothing in those numbers showed that the list held only about a sixth of what a strict reader would call out of date.
+
+**Why It Matters:** Precision alone rewards a shorter list. "Complete" is then claimed without evidence.
+
+**The Fix:** ALWAYS draw a second sample from the sentences the rules left out, split by how strong their time words are, and scale each part to its population. See the results table in [the full-dump design](../design/2026-12-28-expired-claims-full-dump.md).
+
+**The Lesson:** Report what is caught and what is missed side by side.
+
+### DET-5: "Newest Official Figure" Depends on the Country
+
+**The Flaw:** A 2011 census figure is out of date in Serbia and still the newest one in India. A year cut-off alone gets one of them wrong.
+
+**Why It Matters:** Editors lose trust when the list asks them to update a figure that has no newer value.
+
+**The Fix:** `LAST_CENSUS` in `src/detector/dated-statements.ts` names countries with no later census. Update it whenever one of them publishes a new census, and check it before each new dump.
+
+**The Lesson:** Staleness is a fact about the source, not only about the date.
+
 ---
 
 ### Review Checklist
@@ -164,6 +184,8 @@ The working fix is NOT whole-sentence suppression but a **year-eligibility filte
 - [ ] **Accepted recall gaps are documented in the plan + here, not silently present** — inline-year requirement, earliest-year/dateline interaction, `By`-deadline, mid-sentence attribution (DET-2)
 - [ ] **Mid-sentence attribution (Rule 4) uses event/reporting verbs ONLY, verb-before-date** — never forward-action verbs (deliver/build/complete/launch), or "will be completed in 2024" gets wrongly suppressed (DET-2)
 - [ ] **Incidental historical years are NOT "fixed" with a range/verb rule** — those traps over-suppress real positives ("From 2015 to 2022 … will be manufactured") or break forward claims; leave the FP unlabeled, don't game precision (DET-3)
+- [ ] **Every precision figure comes with a sample of unlisted sentences** — otherwise a shorter list looks like a better one (DET-4)
+- [ ] **`LAST_CENSUS` was checked against countries' latest censuses before a new dump is classified** (DET-5)
 
 ---
 
@@ -395,6 +417,9 @@ Pitfalls that arise when a session dispatches parallel subagents and consolidate
 <!-- - Added PREFIX-N (<title>) — <what and why> -->
 <!-- - Updated PREFIX-M — <what changed> -->
 
+## 2026-12-28 — Whole-dump expired-claim list
+- Added DET-4 (sample what the rules leave out, not only what they flag) and DET-5 (the newest official figure depends on the country). Found while building the full list; numbers in `docs/design/2026-12-28-expired-claims-full-dump.md`.
+
 ## 2026-07-18 — Claim-referent-context slice (migration 0010)
 - Added DB-3 (`ALTER TABLE ADD COLUMN` forces a specific splice in `schema.sql`) — the byte-parity test compares `sqlite_master` stored DDL, and SQLite splices `, col TYPE)` before the closing paren; the "pretty" formatting instinct fails parity. Discovered adding `stale_candidates.surrounding_text` ([PR #53](https://github.com/scarson/wiki-as-of-now/pull/53)).
 
@@ -439,6 +464,8 @@ Pitfalls that arise when a session dispatches parallel subagents and consolidate
 | DET-1 | Historical Dateline Narration Is the Dominant False-Positive Class | HIGH | VALIDATED | Detector |
 | DET-2 | Precision-Over-Recall Means Named, Accepted Recall Gaps | MEDIUM | VALIDATED | Detector |
 | DET-3 | Incidental Historical Years Are an Irreducible False-Positive Class | MEDIUM | VALIDATED | Detector |
+| DET-4 | A Rule Tested Only on What It Flags Hides What It Misses | HIGH | VALIDATED | Detector |
+| DET-5 | "Newest Official Figure" Depends on the Country | MEDIUM | VALIDATED | Detector |
 | SAFE-1 | Untrusted-Input Scans MUST Be Linear-Time in Input Length | HIGH | VALIDATED | Safe-lane / untrusted-content scanning |
 | CI-1 | GitHub Actions Rejects the `secrets` Context in ANY `if:` — Guard on env-Mapped Values Instead | HIGH | VALIDATED | Deploy / CI |
 | AI-1 | Validate the LIVE Model's Envelope, Input Mode, and Reasoning Budget — Fixtures Can't | HIGH | VALIDATED | Workers AI model integration |

@@ -192,6 +192,7 @@
   function why(c) {
     const cue = c[C.text].slice(c[C.cueAt], c[C.cueAt] + c[C.cueLen]), date = c[C.text].slice(c[C.dateAt], c[C.dateAt] + c[C.dateLen]);
     const due = day(c[C.due]), now = day(M.checkedOn);
+    if (c[C.kind] === 0 && !date) return `The sentence says “${cue}”, but the article’s title dates the event to ${Math.floor(c[C.due] / 10000)}. That time ended on ${due}, and the list was checked on ${now}.`;
     if (c[C.kind] === 0) return `The sentence says “${cue}” about ${date}. That time ended on ${due}, and the list was checked on ${now}.`;
     if (c[C.kind] === 1 || c[C.kind] === 3) return `The sentence gives a value or status “${c[C.cueAt] < c[C.dateAt] ? c[C.text].slice(c[C.cueAt], c[C.dateAt] + c[C.dateLen]) : `${cue} ${date}`}”. That is at least ${Math.floor((+M.checkedOn.replaceAll("-", "") - c[C.due]) / 10000)} years before the list was checked on ${now}.${c[C.kind] === 3 ? " It may still hold: it is only a few years old, or its subject has ended, or it is not the kind of thing that is bound to change." : ""}`;
     if (/-(?:old|long|told)$/.test(M.rules[c[C.rule]])) return `The sentence says “${cue}” about ${date}, which has passed. Wording like this is often a story told in the future tense, so it is kept out of the main list.`;
