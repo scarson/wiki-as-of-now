@@ -7,7 +7,7 @@ import Link from "next/link";
 import { StaleSentence } from "@/app/worksheet/components/StaleSentence";
 import { useBrowseAuthState } from "@/app/auth-state";
 import { canRequestResearch } from "@/app/browse-mode";
-import { enqueueSummary } from "@/app/queue/enqueue-summary";
+import { enqueueSummary, withoutSettled } from "@/app/queue/enqueue-summary";
 import { triageAction, type TriageFocus } from "@/app/queue/triage-keys";
 import { wikipediaArticleUrl, wikipediaSectionUrl } from "@/wikipedia/article-url";
 
@@ -112,10 +112,12 @@ export default function QueuePage() {
     sendingRef.current = true;
     setSending(true);
     setEnqueueMsg("Sending…");
+    const results: { candidateId: number; outcome: string; reasons?: string[] }[] = [];
+    // Claims from earlier chunks may already be queued when a later chunk fails, so an error says so too.
+    const afterEarlierResults = (msg: string) => (results.length === 0 ? msg : `${enqueueSummary(results)} The rest were not sent: ${msg}`);
     try {
       // The route caps one batch at 50 ids — chunk larger selections so a big lane
       // never produces a request the server rejects outright.
-      const results: { candidateId: number; outcome: string; reasons?: string[] }[] = [];
       for (let i = 0; i < candidateIds.length; i += 50) {
         const res = await fetch("/api/queue/enqueue-research", {
           method: "POST",
@@ -134,20 +136,21 @@ export default function QueuePage() {
             // client state so the nav chip, banner, and this control all flip to anonymous
             // (surfacing the sign-in affordance) instead of showing stale authenticated UI.
             setAnonymous();
-            setEnqueueMsg("Sign in to request research on these candidates.");
+            setEnqueueMsg(afterEarlierResults("Sign in to request research on these candidates."));
           } else if (res.status === 503) {
-            setEnqueueMsg("Research is currently disabled — try again later.");
+            setEnqueueMsg(afterEarlierResults("Research is currently disabled — try again later."));
           } else {
-            setEnqueueMsg(typeof body.error === "string" ? body.error : `Enqueue failed (${res.status})`);
+            setEnqueueMsg(afterEarlierResults(typeof body.error === "string" ? body.error : `Enqueue failed (${res.status})`));
           }
           return;
         }
-        results.push(...(body.results ?? []));
+        const answered = body.results ?? [];
+        results.push(...answered);
+        setSelected((prev) => withoutSettled(prev, answered));
       }
       setEnqueueMsg(enqueueSummary(results));
-      setSelected(new Set());
     } catch {
-      setEnqueueMsg("Could not reach the server. Please try again.");
+      setEnqueueMsg(afterEarlierResults("Could not reach the server. Please try again."));
     } finally {
       sendingRef.current = false;
       setSending(false);

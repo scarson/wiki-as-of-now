@@ -1,7 +1,7 @@
 // ABOUTME: Tests the message shown after a batch research request — accepted count plus why the rest were skipped.
 // ABOUTME: Covers every per-candidate outcome the batch route can return.
 import { describe, it, expect } from "vitest";
-import { enqueueSummary } from "../../src/app/queue/enqueue-summary";
+import { enqueueSummary, withoutSettled } from "../../src/app/queue/enqueue-summary";
 
 const results = (...outcomes: string[]) => outcomes.map((outcome) => ({ outcome }));
 
@@ -25,5 +25,16 @@ describe("enqueueSummary", () => {
     expect(enqueueSummary(results("something_else", "skipped_quota"))).toBe(
       "Queued 0 for research, 2 skipped (1 over the daily quota, 1 for another reason)."
     );
+  });
+});
+
+describe("withoutSettled", () => {
+  it("keeps failed and unsent claims selected, and drops every claim that got an answer", () => {
+    const answers = [
+      { candidateId: 1, outcome: "enqueued" },
+      { candidateId: 2, outcome: "failed" },
+      { candidateId: 3, outcome: "skipped_quota" },
+    ];
+    expect(withoutSettled(new Set([1, 2, 3, 4]), answers)).toEqual(new Set([2, 4]));
   });
 });

@@ -7,6 +7,12 @@ const SKIP_REASONS: [outcome: string, label: string][] = [
   ["failed", "could not be sent, try again"],
 ];
 
+/** `selected` without the claims that got a final answer; failed and unsent ones stay selected to be sent again. */
+export function withoutSettled(selected: ReadonlySet<number>, results: { candidateId: number; outcome: string }[]): Set<number> {
+  const settled = new Set(results.filter((r) => r.outcome !== "failed").map((r) => r.candidateId));
+  return new Set([...selected].filter((id) => !settled.has(id)));
+}
+
 export function enqueueSummary(results: { outcome: string }[]): string {
   const count = (outcome: string) => results.filter((r) => r.outcome === outcome).length;
   const accepted = count("enqueued");
