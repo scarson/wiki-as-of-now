@@ -105,3 +105,84 @@ test("only the expired sentence is reported, with its place in the passage", () 
 	expect(f.sentence).toBe("Until January 1, 2012, you may use the old form.");
 	expect(s.slice(f.offset, f.offset + f.sentence.length)).toBe(f.sentence);
 });
+
+describe("error groups found by reading every listed passage from builder agencies", () => {
+	test.each([
+		// historical data ranges feed a live formula
+		"Whiting quota will be allocated based on the permit's relative history from 1994 through 2003.",
+		"Counties shall be defined using the Census Bureau's data reflecting names valid through January 1, 2017.",
+		"The Administrator shall calculate the share based on landings for the base period 1985 through 1990.",
+		"Licensees may use later editions, but including only those editions through 1982.",
+		"There will be deducted the unpaid principal of the note and the unpaid interest thereon through September 30, 1931.",
+		// the month May is not the verb may
+		"(v) In Kansas, May 22 through June 16, 2008;",
+		"May 9, 1916, through April 5, 1917, in the case of a veteran who during such period served in Mexico.",
+		// history told after a date
+		"(iii) Prior to May 6, 2015, the partnership was publicly traded and had entered into a binding agreement;",
+		"(2) Prior to December 31, 2010, has sold securities to one or more investors that are not related persons;",
+		"Between August 1994 and August 1998, there have been 21 recalls of such clothing.",
+		// "before" that sorts people, papers or claims
+		"The Commissioner will consider students who have completed the course before March 16, 1979, as having completed it.",
+		"The Service must deny any motion to reopen a decision if the decision became final before November 12, 1999.",
+		"You must include evidence of consumption of the notified substance for food use by consumers prior to January 1, 1958.",
+		"For numbers on returns and other documents which must be filed before April 16, 1974, see the earlier edition.",
+		"Networks shall not interfere with networks for which complete notification is considered as having been received by the Bureau prior to 18 November 1995.",
+		"In applying the criteria, we will consider services that were provided, including services before October 1, 1981.",
+		// a live rule with a passed first instance
+		"A carrier shall file data no later than June 30, 2012, for the first year, and on the date it files its annual tariff in subsequent years.",
+		"The servicer shall mail a notice no later than June 30, 2016, or September 30 of the first calendar year in which the bank has had a change in status.",
+		"A listing of each district will be published on or before October 1, 1995, and whenever updated.",
+		"Refund amounts must be paid by December 31 of each report year, except that amounts for 2023 must be paid and reported by February 28, 2025.",
+		"For the 2017 fishing year and every fishing year after 2017, the deadline is July 1.",
+		"Beginning on January 1, 2014, a bank may include in capital debt issued prior to September 12, 2010.",
+		// continuing performance, not a one-time act
+		"Licensees shall provide signal coverage over at least 35 percent of the area no later than June 13, 2013.",
+		// quoted amendments and illustrations
+		"Paragraph (n) will be amended to read: “Engineering controls shall be reported no later than May 31, 2010.”",
+		"Thus, an organization with an accounting period ending in 2007 is required to submit a notice by May 15, 2008.",
+		"This paragraph shall terminate at midnight on December 31, 2019, provided that if Congress further extends this date, the rules remain in effect.",
+	])("%s", (text) => {
+		expect(kinds(text)).toEqual([]);
+	});
+
+	test("a span of fiscal years is dated by its last year", () => {
+		expect(detectText("For FY 2011 through FY 2018, a hospital must have fewer than 1,600 discharges.", ASOF)[0]).toMatchObject({ dateText: "FY 2018", date: "2018-09-30" });
+	});
+
+	test.each([
+		"The PSC bycatch limit will be an annual amount based on the ratio in each open target category from 2009 through 2019.",
+		"NMFS will mail an application to receivers with a valid permit in each of any two years from 1998 through 2004, as documented on fish tickets.",
+		"Before May 5, 2010, then the veteran's lifetime limit is $4,100.",
+		"Secret information shall be stored in the same manner or, until October 1, 2012, in a container that is locked.",
+		"The thresholds shall apply to systems for which complete notification information has been received by the Bureau by 14 November 2007.",
+		"You must include evidence of a history of consumption of the notified substance by consumers prior to January 1, 1958, and evidence of safety.",
+	])("a date that sorts or measures is not an end: %s", (text) => {
+		expect(kinds(text)).toEqual([]);
+	});
+
+	test("a dated condition in a list under an if-clause is not a window of its own", () => {
+		const context = ["(b) The veteran's lifetime limit is as follows, if the veteran first applies:"];
+		expect(detectText("(i) Before May 5, 2010, then the limit is $4,100.", ASOF, context)).toEqual([]);
+		expect(detectText("(i) Until May 5, 2010, the limit is $4,100.", ASOF, ["(b) Limits."])).toHaveLength(1);
+	});
+
+	test.each([
+		["This section will be enforced from December 2, 2025, through January 31, 2026.", "window"],
+		["From March 26, 2015 through December 31, 2017, a program may use the prior screening form.", "window"],
+		["Each State must provide a copy of its plan to CMS by June 30, 2005.", "deadline"],
+		["Except as provided in paragraph (b), applications must be filed by June 30, 2005.", "deadline"],
+		["All claims must be submitted before June 30, 2005.", "deadline"],
+		["Licensees authorized prior to December 7, 2000 may continue to use bandwidths wider than 11.25 kHz until January 1, 2005.", "window"],
+		["Expenses shall be assigned to the Carrier Common Line element until March 31, 1989.", "window"],
+		["Before January 1, 2001, if the claimant's earnings were less than the amount in Table 2, the Board will generally consider the work minor.", "window"],
+		["Beginning July 1, 2012 and until June 30, 2013, each study area's support shall not exceed $250 per line.", "window"],
+		["Effective January 1, 2006, and prior to January 1, 2011, payment for drugs is based on the methodology in § 414.904.", "window"],
+		["For payment year 2021, the attestation must be provided by December 31, 2020.", "deadline"],
+		["Carriers shall complete all translation and routing necessary to deliver 911 calls no later than September 11, 2002.", "deadline"],
+		["An application is timely filed and shall be accepted if it is received on or before June 9, 2003.", "deadline"],
+		["An applicant with proof of construction may extend the period for determining landings through December 31, 2004.", "window"],
+		["For FY 2011 through FY 2018, a hospital must have fewer than 1,600 discharges.", "window"],
+	])("still listed: %s", (text, kind) => {
+		expect(kinds(text).map((k) => k[0])).toEqual([kind]);
+	});
+});

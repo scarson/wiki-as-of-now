@@ -20,14 +20,28 @@ export interface Finding {
 	why: string;
 }
 
-const MODAL = /\b(?:must|shall|may|will|can|need not|should|is|are|applies|apply|does not|do not|has|have)\b/i;
+const MONTH = "(?:January|February|March|April|May|June|July|August|September|October|November|December)";
+
+/** The main verb of a live rule. Case matters: "May" is a month. */
+const MODAL = /\b(?:must|shall|may|will|can|need not|should|is|are|applies|apply|does not|do not)\b/;
+
+/** The clause after a date tells history or states a fact about someone, so the date does not limit a rule. */
+const TELLS_HISTORY = /\b(?:was|were|had|has|have|did)\b/;
+
+function rulesAfter(after: string): boolean {
+	const verb = MODAL.exec(after);
+	if (verb === null || /^,?\s*then\b/.test(after)) return false;
+	const lead = after.slice(0, verb.index);
+	const history = TELLS_HISTORY.exec(lead);
+	return history === null || /\b(?:if|that|which|who|whose|where|when)\b/.test(lead.slice(0, history.index));
+}
 
 /** Leading designators and a short run-in heading: "(b) Transition. " */
 const OPENING = /^(?:\([^)\s]{1,5}\)\s*)*(?:[A-Z][^.]{0,80}\.\s+)?/;
 
 /** Wording that keeps a dated rule alive past its date, or makes the end conditional. */
 const CONTINUES =
-	/\b(?:thereafter|each (?:subsequent|succeeding|following|year)|every (?:year|\w+ years)|(?:and|or) (?:any |each |all )?(?:subsequent|succeeding|later|future|following)|annually|and beyond|and after|or after|unless|or (?:until )?(?:a|such|any) (?:later|other|earlier)|whichever (?:\w+ ){0,3}(?:later|last|latest)|the later of|extended|or later)\b/i;
+	/\b(?:thereafter|each (?:subsequent|succeeding|following|year)|every (?:year|\w+ years)|(?:and|or) (?:any |each |all )?(?:subsequent|succeeding|later|future|following)|annually|and beyond|and after|or after|unless|or (?:until )?(?:a|such|any) (?:later|other|earlier)|whichever (?:\w+ ){0,3}(?:later|last|latest)|the later of|extended|further extends?|or later|whenever|or,? until|on an annual basis|for the first year,? and|and subsequently)\b|\bevery (?:[\w-]+ ){1,4}after\b|, or (?:January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2} of\b/i;
 
 const EXAMPLE_PARAGRAPH = /^(?:\([^)\s]{1,5}\)\s*)*Examples?\b/;
 /** Lettered or lone-initial actors ("Employee A", "B paid") mark a made-up story. */
@@ -47,7 +61,7 @@ const RANGE_OPEN = /^(?:from|between|beginning|starting|effective|for the period
 
 const ONE_TIME_ACT =
 	"(?:submit|submitted|file|filed|report|reported|request|requested|register|registered|notify|notified|elect|elected|publish|published|" +
-	"certify|certified|postmarked|received|enroll|enrolled|petition|return|returned|apply for|make (?:an|the|its|their) election|send|sent|mail|mailed|deliver|delivered|provide|provided|transmit|transmitted)";
+	"certify|certified|postmarked|received|enroll|enrolled|petition|return|returned|apply for|make (?:an|the|its|their) election|send|sent|mail|mailed|transmit|transmitted|complete|completed|(?:provide|deliver)(?:d|ed)?(?![^;]{0,80}\\b(?:services?|coverage|access|support|care)\\b))";
 const BY = "(?:by|no later than|not later than|on or before|before|prior to)\\s+(?:the close of business on |midnight on |close of business on )?";
 const DEADLINE = new RegExp(`\\b(?:must|shall|will|is required to|are required to|should|are due|is due)\\b[^;]{0,200}?\\b${ONE_TIME_ACT}\\b[^;]{0,200}?\\b${BY}$|\\b(?:is|are) due(?: to [^;]{0,60}?)? (?:on|${BY.replace("\\s+", "\\s+")})\\s*$`, "i");
 
@@ -61,10 +75,25 @@ const COHORT = /\b(?!(?:need|used|required|permitted|allowed|authorized)\b)(?<!\
 const NOT_UNTIL = /\b(?:not|no|never)\b[^.;]{0,120}\b(?:until|before|prior to)\s+$/i;
 
 /** Past service, exposure or membership that still decides who qualifies. */
-const PAST_EVENT = /\b(?:those|persons?|anyone|individuals?|veterans?|members?)\s+(?:who|that)\b[^;]{0,200}$|\bthe period [^;]{0,80}$/i;
+const PAST_EVENT = /\b(?:those|persons?|anyone|individuals?|veterans?|members?)\s+(?:who|that)\b[^;]{0,200}$|(?<!\bextend )\bthe period [^;]{0,80}$/i;
 
 /** Opens a made-up scenario; the rest of the paragraph usually continues it. */
-const SCENARIO = /\b(?:for example|for instance|assum(?:e|es|ing)|suppose|to illustrate|illustration)\b|\be\.g\./i;
+const SCENARIO = /^Thus,|\b(?:for example|for instance|assum(?:e|es|ing)|suppose|to illustrate|illustration)\b|\be\.g\./i;
+
+/** An if-clause or definition that a list item completes: its dates decide who is covered. */
+const CONDITION_LIST = /\b(?:if|who|when|whether|means|qualif\w+|eligib\w+|either|one of|any of|following (?:criteria|conditions))\b[^.]*[:—]\s*$/i;
+
+/** Records and products described by the span of years they come from. */
+const DATA_SPAN = /\b(?:histor(?:y|ies)|data|catch|landings?|interest|base period|issue dates?|editions?|revisions?|names|records?|documented|earned|accrued|period|deliver(?:y|ed)|assigned|registered|landed|bonds?)\b[^,;]{0,60}$/i;
+/** "from 2009 …": the first date of a span written in the middle of a sentence. */
+const SPAN_START = new RegExp(`(?:\\b(?:from|between|for)\\s+)?(?:${MONTH}\\s+)?(?:\\d{1,2},?\\s+)?(?:\\b\\d{4}|\\b${MONTH}(?:\\s+\\d{1,2})?),?\\s+$`);
+const IN_FORCE = /\b(?:effective|appl(?:y|ies)|applicable|in effect|in force|enforced|(?:is|are|be|remains?) (?:\w+ )?(?:valid|available|closed|open|prohibited))\b[^;]{0,60}$/i;
+
+/** A main rule goes on and only an exception or a starting point carries the date. */
+const EXCEPTION = /\b(?:except(?: that| for)|provided,? (?:however,? )?that|beginning with|commencing (?:with|on)|starting with)\b[^;]*$/i;
+
+/** Words that turn a clause into a test of who or what is covered. */
+const SORTS = /\b(?:that|which|who|whose|if|when|where|unless|having|with respect to|considered as|including|evidence of|history of)\b/i;
 
 const PERIOD_OPEN = /^(?:for|during|in)\s+(?:the\s+|each of (?:the\s+)?)?$/i;
 
@@ -83,26 +112,57 @@ function inParentheses(body: string, d: DateMention): boolean {
 	return before.lastIndexOf("(") > before.lastIndexOf(")") && body.indexOf(")", d.endOffset) >= 0;
 }
 
-function classify(body: string, d: DateMention, all: DateMention[]): FindingKind | null {
+/** The words between the duty and the date: a condition there means the date belongs to the condition. */
+function dateBelongsToDuty(before: string): boolean {
+	if (!/(?<!\bon or )\b(?:before|prior to|in|during)\s+$/i.test(before)) return !/\b(?:which|that|who) (?:must|shall|will|should)\b[^,;]*$/i.test(before) && !/\b(?:considered as|for which)\b[^;]*$/i.test(before);
+	const duty = [...before.matchAll(/\b(?:must|shall|will|should|required to)\b/g)].at(-1);
+	return duty !== undefined && !SORTS.test(before.slice(duty.index)) && !/\b(?:which|that|who)\s+$/i.test(before.slice(0, duty.index));
+}
+
+/** "from D1 through D2" with nothing but the joining words between the two dates. */
+function closesRange(body: string, d: DateMention, all: DateMention[]): boolean {
+	return all.some((o) => o.endOffset <= d.startOffset && (RANGE_OPEN.test(body.slice(0, o.startOffset)) || PERIOD_OPEN.test(body.slice(0, o.startOffset))) && /^,?\s*(?:and\s+)?(?:through|to|until|and|prior to|before)(?:\s+ending(?: on)?)?\s+$/i.test(body.slice(o.endOffset, d.startOffset)));
+}
+
+function closesWindow(before: string, after: string): boolean {
+	if (!WINDOW_CLOSE.test(before) || !/^\s*(?:[.,;:)]|$)/.test(after)) return false;
+	if (!/\b(?:may|must|shall|will|need not|can)\b[^;]*$/.test(before)) return false;
+	const lead = before.replace(WINDOW_CLOSE, "");
+	if (/\bexcept\b/i.test(before)) return false;
+	if (SPAN_START.test(lead)) return IN_FORCE.test(lead) && !DATA_SPAN.test(lead.replace(SPAN_START, ""));
+	return /\buntil\s/i.test(before.slice(lead.length)) || /\bextend\b[^;]*$/.test(lead) || !DATA_SPAN.test(lead);
+}
+
+function classify(body: string, d: DateMention, all: DateMention[], enclosing: string): FindingKind | null {
 	const before = body.slice(0, d.startOffset);
 	const after = body.slice(d.endOffset);
-	const startsRange = all.some((o) => o !== d && RANGE_OPEN.test(body.slice(0, o.startOffset)));
 
 	if (inParentheses(body, d) || /^[^;]{0,200}?\b(?:after|beginning|since)\s+(?:that date|such date)\b/i.test(after) || new RegExp(`\\b(?:after|beginning(?: on)?|on and after)\\s+${escape(d.text)}`, "i").test(after)) return null;
 	if (NOT_UNTIL.test(before) || PAST_EVENT.test(before)) return null;
 	if (SELF_ENDS.test(before)) return "self-expiry";
-	if (WINDOW_OPEN.test(before) && /^\s*,?\s*\S/.test(after) && MODAL.test(after)) return "window";
-	if (startsRange && /\b(?:through|to|until|and|ending(?: on)?)\s+$/i.test(before) && MODAL.test(after)) return "window";
-	if (PERIOD_OPEN.test(before) && (d.kind === "fiscal-year" || d.kind === "season" || d.kind === "calendar-year") && MODAL.test(after)) return "period";
-	if (WINDOW_CLOSE.test(before) && !/\bexcept\b/i.test(before) && /\b(?:may|must|shall|will|need not|can)\b[^;]*$/i.test(before) && /^\s*(?:[.,;:)]|$)/.test(after)) return "window";
+	if (EXCEPTION.test(before)) return null;
+	const sorts = CONDITION_LIST.test(enclosing);
+	if (!sorts && WINDOW_OPEN.test(before) && rulesAfter(after)) return "window";
+	if (!sorts && closesRange(body, d, all) && rulesAfter(after)) return "window";
+	if (PERIOD_OPEN.test(before) && (d.kind === "fiscal-year" || d.kind === "season" || d.kind === "calendar-year") && !/^,?\s*(?:through|to|and|or)\s+(?:FY|fiscal|calendar|\d{4})/i.test(after) && rulesAfter(after)) return "period";
+	if (closesWindow(before, after)) return "window";
 	if (COHORT.test(before.replace(new RegExp(`\\b(?:until|through|${BY})\\s*$`, "i"), ""))) return null;
+	if (!dateBelongsToDuty(before)) return null;
 	if (PROMISE.test(before)) return "promise";
 	if (DEADLINE.test(before)) return "deadline";
 	return null;
 }
 
-/** Finds expired passages in one paragraph of regulation text. */
-export function detectText(text: string, asOf: string): Finding[] {
+function insideQuotes(body: string, d: DateMention): boolean {
+	const before = body.slice(0, d.startOffset);
+	return before.lastIndexOf("“") > before.lastIndexOf("”");
+}
+
+/**
+ * Finds expired passages in one paragraph of regulation text.
+ * `context` holds the enclosing paragraphs, outermost first; a list item can only be read with the text that opens the list.
+ */
+export function detectText(text: string, asOf: string, context: string[] = []): Finding[] {
 	const out: Finding[] = [];
 	if (EXAMPLE_PARAGRAPH.test(text)) return out;
 	for (const s of splitSentences(text)) {
@@ -113,7 +173,8 @@ export function detectText(text: string, asOf: string): Finding[] {
 		const dates = findDates(body);
 		if (dates.length === 0 || dates.some((d) => d.end >= asOf)) continue;
 		for (const d of dates) {
-			const kind = classify(body, d, dates);
+			if (insideQuotes(body, d)) continue;
+			const kind = classify(body, d, dates, context.at(-1) ?? "");
 			if (!kind) continue;
 			out.push({ kind, date: d.end, dateText: d.text, sentence: s.text, offset: s.offset, why: reason[kind](d.text) });
 			break;

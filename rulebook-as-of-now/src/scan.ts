@@ -34,7 +34,11 @@ export function scanSection(s: Section, asOf: string, index: RulebookIndex | nul
 	const base = { title: s.title, chapter: s.chapter, part: s.part, section: s.section, type: s.type, heading: s.heading, history };
 	for (const p of s.passages) {
 		const place = { ...base, label: p.label, passage: p.index, context: p.context };
-		if (!p.example) for (const f of detectText(p.text, asOf)) out.push({ ...place, kind: f.kind, date: f.date, trigger: f.dateText, quote: f.sentence, why: f.why });
+		if (!p.example) for (const f of detectText(p.text, asOf, p.context)) {
+			// Official commentary explains rules with worked cases, so only its stated periods are listed.
+			if (/^Supplement I\b/.test(s.section) && (f.kind === "deadline" || f.kind === "promise")) continue;
+			out.push({ ...place, kind: f.kind, date: f.date, trigger: f.dateText, quote: f.sentence, why: f.why });
+		}
 		if (!index) continue;
 		for (const r of findDeadReferences(p.text, s, index)) {
 			out.push({
