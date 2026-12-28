@@ -1,36 +1,33 @@
 // ABOUTME: The snippet assembler — the HUMAN writes the sentence; the tool mechanically builds the <ref> from metadata.
-// ABOUTME: The textarea value is NEVER passed to buildRefWikitext (G1/G16); a hint discourages pasting the model's quote.
+// ABOUTME: The textarea value is NEVER passed to buildCitationRef (G1/G16); a hint discourages pasting the model's quote.
 "use client";
 
 import { useMemo, useState } from "react";
-import { buildRefWikitext } from "@/worksheet/ref-assembler";
+import { buildCitationRef, type CitationDetails, type CitedSource } from "@/worksheet/citation-draft";
 
 interface SnippetAssemblerProps {
-  /** A real, opened source URL the human is citing (from a verified evidence card). */
-  url: string;
+  /** The real, opened source the human is citing (from a verified evidence card), with the details typed for it. */
+  source: CitedSource;
+  /** Every opened source, in the order opened — the human chooses among them once there are two or more (G5). */
+  openedUrls: readonly string[];
   /** Today, in ISO date form — the access date for the citation. */
   accessedDate: string;
+  onChooseSource: (url: string) => void;
+  onEditDetails: (url: string, edit: Partial<CitationDetails>) => void;
 }
 
-export function SnippetAssembler({ url, accessedDate }: SnippetAssemblerProps) {
+export function SnippetAssembler({
+  source,
+  openedUrls,
+  accessedDate,
+  onChooseSource,
+  onEditDetails,
+}: SnippetAssemblerProps) {
   const [sentence, setSentence] = useState("");
-  const [title, setTitle] = useState("");
-  const [publisher, setPublisher] = useState("");
-  const [publishedDate, setPublishedDate] = useState("");
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
 
   // The ref is built ONLY from deterministic source metadata — NEVER from `sentence` (G1/G16).
-  const ref = useMemo(
-    () =>
-      buildRefWikitext({
-        url,
-        title: title.trim() || url,
-        publisher: publisher.trim() || undefined,
-        publishedDate: publishedDate.trim() || undefined,
-        accessedDate,
-      }),
-    [url, title, publisher, publishedDate, accessedDate],
-  );
+  const ref = useMemo(() => buildCitationRef(source, accessedDate), [source, accessedDate]);
 
   async function copy() {
     // Copy the human's sentence followed by the mechanical ref — the two are assembled here, never auto-fused upstream.
@@ -61,12 +58,34 @@ export function SnippetAssembler({ url, accessedDate }: SnippetAssemblerProps) {
         className="mt-3 w-full rounded-md border border-hairline-gray bg-transparent px-3 py-2 text-sm text-body-gray outline-none"
       />
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+      {openedUrls.length > 1 && (
+        <fieldset className="mt-4">
+          <legend className="text-xs text-dust-gray">Source to cite</legend>
+          {openedUrls.map((url) => (
+            <label key={url} className="mt-2 flex items-start gap-2 text-sm text-body-gray">
+              <input
+                type="radio"
+                name="cited-source"
+                value={url}
+                checked={url === source.url}
+                onChange={() => onChooseSource(url)}
+                className="mt-0.5 accent-[var(--ledger-olive)]"
+              />
+              <span className="font-mono text-xs break-all">{url}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+
+      <p className="mt-4 text-xs text-dust-gray">
+        Citation details for <span className="font-mono text-body-gray break-all">{source.url}</span>
+      </p>
+      <div className="mt-2 grid gap-3 sm:grid-cols-2">
         <label className="text-xs text-dust-gray">
           Source title
           <input
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
+            value={source.details.title}
+            onChange={(e) => onEditDetails(source.url, { title: e.target.value })}
             placeholder="Title shown on the source page"
             className="mt-1 w-full rounded-md border border-hairline-gray bg-transparent px-3 py-2 text-sm text-body-gray outline-none"
           />
@@ -74,8 +93,8 @@ export function SnippetAssembler({ url, accessedDate }: SnippetAssemblerProps) {
         <label className="text-xs text-dust-gray">
           Publisher (optional)
           <input
-            value={publisher}
-            onChange={(e) => setPublisher(e.target.value)}
+            value={source.details.publisher}
+            onChange={(e) => onEditDetails(source.url, { publisher: e.target.value })}
             placeholder="Publishing organization"
             className="mt-1 w-full rounded-md border border-hairline-gray bg-transparent px-3 py-2 text-sm text-body-gray outline-none"
           />
@@ -83,8 +102,8 @@ export function SnippetAssembler({ url, accessedDate }: SnippetAssemblerProps) {
         <label className="text-xs text-dust-gray">
           Published date (optional — confirm against the source)
           <input
-            value={publishedDate}
-            onChange={(e) => setPublishedDate(e.target.value)}
+            value={source.details.publishedDate}
+            onChange={(e) => onEditDetails(source.url, { publishedDate: e.target.value })}
             placeholder="YYYY-MM-DD"
             className="mt-1 w-full rounded-md border border-hairline-gray bg-transparent px-3 py-2 text-sm text-body-gray outline-none"
           />
