@@ -1,0 +1,26 @@
+{
+ "seal_day": "2023-12-31",
+ "seed": 20231231,
+ "holdouts": {
+  "regions": [
+   "KS",
+   "ME",
+   "NJ",
+   "VA"
+  ],
+  "kinds": [
+   "Natural Gas Internal Combustion Engine",
+   "Petroleum Liquids"
+  ]
+ },
+ "open_records": 9745,
+ "sealed_records": 5222,
+ "sealed_sha256": "9808b4f34b45853d68aa4d91618303d3ee65ad897f6256d6039bd7a36379288b",
+ "raw_sha256": {
+  "core_eia860__scd_generators.parquet": "daa04be9efc6179f6929bed80aca8e6b09fc8b41254e52418e335f9739873da0",
+  "core_eia860__scd_plants.parquet": "689331ef984394b073be090c086af832227073e975ccc1e10fa42040ffee9dc2",
+  "core_eia__entity_generators.parquet": "52db97811ed725fae9decb71d7dd72a9d4ad52b653b55994d120a3dcede50de8",
+  "core_eia__entity_plants.parquet": "9e6c55bb2af2d508bb11b1db4372b1a0c38f7c6d8cc4ee3432adfe13b7381897",
+  "eia860m.parquet": "138677b571df32873cf5d76e571199dc71047bc6ef40390d31487a8d915dfa77"
+ }
+}
