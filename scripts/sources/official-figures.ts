@@ -185,6 +185,19 @@ function swissResidents(): Source {
   return { table: t, url: "https://www.pxweb.bfs.admin.ch/pxweb/en/px-x-0102010000_101/px-x-0102010000_101/px-x-0102010000_101.px/", title: "Permanent resident population by commune and sex, 2025 (table)", site: "bfs.admin.ch", published: "2026", about: /\bSwi(?:tzerland|ss)\b/, settle: (c) => list.settle(c) };
 }
 
+function bulgaria(): Source {
+  const t = table("bulgaria/bulgaria_settlements_2025.csv");
+  // Its yearly counts differ from census counts of the same year, so they are not compared with the claim.
+  return register(/\bBulgaria/, { url: "https://www.nsi.bg/en/infostat/1089", title: "Population by settlements and sex, 31 December 2025 (table)", site: "nsi.bg", published: "2026" },
+    t, ["name", "population_2025"], 2025, (r) => (r[7] === "" || r[7] === "-" ? null : { name: r[1], regions: [r[4], r[6]], value: Number(r[7]), old: {} }));
+}
+
+function hungary(): Source {
+  const t = table("hungary/hungary_settlements_2026.csv");
+  return register(/\bHungary\b/, { url: "https://www.ksh.hu/docs/helysegnevtar/hnt_letoltes_2026.xlsx", title: "Magyarország helységnévtára (Gazetteer of Hungary), 1 January 2026 (table)", site: "ksh.hu", published: "2026" },
+    t, ["name", "population_2026-01-01"], 2026, (r) => ({ name: r[0], regions: [r[3]], value: Number(r[8]), old: {} }));
+}
+
 const SOURCES: Record<string, Source> = {
   us: { table: estimates, url: CENSUS, title: "City and Town Population Totals: 2020–2025 (data file)", site: "census.gov", published: "2026", about: /./, settle: (c) => us.settle(c) },
   ...(existsSync(`${dir}/ch_sex`) && { residents: swissResidents() }),
@@ -198,6 +211,8 @@ const SOURCES: Record<string, Source> = {
   ...(existsSync(`${dir}/united_states`) && { cdp: usDesignatedPlaces() }),
   ...(existsSync(`${dir}/us_pl`) && { township: usTownships() }),
   ...(existsSync(`${dir}/sweden`) && { se: sweden() }),
+  ...(existsSync(`${dir}/bulgaria`) && { bg: bulgaria() }),
+  ...(existsSync(`${dir}/hungary`) && { hu: hungary() }),
   ...(existsSync(`${dir}/estonia`) && { ee: estonia() }),
 };
 const out = createWriteStream(outFile);
