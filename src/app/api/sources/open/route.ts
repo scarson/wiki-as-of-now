@@ -4,6 +4,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { d1Executor } from "@/db/client";
 import { confirmSourceOpened, type ConfirmInput } from "@/worksheet/source-gate";
 import { resolveCurrentUser } from "@/auth/current-user";
+import { crossOriginRefusal } from "@/auth/origin-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,8 @@ function json(body: unknown, status: number): Response {
 const HEX64 = /^[0-9a-f]{64}$/;
 
 export async function POST(request: Request): Promise<Response> {
+  const refusal = crossOriginRefusal(request); // audit rows are permanent — see origin-guard
+  if (refusal) return refusal;
   let body: Partial<ConfirmInput>;
   try {
     body = ((await request.json()) ?? {}) as Partial<ConfirmInput>;
