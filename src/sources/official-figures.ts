@@ -52,6 +52,7 @@ const number = (s: string) => Number(s.replace(/,/g, ""));
 /** The headcount a sentence states for a whole place, or null when it states another measure. */
 function statedPopulation(sentence: string): number | null {
   const m = /\bthere (?:were|was|are) (?:a total of )?(\d[\d,]*) (?:people|residents|inhabitants)\b/i.exec(sentence)
+    ?? /\b(?:has|had|with) (?:about |around |approximately |some )?(\d[\d,]*) (?:people|residents|inhabitants)\b/i.exec(sentence)
     ?? /\bpopulation (?:\((?:as of|at)[^)]{0,40}\) )?(?:was|is|of|stood at|totall?ed)(?: about| around)? (\d[\d,]*)\b(?!\s*%|\.\d)/i.exec(sentence);
   return m ? number(m[1]) : null;
 }
@@ -155,5 +156,48 @@ export class SwissCommunes {
     const row = (canton && this.byName.get(`${name} (${canton})`)) || this.byName.get(name);
     if (!row || !row[column]) return null;
     return { columns: [this.header[1], this.header[column]], cells: [row[1], row[column]] };
+  }
+}
+
+export interface RegisterPlace {
+  name: string;
+  /** Larger places it belongs to; one of them must be named by the article. */
+  regions: string[];
+  cells: string[];
+  value: number;
+  /** Earlier official values by year, where the file has them. */
+  old: Record<number, number>;
+}
+
+/** Without an old value to compare, a place of a very different size is taken for a namesake. */
+const MAX_SIZE_RATIO = 3;
+
+/** One country's official list of places with their newest population. */
+export class PlaceRegister {
+  private readonly byName = new Map<string, RegisterPlace[]>();
+
+  constructor(places: RegisterPlace[], private readonly file: { columns: string[]; year: number }) {
+    for (const p of places) {
+      const key = fold(p.name);
+      (this.byName.get(key) ?? this.byName.set(key, []).get(key)!).push(p);
+    }
+  }
+
+  settle(c: FigureClaim): OfficialRecord | null {
+    const year = Number(c.due.slice(0, 4));
+    if (year > this.file.year - 2) return null;
+    const stated = statedPopulation(c.sentence);
+    if (stated === null || stated === 0) return null;
+    const name = fold(c.title.replace(/\s*\(.*$/, "").split(",")[0]);
+    const around = ` ${fold(`${c.title} ${c.shortDescription} ${c.lead}`)} `;
+    const sentence = ` ${fold(c.sentence)} `;
+    const same = (this.byName.get(name) ?? []).filter((p) => {
+      const old = p.old[year];
+      if (old !== undefined ? old !== stated : p.value * MAX_SIZE_RATIO < stated || p.value > stated * MAX_SIZE_RATIO) return false;
+      const regions = p.regions.map(fold).filter((r) => r && r !== name);
+      if (regions.some((r) => sentence.includes(` ${r} `)) && !sentence.includes(` ${name} `)) return false;
+      return regions.length === 0 || regions.some((r) => around.includes(` ${r} `));
+    });
+    return same.length === 1 ? { columns: this.file.columns, cells: same[0].cells } : null;
   }
 }

@@ -1,7 +1,7 @@
 // ABOUTME: Tests for settling old census and commune figures from official statistics files without any AI.
 // ABOUTME: A place counts as the same only when the claim's own old value also stands in the official record.
 import { describe, expect, it } from "vitest";
-import { SwissCommunes, UsPlaces, cellsMatch, parseDelimited } from "../../src/sources/official-figures";
+import { PlaceRegister, SwissCommunes, UsPlaces, cellsMatch, parseDelimited } from "../../src/sources/official-figures";
 
 const H00 = "SUMLEV,STATE,COUNTY,PLACE,COUSUB,NAME,STNAME,ESTIMATESBASE2000,CENSUS2010POP";
 const H19 = "SUMLEV,STATE,COUNTY,PLACE,COUSUB,NAME,STNAME,CENSUS2010POP,POPESTIMATE2019";
@@ -85,5 +85,31 @@ describe("cellsMatch", () => {
     expect(cellsMatch(table, ["A", "C"], ["x", "2, two"])).toBe(true);
     expect(cellsMatch(table, ["A", "B"], ["x", "2, two"])).toBe(false);
     expect(cellsMatch(table, ["A", "Z"], ["x", "1"])).toBe(false);
+  });
+});
+
+describe("PlaceRegister", () => {
+  const register = new PlaceRegister([
+    { name: "Bašin", regions: ["Smederevska Palanka"], cells: ["Bašin", "401"], value: 401, old: { 2002: 520, 2011: 444 } },
+    { name: "Novo Selo", regions: ["Sokobanja"], cells: ["Novo Selo", "31"], value: 31, old: { 2002: 56, 2011: 40 } },
+    { name: "Novo Selo", regions: ["Vladičin Han"], cells: ["Novo Selo", "90"], value: 90, old: { 2002: 150, 2011: 120 } },
+    { name: "Bregana", regions: ["Samobor", "Zagreb County"], cells: ["Bregana", "2201"], value: 2201, old: {} },
+    { name: "Brezje", regions: ["Sveta Nedelja"], cells: ["Brezje", "1700"], value: 1700, old: {} },
+    { name: "Brezje", regions: ["Sveti Ivan Zelina"], cells: ["Brezje", "120"], value: 120, old: {} },
+  ], { columns: ["Settlement", "Total 2022"], year: 2022 });
+  const settle = (title: string, sentence: string, lead: string, due = "2011-12-31") => register.settle({ title, sentence, due, lead, shortDescription: "" })?.cells ?? null;
+  it("matches by name and region, and by the old value where the file has it", () => {
+    expect(settle("Bašin", "According to the 2011 census, the village has a population of 444 people.", "Bašin is a village in the municipality of Smederevska Palanka, Serbia.")).toEqual(["Bašin", "401"]);
+    expect(settle("Novo Selo (Sokobanja)", "According to the 2002 census, the village has a population of 56 people.", "A village in the municipality of Sokobanja, Serbia.", "2002-12-31")).toEqual(["Novo Selo", "31"]);
+    expect(settle("Bregana", "According to the 2001 census, the town has 2,518 residents living in an area of 2.81 km2.", "Bregana is a settlement that is part of the town of Samobor, Croatia.", "2001-12-31")).toEqual(["Bregana", "2201"]);
+    expect(settle("Brezje, Sveta Nedelja", "Brezje has a population of 1,506 (census 2011).", "Brezje is a settlement in Sveta Nedelja, Croatia.")).toEqual(["Brezje", "1700"]);
+  });
+  it("refuses another old value, another region, a far-off size, a recent claim and a part of the population", () => {
+    const lead = "Bašin is a village in the municipality of Smederevska Palanka, Serbia.";
+    expect(settle("Bašin", "According to the 2011 census, the village has a population of 445 people.", lead)).toBeNull();
+    expect(settle("Bašin", "According to the 2011 census, the village has a population of 444 people.", "A village in Leskovac, Serbia.")).toBeNull();
+    expect(settle("Bregana", "As of 2001 it had a population of 25,180.", "A settlement in Samobor, Croatia.", "2001-12-31")).toBeNull();
+    expect(settle("Bregana", "As of 2021 it had a population of 2,300.", "A settlement in Samobor, Croatia.", "2021-12-31")).toBeNull();
+    expect(settle("Bašin", "According to the 2011 census, the municipality of Smederevska Palanka has a population of 444 people.", lead)).toBeNull();
   });
 });
