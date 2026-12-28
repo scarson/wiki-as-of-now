@@ -1,0 +1,64 @@
+// ABOUTME: Tests the page-history reader: dates, promises, outcomes, word-for-word quotes and what it must refuse.
+// ABOUTME: Uses short hand-made revisions plus saved article fixtures; no network.
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { findDates, monthsBetween } from "../../record/wiki/dates";
+import { extractInfobox, readRevision, type Revision } from "../../record/wiki/extract";
+import { buildProject } from "../../record/wiki/history";
+
+const rev = (id: number, timestamp: string, wikitext: string): Revision => ({ id, timestamp: `${timestamp}T00:00:00Z`, wikitext });
+const box = (field: string) => `{{Infobox stadium\n| name = Harbour Arena\n| ${field}\n}}\n`;
+
+describe("findDates", () => {
+  it.each([
+    ["on 5 May 2019", "2019-05", "day"], ["on May 5, 2019", "2019-05", "day"], ["in March 2020", "2020-03", "month"],
+    ["in the third quarter of 2021", "2021-09", "quarter"], ["Q2 2022", "2022-06", "quarter"], ["by summer 2018", "2018-08", "season"],
+    ["in mid-2017", "2017-08", "part"], ["by the end of 2016", "2016-12", "part"], ["by 2025", "2025-12", "year"],
+  ])("%s", (text, month, precision) => {
+    expect(findDates(text)).toMatchObject([{ month, precision }]);
+  });
+  it("counts months across years", () => expect(monthsBetween("2018-11", "2020-02")).toBe(15));
+});
+
+describe("buildProject", () => {
+  const history = [
+    rev(1, "2014-02-01", "'''Harbour Arena''' is a proposed stadium in Port Town."),
+    rev(2, "2015-03-01", "'''Harbour Arena''' is a stadium under construction. It is expected to open in June 2017."),
+    rev(3, "2016-09-01", box("opened = March 2018 (expected)") + "'''Harbour Arena''' is a stadium under construction."),
+    rev(4, "2019-01-01", box("opened = {{start date|2018|10|6}}") + "'''Harbour Arena''' is a stadium. It opened on 6 October 2018."),
+  ];
+  it("keeps the first promise, the later one and the real opening, each with a quote and link", () => {
+    const p = buildProject("Harbour Arena", history);
+    expect(p).toMatchObject({ first_promise: "2017-06", outcome: "opened", outcome_date: "2018-10", months_late: 16, silent_until: "2014-02-01" });
+    expect(p.promises.map(x => x.date)).toEqual(["2017-06", "2018-03"]);
+    expect(p.promises[0]).toMatchObject({ quote: "It is expected to open in June 2017.", url: "https://en.wikipedia.org/w/index.php?oldid=2" });
+    expect(p.outcome_evidence?.quote).toBe("| opened = {{start date|2018|10|6}}");
+  });
+  it("marks a page that contradicts itself instead of guessing", () => {
+    const p = buildProject("Harbour Arena", [rev(9, "2020-01-01", box("opened = 6 October 2018") + "'''Harbour Arena''' is a stadium. It opened on 4 May 2016.")]);
+    expect(p.outcome).toBe("conflict");
+  });
+  it("records a cancellation", () => {
+    const p = buildProject("Harbour Arena", [...history.slice(0, 2), rev(5, "2018-01-01", "'''Harbour Arena''' was a proposed stadium. It was cancelled in May 2017.")]);
+    expect(p).toMatchObject({ outcome: "cancelled", outcome_date: "2017-05", first_promise: "2017-06" });
+  });
+});
+
+describe("what it must refuse", () => {
+  const promises = (text: string) => readRevision("Harbour Arena", rev(1, "2015-01-01", text)).filter(s => s.type === "promise");
+  it.each([
+    "'''Harbour Arena''' is a stadium. A second phase is expected to open in 2018.",
+    "'''Harbour Arena''' is a stadium. Construction is expected to begin in 2016.",
+    "'''Harbour Arena''' is a stadium. The city expects the nearby Grand Hotel to open in 2017.",
+    "'''Harbour Arena''' is a stadium. It was originally expected to open in 2013.",
+  ])("%s", text => expect(promises(text)).toEqual([]));
+  it("skips infobox fields holding several units' dates", () => {
+    const wikitext = readFileSync("test/fixtures/vogtle_electric_generating_plant.wikitext", "utf8");
+    expect(extractInfobox(rev(1, "2025-01-01", wikitext))).toEqual([]);
+  });
+  it("stays fast on delimiter spam", () => {
+    const start = performance.now();
+    extractInfobox(rev(1, "2020-01-01", "{{Infobox x\n| opened = " + "{{[[".repeat(200_000)));
+    expect(performance.now() - start).toBeLessThan(1500);
+  });
+});

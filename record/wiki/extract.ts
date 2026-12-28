@@ -1,0 +1,169 @@
+// ABOUTME: Reads one dated revision of an article and returns its opening promises, real opening and cancellation.
+// ABOUTME: Deterministic and LLM-free; reuses the stale-claim detector and only accepts sentences about the subject.
+import { detectStaleClaims } from "../../src/detector/detect";
+import { parseArticle } from "../../src/detector/parse";
+import type { ParsedArticle } from "../../src/domain/types";
+import { findDates, type FoundDate, type Precision } from "./dates";
+
+export interface Revision {
+  id: number;
+  timestamp: string;
+  wikitext: string;
+}
+
+export interface Statement {
+  type: "promise" | "opened" | "cancelled";
+  month: string | null;
+  precision: Precision | null;
+  /** Exact text: an article sentence, or the infobox line as written. */
+  quote: string;
+  where: "infobox" | "text";
+  /** Which reader found it; "detector" means the shipped stale-claim detector flagged the sentence. */
+  via: "infobox" | "detector" | "phrase";
+}
+
+/** Infobox fields that hold the opening, completion, launch or entry into service. */
+const OPENING_FIELD =
+  /^(?:opened|open|opening|opening[_ ]?date|date[_ ]?opened|opened[_ ]?date|open[_ ]?date|completion[_ ]?date|completed|completed[_ ]?date|date[_ ]?completed|est[_ ]?completion|estimated[_ ]?completion|commissioned|ps[_ ]commissioned|ship[_ ]commissioned|commission[_ ]?date|dam[_ ]opening|dam[_ ]?completed|inaugurated|inauguration[_ ]?date|launch[_ ]?date|service[_ ]?entry|introduction|introduced|first[_ ]?flight|began[_ ]?operation|start[_ ]?of[_ ]?operation|operation[_ ]?began)$/i;
+const STATUS_FIELD = /^(?:status|current[_ ]status|ship[_ ]status)$/i;
+const PLANNED_WORD = /\b(?:expected|planned|scheduled|proposed|projected|estimated|est\.|anticipated|target|tbd|due|will)\b/i;
+
+const FORWARD =
+  /\b(?:expected|scheduled|planned|slated|due|set|projected|anticipated|targeted|estimated|intended|hoped|aims?|plans?|will|would|to be|to open|opening)\b/i;
+const EVENT =
+  /\b(?:open(?:s|ed|ing)?|complet(?:e|es|ed|ion)|finish(?:ed)?|operational|commission(?:ed|ing)?|inaugurat(?:e|ed|ion)|launch(?:ed)?|enter(?:s|ed|ing)?(?: into)?(?: revenue| commercial)? (?:service|operation)|(?:begin|start|commence)s? (?:operations?|operating|service|commercial operation)|in service|ready|first flight|maiden flight)\b/i;
+const OPENED =
+  /\b(?:(?:was|were) (?:officially |formally |finally )?(?:opened|completed|inaugurated|commissioned|launched)|(?:officially |formally |finally )?opened|entered (?:revenue |commercial )?(?:service|operation)|began (?:operations?|operating|commercial operation|service)|became operational)\b/i;
+const CANCELLED =
+  /\b(?:(?:was|were|has been|have been|is) (?:officially |formally |later |subsequently |eventually )?(?:cancell?ed|abandoned|scrapped|shelved|terminated)|(?:cancell?ed|abandoned|never[- ]built|never[- ]completed) (?:project|proposal|plan|proposed))\b/i;
+/** A sentence about one part of a project is not a promise about the whole. */
+const PART_OF_PROJECT =
+  /\b(?:phase|stage|extension|expansion|renovat\w*|refurbish\w*|redevelop\w*|second|third|section|segment|unit \d|units|replacement|rebuilt|reopen\w*|re-open\w*|demoli\w*|construction (?:is|was|will|would|to) (?:begin|start|commence)\w*|begin construction|start(?:ing)? construction|groundbreaking|contract)\b/i;
+const NEGATED = /\b(?:not (?:be )?(?:open|complet)|delayed from|originally|initially|previously|had been|was (?:to have|expected|scheduled|planned|due|supposed)|were (?:expected|scheduled|planned))\b/i;
+
+const SUBJECT_NOUN =
+  /^(?:it|the (?:\w+ ){0,2}(?:project|line|railway|station|stadium|arena|ballpark|bridge|tunnel|tower|building|skyscraper|dam|plant|power station|facility|airport|terminal|port|hospital|museum|park|mission|spacecraft|satellite|telescope|probe|rocket|ship|vessel|aircraft|system|network|highway|motorway|road|venue|complex|farm|reactor|hotel|resort|mall|pipeline|canal|metro|tramway))\b/i;
+
+/** Splits infobox-style "| name = value" lines out of raw wikitext, one line per field. */
+export function infoboxFields(wikitext: string): { name: string; value: string; line: string }[] {
+  const start = wikitext.search(/\{\{\s*Infobox/i);
+  if (start < 0) return [];
+  const out: { name: string; value: string; line: string }[] = [];
+  let depth = 0;
+  for (const line of wikitext.slice(start, start + 40_000).split("\n")) {
+    const eq = line.indexOf("=");
+    const trimmed = line.trimStart();
+    if (depth === 1 && trimmed.startsWith("|") && eq > 0) {
+      out.push({ name: line.slice(line.indexOf("|") + 1, eq).trim(), value: line.slice(eq + 1).trim(), line: line.trim() });
+    }
+    for (let i = 0; i < line.length - 1; i++) {
+      if (line[i] === "{" && line[i + 1] === "{") { depth++; i++; }
+      else if (line[i] === "}" && line[i + 1] === "}") { depth--; i++; }
+    }
+    if (depth <= 0) break;
+  }
+  return out;
+}
+
+/** Turns date templates and links in a field value into plain words. */
+export function plainValue(value: string): string {
+  return value
+    .replace(/<ref[^>/]*\/>/gi, "")
+    .replace(/<ref[^>]*>[^<]*(?:<(?!\/ref>)[^<]*)*<\/ref>/gi, "")
+    .replace(/<!--[^>]*-->/g, "")
+    .replace(/\{\{\s*(?:start|end|launch|opening|film)?[ _-]?date(?: and age| and years ago)?\s*\|([^{}]*)\}\}/gi, (_m, body: string) => {
+      const parts = body.split("|").map(p => p.trim()).filter(p => /^\d+$/.test(p)).map(Number);
+      const [y, mo, d] = parts;
+      if (!y || y < 1800) return "";
+      const pad = (n: number) => String(n).padStart(2, "0");
+      const names = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+      return mo && d ? `${y}-${pad(mo)}-${pad(d)}` : mo ? `${names[mo] ?? ""} ${y}` : String(y);
+    })
+    .replace(/\[\[(?:[^[\]|]*\|)?([^[\]|]*)\]\]/g, "$1")
+    .replace(/'{2,}|<[^>]*>/g, " ");
+}
+
+const STOP = new Set(["the", "and", "for", "of", "in", "at", "station", "line", "project", "railway"]);
+
+function isAboutSubject(sentence: string, title: string, inLead: boolean, index: number): boolean {
+  if (SUBJECT_NOUN.test(sentence)) return true;
+  const words = title.replace(/\([^)]*\)/g, "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 2 && !STOP.has(w));
+  const head = sentence.toLowerCase().slice(0, 120);
+  const named = words.length > 0 && words.filter(w => head.includes(w)).length >= Math.ceil(words.length / 2);
+  return named || (inLead && index === 0);
+}
+
+/** The date closest after the event word, or closest before it when none follows. */
+function governingDate(sentence: string, eventAt: number): FoundDate | null {
+  const dates = findDates(sentence);
+  const after = dates.filter(d => d.start >= eventAt);
+  if (after.length > 0 && after[0].start - eventAt < 110) return after[0];
+  const before = dates.filter(d => d.end <= eventAt);
+  const last = before[before.length - 1];
+  return last && eventAt - last.end < 60 ? last : null;
+}
+
+export function extractInfobox(rev: Revision): Statement[] {
+  const now = rev.timestamp.slice(0, 7);
+  const out: Statement[] = [];
+  for (const f of infoboxFields(rev.wikitext)) {
+    if (STATUS_FIELD.test(f.name) && /\b(?:cancell?ed|abandoned|scrapped|never built)\b/i.test(f.value)) {
+      out.push({ type: "cancelled", month: null, precision: null, quote: f.line, where: "infobox", via: "infobox" });
+      continue;
+    }
+    if (!OPENING_FIELD.test(f.name)) continue;
+    const value = plainValue(f.value);
+    const dates = findDates(value);
+    const months = new Set(dates.map(d => d.month));
+    if (months.size !== 1) continue; // several dates means several units or stages: ambiguous
+    const d = dates[0];
+    const promised = PLANNED_WORD.test(value) || PLANNED_WORD.test(f.name) || d.month > now;
+    // A year with no month cannot say whether it has passed until that year is over.
+    if (!promised && d.precision === "year" && d.year === Number(now.slice(0, 4))) continue;
+    out.push({ type: promised ? "promise" : "opened", month: d.month, precision: d.precision, quote: f.line, where: "infobox", via: "infobox" });
+  }
+  return out;
+}
+
+export function extractText(article: ParsedArticle, timestamp: string): Statement[] {
+  const now = timestamp.slice(0, 7);
+  const nowYear = Number(now.slice(0, 4));
+  // The detector flags sentences whose year has passed; asking it from far ahead makes every dated plan eligible.
+  const flagged = new Set(detectStaleClaims(article, 2100).map(c => c.sentenceText));
+  const out: Statement[] = [];
+  for (const [s, section] of article.sections.entries()) {
+    if (/^(?:references|see also|external links|notes|further reading|incidents|accidents)$/i.test(section.heading)) continue;
+    for (const [i, { text }] of section.sentences.entries()) {
+      if (text.length > 600 || !isAboutSubject(text, article.title, s === 0, i)) continue;
+      const inLead = s === 0;
+      if (inLead && CANCELLED.test(text)) {
+        const at = text.search(CANCELLED);
+        const d = governingDate(text, at);
+        out.push({ type: "cancelled", month: d?.month ?? null, precision: d?.precision ?? null, quote: text, where: "text", via: "phrase" });
+        continue;
+      }
+      if (PART_OF_PROJECT.test(text)) continue;
+      const forward = FORWARD.exec(text);
+      if (forward && !NEGATED.test(text)) {
+        const event = EVENT.exec(text.slice(forward.index));
+        const d = event ? governingDate(text, forward.index + event.index) : null;
+        if (d && d.start > forward.index && (d.month >= now || flagged.has(text)) && d.year >= nowYear - 1 && d.year <= nowYear + 40) {
+          out.push({ type: "promise", month: d.month, precision: d.precision, quote: text, where: "text", via: flagged.has(text) ? "detector" : "phrase" });
+          continue;
+        }
+      }
+      const done = OPENED.exec(text);
+      if (done && !forward) {
+        const d = governingDate(text, done.index);
+        if (d && d.month <= now) out.push({ type: "opened", month: d.month, precision: d.precision, quote: text, where: "text", via: "phrase" });
+      }
+    }
+  }
+  return out;
+}
+
+/** Everything one revision says about when its subject will open, did open, or was cancelled. */
+export function readRevision(title: string, rev: Revision): Statement[] {
+  const article = parseArticle({ title, revisionId: rev.id, wikitext: rev.wikitext });
+  return [...extractInfobox(rev), ...extractText(article, rev.timestamp)];
+}

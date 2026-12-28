@@ -1,0 +1,113 @@
+// ABOUTME: Small read-only MediaWiki client for revision lists and dated page text, following Wikimedia's etiquette.
+// ABOUTME: Named User-Agent, maxlag, Retry-After back-off, batched ids and a disk cache so nothing is fetched twice.
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { gunzipSync, gzipSync } from "node:zlib";
+import type { Revision } from "./extract";
+
+export interface RevisionStub { id: number; timestamp: string }
+type Json = Record<string, unknown>;
+export type FetchLike = (url: string, init: { headers: Record<string, string> }) => Promise<Response>;
+
+const USER_AGENT = "open-promise-record/0.1 (read-only research; page-history study)";
+const IDS_PER_REQUEST = 20;
+
+interface RawRevision { revid: number; timestamp: string; slots?: { main?: { content?: string } } }
+interface RawPage { missing?: boolean; revisions?: RawRevision[] }
+
+export class MediaWiki {
+  requests = 0;
+  constructor(
+    private cacheDir: string,
+    private fetchImpl: FetchLike = fetch,
+    private sleep: (ms: number) => Promise<void> = ms => new Promise(r => setTimeout(r, ms)),
+    private host = "https://en.wikipedia.org",
+  ) {
+    mkdirSync(cacheDir, { recursive: true });
+  }
+
+  async call(params: Record<string, string>): Promise<Json> {
+    const query = new URLSearchParams({ format: "json", formatversion: "2", maxlag: "5", ...params });
+    query.sort();
+    const url = `${this.host}/w/api.php?${query}`;
+    const key = createHash("sha256").update(url).digest("hex");
+    const file = join(this.cacheDir, key.slice(0, 2), `${key}.json.gz`);
+    if (existsSync(file)) return JSON.parse(gunzipSync(readFileSync(file)).toString("utf8")) as Json;
+    for (let attempt = 0; ; attempt++) {
+      this.requests++;
+      let wait = 2 ** attempt * 1000;
+      let failure: string;
+      try {
+        const res = await this.fetchImpl(url, { headers: { "User-Agent": USER_AGENT, "Accept-Encoding": "gzip" } });
+        const retry = Number(res.headers.get("retry-after"));
+        if (retry > 0) wait = retry * 1000;
+        if (res.ok) {
+          const body = (await res.json()) as Json & { error?: { code: string } };
+          if (!body.error) {
+            mkdirSync(join(this.cacheDir, key.slice(0, 2)), { recursive: true });
+            writeFileSync(`${file}.part`, gzipSync(JSON.stringify(body)));
+            renameSync(`${file}.part`, file);
+            return body;
+          }
+          if (body.error.code !== "maxlag" && body.error.code !== "ratelimited") throw new Fatal(`API error ${body.error.code}`);
+          failure = body.error.code;
+        } else {
+          failure = `HTTP ${res.status}`;
+          if (res.status < 500 && res.status !== 429) throw new Fatal(failure);
+        }
+      } catch (e) {
+        if (e instanceof Fatal) throw e;
+        failure = String(e);
+      }
+      if (attempt >= 5) throw new Error(`gave up after ${attempt + 1} tries: ${failure}`);
+      await this.sleep(wait);
+    }
+  }
+
+  private async pages(params: Record<string, string>): Promise<RawPage[]> {
+    const out: RawPage[] = [];
+    let more: Record<string, string> = {};
+    do {
+      const body = await this.call({ action: "query", prop: "revisions", redirects: "1", ...params, ...more });
+      out.push(...((body.query as { pages?: RawPage[] } | undefined)?.pages ?? []));
+      more = (body.continue as Record<string, string> | undefined) ?? {};
+    } while (Object.keys(more).length > 0);
+    return out;
+  }
+
+  /** Every revision's id and time, oldest first. */
+  async list(title: string): Promise<RevisionStub[]> {
+    const pages = await this.pages({ titles: title, rvprop: "ids|timestamp", rvlimit: "500" });
+    return pages.flatMap(p => p.revisions ?? []).map(r => ({ id: r.revid, timestamp: r.timestamp }))
+      .sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+  }
+
+  async contents(ids: number[]): Promise<Revision[]> {
+    const out: Revision[] = [];
+    for (let i = 0; i < ids.length; i += IDS_PER_REQUEST) {
+      const { redirects: _unused, ...params } = { redirects: "", revids: ids.slice(i, i + IDS_PER_REQUEST).join("|"), rvprop: "ids|timestamp|content", rvslots: "main" };
+      for (const p of await this.pages(params)) {
+        for (const r of p.revisions ?? []) {
+          const text = r.slots?.main?.content;
+          if (text !== undefined) out.push({ id: r.revid, timestamp: r.timestamp, wikitext: text });
+        }
+      }
+    }
+    return out;
+  }
+}
+
+class Fatal extends Error {}
+
+/** The first revision of every quarter up to `until` (YYYY-MM), plus the very first, capped by thinning evenly. */
+export function sampleRevisions(all: RevisionStub[], until: string | null, cap = 60): RevisionStub[] {
+  const seen = new Set<string>();
+  const picked = all.filter(r => {
+    if (until && r.timestamp.slice(0, 7) > until) return false;
+    const quarter = `${r.timestamp.slice(0, 4)}-${Math.floor((Number(r.timestamp.slice(5, 7)) - 1) / 3)}`;
+    return seen.has(quarter) ? false : (seen.add(quarter), true);
+  });
+  if (picked.length <= cap) return picked;
+  return Array.from({ length: cap }, (_, i) => picked[Math.round((i * (picked.length - 1)) / (cap - 1))]);
+}
