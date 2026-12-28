@@ -1009,6 +1009,11 @@ describe("fetchSourceText — omitted head and body tags", () => {
     expect(r.ok && r.text.trim()).toBe("Readable text.");
   });
 
+  it.each(["template", "datalist", "title"])("drops the text of a <%s> in the body, which browsers never show", async (tag) => {
+    const r = await textOf(`<body><p>Readable text.</p><${tag}>Never shown</${tag}></body>`);
+    expect(r.ok && r.text.trim()).toBe("Readable text.");
+  });
+
   it("still honors hidden markup after an unclosed head", async () => {
     const r = await textOf("<head><title>T</title><div hidden><p>Hidden</p></div><p>Readable text.</p>");
     expect(r.ok && r.text.trim()).toBe("Readable text.");

@@ -5,6 +5,7 @@ import { ProviderUnavailableError } from "./provider";
 import type { DroppedProposal } from "./verify-proposal";
 import { verifyProposal } from "./verify-proposal";
 import { canonicalizeUrl } from "./canonicalize-url";
+import { mayClearLater } from "./source-fetch";
 import type { SourceFetchResult } from "./source-fetch";
 
 // ---------------------------------------------------------------------------
@@ -126,7 +127,13 @@ function applyQueryBound(queries: string[], claimText: string, surroundingText?:
  * The partition invariant: cards.length + dispositions.length === truncated.length.
  */
 export async function researchClaim(input: ResearchInput, deps: ResearchClaimDeps): Promise<ResearchOutcome> {
-  const { provider, fetchSource } = deps;
+  const { provider } = deps;
+  let temporaryFetchFailure = false;
+  const fetchSource = async (url: string): Promise<SourceFetchResult> => {
+    const fetched = await deps.fetchSource(url);
+    if (!fetched.ok && mayClearLater(fetched)) temporaryFetchFailure = true;
+    return fetched;
+  };
   // `now` is present for spec fidelity and Phase-9 pre-binding; the pure pipeline does not read it.
   // Clamp the caps to non-negative integers (a degenerate caller config — 0, negative, NaN, Infinity —
   // must never produce nonsensical truncation or overCapCount, nor reach the impossible
@@ -219,6 +226,10 @@ export async function researchClaim(input: ResearchInput, deps: ResearchClaimDep
   if (cards.length + dispositions.length !== truncated.length) {
     throw new Error("partition invariant violated");
   }
+
+  // With nothing verified and a page that may load later, the evidence is unknown rather than absent. A stored
+  // pack is write-once and would block real research, so ask for a retry instead.
+  if (cards.length === 0 && temporaryFetchFailure) return { status: "provider_unavailable" };
 
   return {
     status: "proposals_present",

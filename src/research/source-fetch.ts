@@ -34,6 +34,13 @@ export type SourceFetchResult =
   | { ok: true; text: UntrustedSourceText }
   | { ok: false; reason: SourceFetchFailureReason; /** The HTTP status, on "http_error". */ status?: number };
 
+/** True for a fetch failure that says nothing about the page itself and may clear on a later attempt. */
+export function mayClearLater(failure: { reason: SourceFetchFailureReason; status?: number }): boolean {
+  if (failure.reason === "timeout" || failure.reason === "network_error") return true;
+  const { status } = failure;
+  return status !== undefined && (status === 408 || status === 429 || status >= 500);
+}
+
 /** Injected transport seam — lets tests supply a fake without touching real network. */
 export type FetchImpl = (
   url: string,
@@ -73,7 +80,7 @@ const INLINE_TAGS = new Set([
 ]);
 
 // Subtrees whose text content must be completely suppressed (not just skipped).
-const SKIP_SUBTREES = new Set(["script", "style", "head"]);
+const SKIP_SUBTREES = new Set(["script", "style", "head", "title", "template", "datalist"]);
 
 // Elements the HTML standard allows inside <head>. Any other start tag ends the head implicitly,
 // so a page that omits </head> and <body> still yields its body text.

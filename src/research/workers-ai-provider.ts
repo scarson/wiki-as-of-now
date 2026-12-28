@@ -4,7 +4,8 @@ import type { ResearchProvider, ResearchInput, ProviderResearch, ProposedEvidenc
 import type { AiTextClient } from "./ai-client";
 import type { SearchProvider } from "./search-provider";
 import { ProviderUnavailableError } from "./provider";
-import type { SourceFetchFailureReason, SourceFetchResult, UntrustedSourceText } from "./source-fetch";
+import { mayClearLater } from "./source-fetch";
+import type { SourceFetchResult, UntrustedSourceText } from "./source-fetch";
 import { parseModelJson } from "./json-gate";
 import { echoesContextSentence, hasPlaceholderResidue } from "./pipeline";
 import { MODEL_CONFIG } from "./model-config";
@@ -15,15 +16,6 @@ export interface WorkersAiProviderDeps {
   fetchSource: (url: string) => Promise<SourceFetchResult>;
   /** Clock for the triage prompt's `Today:` data line (a deterministic data field, injectable for tests). */
   now?: () => Date;
-}
-
-const TRANSIENT_FETCH_FAILURES: ReadonlySet<SourceFetchFailureReason> = new Set(["timeout", "network_error"]);
-
-/** True for a failure that says nothing about the page itself and may clear on a later attempt. */
-function mayClearLater(failure: { reason: SourceFetchFailureReason; status?: number }): boolean {
-  if (TRANSIENT_FETCH_FAILURES.has(failure.reason)) return true;
-  const { status } = failure;
-  return status !== undefined && (status === 408 || status === 429 || status >= 500);
 }
 
 const isQueriesShape = (v: unknown): v is { queries: string[] } =>
