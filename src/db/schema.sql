@@ -25,6 +25,7 @@ CREATE TABLE stale_candidates (
   detector_version TEXT NOT NULL,
   source_revision_id INTEGER NOT NULL
 , surrounding_text TEXT);
+CREATE INDEX stale_candidates_page_id ON stale_candidates (page_id);
 CREATE TABLE eligibility_verdicts (
   page_id      INTEGER NOT NULL REFERENCES articles(page_id),
   revision_id  INTEGER NOT NULL,
@@ -68,6 +69,7 @@ CREATE TABLE quota_ledger (
   brave_query_count  INTEGER NOT NULL,   -- Brave queries issued producing this pack (observability)
   PRIMARY KEY (claim_key, source_revision_id)
 ) WITHOUT ROWID;
+CREATE INDEX quota_ledger_day_user ON quota_ledger (substr(evaluated_at, 1, 10), user_id);
 CREATE TABLE seed_lists (
   topic        TEXT    NOT NULL,   -- topic slug: 'military-procurement' | 'infrastructure-megaprojects'
   title        TEXT    NOT NULL,   -- human-readable topic name

@@ -106,7 +106,6 @@ async function storedIdsByClaim(db: SqlExecutor, pageId: number, maxId: number):
  * takes over its row or is inserted, and rows still marked are deleted. The ids known
  * before the batch are bound directly; a claim without one also looks among rows added
  * since (id > maxId), so it adopts the row an overlapping capture has just inserted.
- * That bound keeps the lookup off the full table, which has no page_id index.
  */
 export async function insertCandidates(
   db: SqlExecutor,
