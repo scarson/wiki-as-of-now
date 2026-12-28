@@ -5,17 +5,13 @@
 # empty. The repo itself is the only thing that persists. This hook restores the
 # user-scoped tooling the repo depends on so a web session comes up fully wired:
 #
-#   1. gstack (global, team mode) — the repo runs gstack in "required" mode, and
-#      .claude/hooks/check-gstack.sh blocks ALL Skill usage when gstack is not
-#      installed at ~/.claude/skills/gstack. Without this bootstrap every fresh
-#      web session would have all skills blocked.
-#   2. superpowers plugin from the official Anthropic marketplace (it is enabled
+#   1. superpowers plugin from the official Anthropic marketplace (it is enabled
 #      in .claude/settings.json but the plugin payload lives in the ephemeral
 #      ~/.claude cache and must be reinstalled).
-#   3. Node pinned by .nvmrc — the base image ships Node 22; this project pins a
+#   2. Node pinned by .nvmrc — the base image ships Node 22; this project pins a
 #      newer major. We provision it and verify it on every session (a check, so a
 #      silent fall-back to the system Node is loud, not hidden).
-#   4. Project dependencies (pnpm) — installed so tests/lint/build work the moment
+#   3. Project dependencies (pnpm) — installed so tests/lint/build work the moment
 #      the session starts, with native addons built against the pinned Node.
 #
 # The agent-skills bundle is vendored under .claude/skills/ and is committed to
@@ -27,30 +23,16 @@ set -uo pipefail
 
 log() { printf '[session-start] %s\n' "$*"; }
 
-# Only bootstrap user-scoped tooling in the remote (web) environment. Local
-# developers install gstack themselves per CLAUDE.md / gstack team-mode docs.
+# Only bootstrap user-scoped tooling in the remote (web) environment.
 if [ "${CLAUDE_CODE_REMOTE:-}" != "true" ]; then
   exit 0
 fi
 
-GSTACK_DIR="$HOME/.claude/skills/gstack"
-
-# 1. gstack — global install, team mode ---------------------------------------
-if [ ! -d "$GSTACK_DIR/bin" ]; then
-  log "Installing gstack (global, team mode)…"
-  git clone --single-branch --depth 1 https://github.com/garrytan/gstack.git "$GSTACK_DIR" \
-    || log "WARN: gstack clone failed (network?) — gstack skills unavailable this session"
-fi
-if [ -x "$GSTACK_DIR/setup" ]; then
-  ( cd "$GSTACK_DIR" && GSTACK_SKIP_FONTS=1 GSTACK_SKIP_COREUTILS=1 ./setup --team < /dev/null ) \
-    >/dev/null 2>&1 || log "WARN: gstack setup reported an error (continuing)"
-fi
-
-# 2. superpowers plugin — official Anthropic marketplace ----------------------
+# 1. superpowers plugin — official Anthropic marketplace ----------------------
 claude plugin marketplace add anthropics/claude-plugins-official >/dev/null 2>&1 || true
 claude plugin install superpowers@claude-plugins-official        >/dev/null 2>&1 || true
 
-# 3. Node (.nvmrc pin) --------------------------------------------------------
+# 2. Node (.nvmrc pin) --------------------------------------------------------
 # The base image ships Node 22 on PATH (/etc/profile.d/nodejs.sh), but this
 # project pins its Node major in .nvmrc (CLAUDE.md runtime policy). We install
 # that major via the system nvm and shim node/pnpm into $HOME/.local/bin, which
@@ -98,7 +80,7 @@ case "$ACTIVE_NODE" in
     log "WARN: Node check FAILED — $BIN_DIR/node is '${ACTIVE_NODE:-missing}', expected v${NODE_MAJOR}.x per .nvmrc; later shells may fall back to system Node" ;;
 esac
 
-# 4. Project dependencies (pnpm) ----------------------------------------------
+# 3. Project dependencies (pnpm) ----------------------------------------------
 # Install node deps so tests/lint/build work the instant the session starts, and
 # build native addons (better-sqlite3) against the PINNED Node. We prepend the
 # Node shim dir to PATH for this step so node-gyp compiles for the right ABI.
