@@ -1,0 +1,103 @@
+// ABOUTME: Finds passages whose own stated date or period has passed, from regulation text alone.
+// ABOUTME: Deterministic and model-free; the as-of date is always injected, never read from the clock.
+import { findDates, type DateMention } from "./dates.ts";
+import { splitSentences } from "./sentences.ts";
+
+export const DETECTOR_VERSION = "0.1.0";
+
+export type FindingKind = "self-expiry" | "window" | "deadline" | "period" | "promise";
+
+export interface Finding {
+	kind: FindingKind;
+	/** The day the passage's own time ran out, ISO yyyy-mm-dd. */
+	date: string;
+	/** The date or period exactly as the passage writes it. */
+	dateText: string;
+	sentence: string;
+	/** Offset of the sentence in the passage text. */
+	offset: number;
+	/** Plain statement of why it is listed. States a fact about a date, never advice. */
+	why: string;
+}
+
+const MODAL = /\b(?:must|shall|may|will|can|need not|should|is|are|applies|apply|does not|do not|has|have)\b/i;
+
+/** Leading designators and a short run-in heading: "(b) Transition. " */
+const OPENING = /^(?:\([^)\s]{1,5}\)\s*)*(?:[A-Z][^.]{0,80}\.\s+)?/;
+
+/** Wording that keeps a dated rule alive past its date, or makes the end conditional. */
+const CONTINUES =
+	/\b(?:thereafter|each (?:subsequent|succeeding|following|year)|every (?:year|\w+ years)|(?:and|or) (?:any |each |all )?(?:subsequent|succeeding|later|future|following)|annually|and beyond|and after|or after|unless|or (?:until )?(?:a|such|any) (?:later|other|earlier)|whichever is later|extended|or later)\b/i;
+
+const EXAMPLE_PARAGRAPH = /^(?:\([^)\s]{1,5}\)\s*)*Examples?\b/;
+const EXAMPLE = /\b[Ff]or (?:example|instance)\b|\be\.g\./;
+
+/** The passage speaking about itself. */
+const SELF = "(?:section|paragraph|subpart|part|subparagraph|appendix|rule|regulation|regulations|provision|provisions|exemption|exception|waiver|authority|program|requirement|requirements|SFAR|Special Federal Aviation Regulation)";
+const SELF_ENDS = new RegExp(
+	`\\b(?:(?:this|these|the provisions of this)\\s+(?:\\w+\\s+){0,2}${SELF}|the (?:authority|program|exemption|waiver|requirements?)\\b[^.;]{0,80}?(?:this|under|of)\\b)[^.;]{0,120}?` +
+	"\\b(?:expires?|will expire|shall expire|terminates?|will terminate|shall terminate|sunsets?|ceases?(?: to (?:be effective|apply|have effect|be in effect))?|" +
+	"(?:is|are|remains?|will be|shall be|will remain|shall remain) (?:effective|applicable|in effect|in force)[^.;]{0,60}?(?:until|through)|appl(?:y|ies)(?: only)? (?:until|through))" +
+	"(?:\\s+(?:on|at|as of|at midnight on|at the end of|effective|after|at the close of))*\\s+$", "i");
+
+const WINDOW_OPEN = /^(?:until|through|prior to|before|up to|up until)\s+(?:midnight (?:on|of) |the close of business on |the end of )?$/i;
+const WINDOW_CLOSE = /\b(?:until|through)\s+(?:midnight (?:on|of) |the close of business on |the end of )?$/i;
+const RANGE_OPEN = /^(?:from|between|beginning|starting|effective|for the period|during the period|for the period from|during the period from)\s+(?:on\s+|of\s+|from\s+|beginning\s+(?:on\s+)?)?$/i;
+
+const ONE_TIME_ACT =
+	"(?:submit|submitted|file|filed|report|reported|apply|request|requested|register|registered|notify|notified|elect|elected|publish|published|" +
+	"certify|certified|postmarked|received|enroll|enrolled|petition|return|returned|apply for|make (?:an|the|its|their) election|send|sent|mail|mailed|deliver|delivered|provide|provided|transmit|transmitted)";
+const BY = "(?:by|no later than|not later than|on or before|before|prior to)\\s+(?:the close of business on |midnight on |close of business on )?";
+const DEADLINE = new RegExp(`\\b(?:must|shall|will|is required to|are required to|should|are due|is due)\\b[^;]{0,200}?\\b${ONE_TIME_ACT}\\b[^;]{0,200}?\\b${BY}$|\\b(?:is|are) due(?: to [^;]{0,60}?)? (?:on|${BY.replace("\\s+", "\\s+")})\\s*$`, "i");
+
+const AGENCY = "(?:the (?:\\w+ ){0,3}(?:secretary|commission|administrator|department|agency|board|director|commissioner|corporation|bureau|service|office|council|under secretary|assistant secretary)|we|[A-Z]{2,6}|the [A-Z]{2,6})";
+const PROMISE = new RegExp(`(?:^|[,.]\\s+|\\)\\s*)(${AGENCY})\\s+(?:will|shall|expects? to|plans? to|intends? to|is scheduled to|anticipates?)\\s+(?:\\w+ )?(?:publish|issue|review|evaluate|conduct|complete|report|propose|determine|develop|establish|initiate|begin|submit|prepare|reexamine|reevaluate|consider|promulgate|announce)\\b[^;]{0,200}?\\b(?:${BY}|in |during )$`, "i");
+
+/** A class of things fixed by when they came into being; the rule about them can still be live. */
+const COHORT = /\b(?!(?:need|submitted|filed|used|required|permitted|allowed|authorized)\b)(?:\w+ed|built|made|sold|held|begun|paid|existing|in effect|in existence|in operation|in service|on hand|born|known|begin|began|commenc\w+|entered into|written|laid|taken|given)\b[^,;]{0,40}$/i;
+
+const PERIOD_OPEN = /^(?:for|during|in)\s+(?:the\s+|each of (?:the\s+)?)?$/i;
+
+const reason: Record<FindingKind, (text: string) => string> = {
+	"self-expiry": (d) => `The passage states its own end date, ${d}. That date has passed.`,
+	window: (d) => `The passage applies only until ${d}. That date has passed.`,
+	deadline: (d) => `The passage sets a one-time deadline of ${d}. That date has passed.`,
+	period: (d) => `The passage covers only ${d}. That period has ended.`,
+	promise: (d) => `The passage says an agency will act by ${d}. That date has passed.`,
+};
+
+function classify(body: string, d: DateMention, all: DateMention[]): FindingKind | null {
+	const before = body.slice(0, d.startOffset);
+	const after = body.slice(d.endOffset);
+	const startsRange = all.some((o) => o !== d && RANGE_OPEN.test(body.slice(0, o.startOffset)));
+
+	if (SELF_ENDS.test(before)) return "self-expiry";
+	if (WINDOW_OPEN.test(before) && /^\s*,?\s*\S/.test(after) && MODAL.test(after)) return "window";
+	if (startsRange && /\b(?:through|to|until|and|ending(?: on)?)\s+$/i.test(before) && MODAL.test(after)) return "window";
+	if (PERIOD_OPEN.test(before) && (d.kind === "fiscal-year" || d.kind === "season" || d.kind === "calendar-year") && MODAL.test(after)) return "period";
+	if (WINDOW_CLOSE.test(before) && /\b(?:may|must|shall|will|need not|can)\b[^;]*$/i.test(before) && /^\s*(?:[.,;:)]|$)/.test(after)) return "window";
+	if (COHORT.test(before.replace(new RegExp(`\\b(?:until|through|${BY})\\s*$`, "i"), ""))) return null;
+	if (PROMISE.test(before)) return "promise";
+	if (DEADLINE.test(before)) return "deadline";
+	return null;
+}
+
+/** Finds expired passages in one paragraph of regulation text. */
+export function detectText(text: string, asOf: string): Finding[] {
+	const out: Finding[] = [];
+	if (EXAMPLE_PARAGRAPH.test(text)) return out;
+	for (const s of splitSentences(text)) {
+		if (EXAMPLE.test(s.text) || CONTINUES.test(s.text)) continue;
+		const lead = OPENING.exec(s.text)?.[0].length ?? 0;
+		const body = s.text.slice(lead);
+		const dates = findDates(body);
+		if (dates.length === 0 || dates.some((d) => d.end >= asOf)) continue;
+		for (const d of dates) {
+			const kind = classify(body, d, dates);
+			if (!kind) continue;
+			out.push({ kind, date: d.end, dateText: d.text, sentence: s.text, offset: s.offset, why: reason[kind](d.text) });
+			break;
+		}
+	}
+	return out;
+}

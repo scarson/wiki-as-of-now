@@ -1,0 +1,46 @@
+// ABOUTME: Tests for finding cross-references to CFR sections and parts that no longer exist.
+// ABOUTME: The index here is a made-up miniature rulebook; the real one is built from the downloaded CFR.
+import { describe, expect, test } from "vitest";
+import { buildIndex, findDeadReferences, type RulebookIndex } from "../src/references.ts";
+
+const sec = (title: number, part: string, section: string, reserved = false) => ({ title, part, section, reserved, type: "SECTION" as const });
+const index: RulebookIndex = buildIndex(
+	[
+		sec(40, "52", "52.21"), sec(40, "52", "52.24", true), sec(40, "60", "60.1"), sec(40, "60", "60.14a"), sec(40, "60", "60.5-60.9", true),
+		sec(26, "1", "1.401(k)-1"), sec(26, "1", "1.61-1"), sec(41, "301-10", "301-10.1"), sec(29, "1910", "1910.1001"),
+	],
+	[
+		{ title: 40, part: "52", reserved: false }, { title: 40, part: "60", reserved: false }, { title: 40, part: "61", reserved: true },
+		{ title: 26, part: "1", reserved: false }, { title: 41, part: "301-10", reserved: false }, { title: 29, part: "1910", reserved: false },
+	],
+);
+const dead = (text: string, title = 40, part = "52") => findDeadReferences(text, { title, part }, index).map((r) => r.target);
+
+describe("references to something that is gone", () => {
+	test.each([
+		["as required by § 52.99.", ["40 CFR 52.99"]],
+		["see § 52.24(b) of this part", ["40 CFR 52.24"]],
+		["under §§ 52.21 and 52.77(a)(1)", ["40 CFR 52.77"]],
+		["under 29 CFR 1910.77", ["29 CFR 1910.77"]],
+		["requirements of 40 CFR part 61 apply", ["40 CFR part 61"]],
+		["requirements of 40 CFR part 77 apply", ["40 CFR part 77"]],
+		["a source under part 77 of this chapter", ["40 CFR part 77"]],
+		["according to § 60.7", ["40 CFR 60.7"]],
+	])("%s", (text, expected) => expect(dead(text)).toEqual(expected));
+});
+
+describe("references that are not listed", () => {
+	test.each([
+		"see § 52.21(a)(2)(i) and § 60.14a(b)",
+		"under 26 CFR 1.401(k)-1(a)(2) or 26 CFR 1.61-1",
+		"under 41 CFR 301-10.1 and 41 CFR part 301-10",
+		"under former § 52.99",
+		"§ 52.99, as in effect on January 1, 1990, governs",
+		"40 CFR 52.99 (1994)",
+		"contained in 40 CFR part 77, revised as of July 1, 1995",
+		"section 99.5 of the Act",
+		"§ 52.99 of the State code",
+		"§ 52.99 was removed on May 1, 1999",
+		"10 CFR 20.5", // title 10 is not in the index at all
+	])("%s", (text) => expect(dead(text)).toEqual([]));
+});
