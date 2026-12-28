@@ -355,7 +355,7 @@ Two workers share one D1 database: the web app (`wrangler.jsonc`) and the resear
 Decisions that constrain most changes:
 
 - **Research packs are never overwritten.** A wrong result stored once blocks that claim and revision for good, so a temporary failure must store nothing.
-- **Money is spent only in the research consumer.** The daily cap holds because one consumer runs at a time (`max_concurrency: 1`).
+- **Money is spent only in the research consumer.** The daily cap holds because one consumer runs at a time (`max_concurrency: 1`). A run that stores no pack counts against its own daily budget (`research_failures`).
 - **The audit log is append-only.** It records codes and identifiers, never content.
 - **Fetched pages and article text are hostile input.** They are data to the model, and every scan over them must run in linear time.
 

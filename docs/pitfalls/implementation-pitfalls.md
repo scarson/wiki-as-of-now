@@ -316,9 +316,21 @@ The working fix is NOT whole-sentence suppression but a **year-eligibility filte
 
 **Why It Matters:** The stored pack blocks real research for that claim and revision for good, and the worksheet tells the editor that nothing was found when nothing was read.
 
-**The Fix:** Return a typed failure where the fault occurs, and map "nothing could be read" to `ProviderUnavailableError`, which stores nothing and is retried. Keep lasting failures (an HTTP error, a redirect, an unsupported type) terminal, so a dead page cannot cause endless retries.
+**The Fix:** Return a typed failure where the fault occurs, and map "nothing could be read" to `ProviderUnavailableError`, which stores nothing and is retried. Keep lasting failures (an HTTP 404, a redirect, an unsupported type) terminal, and bound the retries (GATE-5).
 
 **The Lesson:** Before writing a permanent "none", ask whether the code looked and found nothing, or never looked.
+
+---
+
+### GATE-5: A Retry Must Be Bounded, Counted and Unable to Block Other Work
+
+**The Flaw:** The first fix for GATE-4 made an unreachable claim retryable and stored nothing. Nothing else then knew the run had happened: the caps count ledger rows, which are written only with a pack, and the seeder orders by page, so the same claims were picked first at every tick.
+
+**Why It Matters:** In a simulation with ten unreachable claims at the front, no other claim was ever researched, while each day paid for 120 model calls and 720 searches that no cap could see.
+
+**The Fix:** `research_failures` counts every run that ends without a pack, per claim and UTC day. The day's total has its own budget, checked before any paid call; failed claims are seeded last and drop out after a set number of failures; and redelivery waits (`RETRY_DELAY_SECONDS`) so a short outage does not use up every attempt at once.
+
+**The Lesson:** Whenever a path changes from "store and stop" to "retry", ask what bounds the total, which counter sees the cost, and what waits behind it.
 
 ---
 
@@ -441,6 +453,7 @@ Pitfalls that arise when a session dispatches parallel subagents and consolidate
 <!-- - Updated PREFIX-M — <what changed> -->
 
 ## 2026-12-22 — Full-codebase bug hunt (`docs/bug-hunts/2026-12-22-full-codebase-*.md`)
+- Added GATE-5 (retries must be bounded, counted and unable to block other work).
 - Added GATE-3 (queue concurrency and retry accounting), GATE-4 (transient failures stored as terminal results) and AI-3 (redirects followed by default).
 - Updated SAFE-1: unclosed openers, whitespace runs and third-party parsers need the same care as delimiter spam.
 - Updated GATE-2: the cap is also checked before the metered call, and "sequential" depends on GATE-3.
