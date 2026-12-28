@@ -1,4 +1,4 @@
--- WikiAsOfNow cumulative schema: audit_log, articles, stale_candidates, eligibility_verdicts, research_packs, users, quota_ledger, seed_lists, seed_list_entries.
+-- WikiAsOfNow cumulative schema: audit_log, articles, stale_candidates, eligibility_verdicts, research_packs, users, quota_ledger, seed_lists, seed_list_entries, research_failures.
 -- Equivalent to applying every migrations/NNNN_*.sql in sorted order; the parity test enforces byte-identity.
 CREATE TABLE audit_log (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -87,3 +87,15 @@ CREATE TABLE seed_list_entries (
   pageview_count INTEGER NOT NULL,   -- summed views over the window (the ranking key snapshot)
   PRIMARY KEY (topic, rank)
 ) WITHOUT ROWID;
+CREATE TABLE research_failures (
+  claim_key          TEXT    NOT NULL,   -- same identity as research_packs.claim_key
+  source_revision_id INTEGER NOT NULL,
+  utc_day            TEXT    NOT NULL,   -- YYYY-MM-DD
+  page_id            INTEGER NOT NULL,   -- no foreign key: a run can fail because the page row is missing
+  section_heading    TEXT    NOT NULL,
+  sentence_text      TEXT    NOT NULL,
+  year               INTEGER NOT NULL,
+  attempts           INTEGER NOT NULL,
+  PRIMARY KEY (claim_key, source_revision_id, utc_day)
+) WITHOUT ROWID;
+CREATE INDEX research_failures_day ON research_failures (utc_day);

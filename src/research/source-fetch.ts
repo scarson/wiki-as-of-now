@@ -32,7 +32,7 @@ export type SourceFetchFailureReason =
 
 export type SourceFetchResult =
   | { ok: true; text: UntrustedSourceText }
-  | { ok: false; reason: SourceFetchFailureReason };
+  | { ok: false; reason: SourceFetchFailureReason; /** The HTTP status, on "http_error". */ status?: number };
 
 /** Injected transport seam — lets tests supply a fake without touching real network. */
 export type FetchImpl = (
@@ -392,7 +392,7 @@ export async function fetchSourceText(
   }
   if (status < 200 || status > 299) {
     clearTimeout(timeoutHandle);
-    return { ok: false, reason: "http_error" };
+    return { ok: false, reason: "http_error", status };
   }
 
   // -------------------------------------------------------------------------

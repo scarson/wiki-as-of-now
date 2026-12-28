@@ -17,8 +17,14 @@ export interface WorkersAiProviderDeps {
   now?: () => Date;
 }
 
-/** Fetch failures that say nothing about the page itself and may clear on a later attempt. */
 const TRANSIENT_FETCH_FAILURES: ReadonlySet<SourceFetchFailureReason> = new Set(["timeout", "network_error"]);
+
+/** True for a failure that says nothing about the page itself and may clear on a later attempt. */
+function mayClearLater(failure: { reason: SourceFetchFailureReason; status?: number }): boolean {
+  if (TRANSIENT_FETCH_FAILURES.has(failure.reason)) return true;
+  const { status } = failure;
+  return status !== undefined && (status === 408 || status === 429 || status >= 500);
+}
 
 const isQueriesShape = (v: unknown): v is { queries: string[] } =>
   typeof v === "object" && v !== null &&
@@ -170,13 +176,15 @@ export class WorkersAiResearchProvider implements ResearchProvider {
     for (const url of candidateUrls) {
       const fetched = await this.deps.fetchSource(url);
       if (fetched.ok) pages.push({ url, text: fetched.text }); // text is UntrustedSourceText (brand preserved, G15)
-      else if (TRANSIENT_FETCH_FAILURES.has(fetched.reason)) transientFailures += 1;
+      else if (mayClearLater(fetched)) transientFailures += 1;
     }
-    if (candidateUrls.length > 0 && transientFailures === candidateUrls.length) {
+    if (pages.length === 0 && transientFailures > 0) {
       // Nothing was read, so "no evidence" would be false — and a no_proposals pack is write-once, which
       // would block real research for this claim and revision. Codes-only observability (G13).
-      console.warn("research.fetch.failed", { status: "all_candidates_unreachable", candidates: candidateUrls.length });
-      throw new ProviderUnavailableError("no candidate page was reachable");
+      console.warn("research.fetch.failed", {
+        status: "no_candidate_read", candidates: candidateUrls.length, transient: transientFailures,
+      });
+      throw new ProviderUnavailableError("no candidate page could be read");
     }
 
     const proposals = await this.triage(input, pages);

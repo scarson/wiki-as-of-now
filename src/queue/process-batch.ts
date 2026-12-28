@@ -10,13 +10,16 @@ import { handleResearchMessage, type ResearchMessage, type ResearchConsumerDeps 
 export interface QueueMessageLike {
   readonly body: unknown;
   ack(): void;
-  retry(): void;
+  retry(options?: { delaySeconds?: number }): void;
 }
 
 /** Minimal structural interface matching a Cloudflare MessageBatch. */
 export interface MessageBatchLike {
   readonly messages: readonly QueueMessageLike[];
 }
+
+/** Wait before a failed message is delivered again, so a short outage does not use up max_retries within seconds. */
+export const RETRY_DELAY_SECONDS = 10 * 60;
 
 /** 64-char lowercase hex pattern — matches real computeClaimKey output. */
 const HEX64 = /^[0-9a-f]{64}$/;
@@ -25,7 +28,7 @@ const HEX64 = /^[0-9a-f]{64}$/;
  * Processes all messages in a batch sequentially, mapping each handler outcome
  * to the correct Cloudflare Queue disposition:
  *   - handler resolves → ack() (message consumed; idempotent or persisted)
- *   - handler throws   → console.warn (codes-only) + retry()
+ *   - handler throws   → console.warn (codes-only) + retry() after RETRY_DELAY_SECONDS
  *
  * Per-message isolation: a throw on one message does NOT abort the loop or
  * propagate to the caller — every other message is still processed and
@@ -47,7 +50,7 @@ export async function processBatch(
       const claimKey = typeof rawKey === "string" && HEX64.test(rawKey) ? rawKey : "unknown";
       const reason = e instanceof Error ? e.name : "unknown";
       console.warn("research.message.retry", { claimKey, reason });
-      queueMsg.retry();
+      queueMsg.retry({ delaySeconds: RETRY_DELAY_SECONDS });
     }
   }
 }

@@ -8,7 +8,8 @@ import { upsertArticle } from "../../src/db/articles";
 import { upsertVerdict } from "../../src/db/eligibility-verdicts";
 import { computeClaimKey, getPack } from "../../src/db/research-packs";
 import { makeAuditLog } from "../../src/db/audit-log";
-import { countPacksForUserOnDay, insertQuotaEntryStatement } from "../../src/db/quota-ledger";
+import { countPacksForUserOnDay, countPacksGlobalOnDay, insertQuotaEntryStatement } from "../../src/db/quota-ledger";
+import { recordResearchFailure } from "../../src/db/research-failures";
 import { upsertUser } from "../../src/db/users";
 import { utcDayKey } from "../../src/quota/reconcile";
 import { GATE_VERSION } from "../../src/safelane/eligibility";
@@ -155,6 +156,33 @@ describe("research worker — scheduled handler on real Miniflare D1 + Queue", (
     await insertQuotaEntryStatement(db, { claimKey: "c".repeat(64), sourceRevisionId: RID, userId: "u_admin", evaluatedAt: new Date().toISOString(), neurons: 0, braveQueryCount: 0 }).run();
     await worker.scheduled(controller, { ...workerEnv, QUOTA_PER_USER_DAILY: String(spent + 1) }, ctx);
     expect(seededCount()).toBe(0);
+    sendBatchSpy.mockRestore();
+  });
+
+  it("scheduled() seeds nothing once today's failed runs have used up their budget", async () => {
+    const db = d1Executor(testEnv.DB);
+    const PID = 7979;
+    const RID = 6106;
+    await upsertArticle(db, { pageId: PID, title: "Unreachable", revisionId: RID, fetchedAt: new Date().toISOString() });
+    await upsertVerdict(db, { pageId: PID, revisionId: RID, gateVersion: GATE_VERSION, eligibility: "easy_win", reasons: [], evaluatedAt: new Date().toISOString() });
+    await db
+      .prepare("INSERT INTO stale_candidates (page_id, section_heading, sentence_text, year, marker, score, explanation, detector_version, source_revision_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .bind(PID, "Plans", "The port will open by 2024.", 2024, "will", 1.0, "e", "1.0.0", RID)
+      .run();
+    const sendBatchSpy = vi.spyOn(testEnv.RESEARCH_QUEUE, "sendBatch");
+    const controller = { scheduledTime: Date.now(), cron: "", noRetry: () => {} } as unknown as ScheduledController;
+    const today = utcDayKey(new Date().toISOString());
+    const globalCap = (await countPacksGlobalOnDay(db, today)) + 5; // the pack caps have room throughout
+    const caps = { QUOTA_PER_USER_DAILY: "1000", QUOTA_GLOBAL_DAILY: String(globalCap) };
+
+    await worker.scheduled(controller, { ...workerEnv, ...caps }, ctx);
+    expect(sendBatchSpy).toHaveBeenCalled();
+
+    sendBatchSpy.mockClear();
+    const claim = { claimKey: "d".repeat(64), sourceRevisionId: 1, pageId: 1, sectionHeading: "S", sentenceText: "s", year: 2020 };
+    for (let i = 0; i < globalCap; i++) await recordResearchFailure(db, claim, today);
+    await worker.scheduled(controller, { ...workerEnv, ...caps }, ctx);
+    expect(sendBatchSpy).not.toHaveBeenCalled();
     sendBatchSpy.mockRestore();
   });
 });

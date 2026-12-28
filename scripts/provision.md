@@ -28,7 +28,7 @@ bunx wrangler d1 migrations apply wiki-as-of-now --remote --env production
 ```
 
 Applies all `migrations/*.sql` (wrangler globs the whole dir — currently 0001–0003, 0004,
-0005, 0008–0011, with 0006–0007 permanently reserved/unused; the 4-digit prefix order is
+0005, 0008–0012, with 0006–0007 permanently reserved/unused; the 4-digit prefix order is
 load-bearing, CC-2). Run once per env. `0009` rebuilds `quota_ledger` so `user_id` is
 nullable with `ON DELETE SET NULL` (account deletion detaches attribution while keeping the
 metered row).

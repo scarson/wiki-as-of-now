@@ -439,6 +439,7 @@ describe("fetchSourceText — http_error", () => {
     const result = await fetchSourceText("https://example.com/page", { fetchImpl: impl });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.reason).toBe("http_error");
+    expect(result).toHaveProperty("status", status);
   });
 });
 

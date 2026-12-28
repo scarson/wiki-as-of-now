@@ -1,9 +1,10 @@
 // ABOUTME: Tests for selectResearchSeeds — live-revision easy-win candidate seeder.
 // ABOUTME: Covers happy path, superseded revision exclusion, PK dedup, NFC/NFD collapse, limit, and fully-packed pages.
 import { describe, it, expect } from "vitest";
-import { selectResearchSeeds } from "../../src/queue/seed";
+import { MAX_FAILED_RUNS_PER_CLAIM, selectResearchSeeds } from "../../src/queue/seed";
 import { computeClaimKey, insertPackIfAbsent, type ResearchPack } from "../../src/db/research-packs";
 import { upsertArticle } from "../../src/db/articles";
+import { recordResearchFailure } from "../../src/db/research-failures";
 import { upsertVerdict } from "../../src/db/eligibility-verdicts";
 import { freshTestExecutor } from "../helpers/db";
 import { GATE_VERSION } from "../../src/safelane/eligibility";
@@ -337,5 +338,64 @@ describe("selectResearchSeeds — packed rows do not use up the selection window
     const seeds = await selectResearchSeeds(exec, { gateVersion: GATE_VERSION, limit: 5 });
 
     expect(seeds.map((s) => s.input.claimText)).toEqual([35, 36, 37, 38, 39].map(sentence));
+  });
+});
+
+// ---------------------------------------------------------------------------
+// (i) Claims whose research keeps failing never hold up the others
+// ---------------------------------------------------------------------------
+
+describe("selectResearchSeeds — claims whose research failed", () => {
+  const sentence = (i: number) => `Phase ${i} will open by 2020.`;
+
+  async function seedClaims(exec: SqlExecutor, count: number): Promise<void> {
+    await seedArticle(exec, 1, 100);
+    await seedEasyWinVerdict(exec, 1, 100);
+    for (let i = 0; i < count; i++) await insertCandidate(exec, 1, "History", sentence(i), 2020, 100);
+  }
+  async function fail(exec: SqlExecutor, i: number, times: number, day = "2026-06-07", rev = 100): Promise<void> {
+    const claimKey = await computeClaimKey(1, "History", sentence(i), 2020);
+    for (let n = 0; n < times; n++) {
+      await recordResearchFailure(
+        exec,
+        { claimKey, sourceRevisionId: rev, pageId: 1, sectionHeading: "History", sentenceText: sentence(i), year: 2020 },
+        day,
+      );
+    }
+  }
+  const select = async (exec: SqlExecutor, limit: number) =>
+    (await selectResearchSeeds(exec, { gateVersion: GATE_VERSION, limit })).map((s) => s.input.claimText);
+
+  it("come after every claim that has not failed, fewest failures first", async () => {
+    const exec = freshTestExecutor();
+    await seedClaims(exec, 5);
+    await fail(exec, 0, 3);
+    await fail(exec, 1, 1);
+    await fail(exec, 1, 1, "2026-06-08"); // failures on different days add up
+    await fail(exec, 2, 1);
+    expect(await select(exec, 2)).toEqual([3, 4].map(sentence));
+    expect(await select(exec, 5)).toEqual([3, 4, 2, 1, 0].map(sentence));
+  });
+
+  it("are no longer seeded after MAX_FAILED_RUNS_PER_CLAIM failures, until the article has a new revision", async () => {
+    const exec = freshTestExecutor();
+    await seedClaims(exec, 2);
+    await fail(exec, 0, MAX_FAILED_RUNS_PER_CLAIM);
+    await fail(exec, 1, MAX_FAILED_RUNS_PER_CLAIM - 1);
+    expect(await select(exec, 5)).toEqual([sentence(1)]);
+
+    await seedArticle(exec, 1, 101);
+    await seedEasyWinVerdict(exec, 1, 101);
+    await insertCandidate(exec, 1, "History", sentence(0), 2020, 101);
+    expect(await select(exec, 5)).toEqual([sentence(0)]);
+  });
+
+  it("are not seeded again once a later run stored a pack", async () => {
+    const exec = freshTestExecutor();
+    await seedClaims(exec, 1);
+    await fail(exec, 0, 1);
+    const claimKey = await computeClaimKey(1, "History", sentence(0), 2020);
+    await insertPackIfAbsent(exec, makeTestPack({ claimKey, sentenceText: sentence(0) }));
+    expect(await select(exec, 5)).toEqual([]);
   });
 });

@@ -1,7 +1,7 @@
 // ABOUTME: Tests for the processBatch transport wrapper (src/queue/process-batch.ts).
 // ABOUTME: Covers per-message ack/retry, isolation, codes-only warn, and malformed-body ack via real consumer.
 import { describe, it, expect, vi } from "vitest";
-import { processBatch } from "../../src/queue/process-batch";
+import { processBatch, RETRY_DELAY_SECONDS } from "../../src/queue/process-batch";
 import { handleResearchMessage, makeResearchPackStore, type ResearchConsumerDeps, type ResearchMessage } from "../../src/queue/research-jobs";
 import { makeAuditLog } from "../../src/db/audit-log";
 import { freshTestExecutor } from "../helpers/db";
@@ -86,6 +86,16 @@ describe("processBatch — throw → retry", () => {
 // ---------------------------------------------------------------------------
 // (c) per-message isolation — middle throw does not abort loop or reject outer promise
 // ---------------------------------------------------------------------------
+
+describe("processBatch — retries are spaced out", () => {
+  it("asks for a delay, so a short outage does not use up every delivery at once", async () => {
+    allowConsole();
+    const msg = makeMsg(validBody());
+    await processBatch(makeBatch([msg]), {} as ResearchConsumerDeps, async () => { throw new Error("x"); });
+    expect(msg.retry).toHaveBeenCalledExactlyOnceWith({ delaySeconds: RETRY_DELAY_SECONDS });
+    expect(RETRY_DELAY_SECONDS).toBeGreaterThanOrEqual(60);
+  });
+});
 
 describe("processBatch — per-message isolation", () => {
   it("a 3-message batch where the middle message throws: msg[0] and msg[2] are acked, msg[1] is retried, and processBatch resolves", async () => {

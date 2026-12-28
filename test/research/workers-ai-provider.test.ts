@@ -379,19 +379,38 @@ describe("WorkersAiResearchProvider.research — no candidate page could be read
     allowConsole();
     const warn = vi.spyOn(console, "warn");
     await expect(p.research(INPUT)).rejects.toBeInstanceOf(ProviderUnavailableError);
-    expect(warn).toHaveBeenCalledExactlyOnceWith("research.fetch.failed", { status: "all_candidates_unreachable", candidates: 2 });
+    expect(warn).toHaveBeenCalledExactlyOnceWith("research.fetch.failed", { status: "no_candidate_read", candidates: 2, transient: 2 });
   });
 
-  it.each(["http_error", "redirect_not_allowed", "unsupported_content_type"] as const)(
-    "is a terminal empty result when any candidate failed for a lasting reason (%s)",
-    async (reason) => {
+  it.each([
+    ["timeout", { ok: false, reason: "timeout" }],
+    ["HTTP 408", { ok: false, reason: "http_error", status: 408 }],
+    ["HTTP 429", { ok: false, reason: "http_error", status: 429 }],
+    ["HTTP 503", { ok: false, reason: "http_error", status: 503 }],
+  ] satisfies [string, SourceFetchResult][])(
+    "is unavailable when no page was read and one failure may clear later (%s), whatever happened to the rest",
+    async (_name, failure) => {
+      allowConsole();
+      const { ProviderUnavailableError } = await import("../../src/research/provider");
       const p = new WorkersAiResearchProvider({
         ai: ai(), search: twoHits,
-        fetchSource: failing({ "https://a.gov/1": { ok: false, reason: "timeout" }, "https://b.gov/2": { ok: false, reason } }),
+        fetchSource: failing({ "https://a.gov/1": failure, "https://b.gov/2": { ok: false, reason: "http_error", status: 403 } }),
       });
-      expect((await p.research(INPUT)).proposals).toEqual([]);
+      await expect(p.research(INPUT)).rejects.toBeInstanceOf(ProviderUnavailableError);
     },
   );
+
+  it.each([
+    { ok: false, reason: "http_error", status: 404 },
+    { ok: false, reason: "redirect_not_allowed" },
+    { ok: false, reason: "unsupported_content_type" },
+  ] satisfies SourceFetchResult[])("is a terminal empty result when every candidate failed for a lasting reason (%o)", async (failure) => {
+    const p = new WorkersAiResearchProvider({
+      ai: ai(), search: twoHits,
+      fetchSource: failing({ "https://a.gov/1": failure, "https://b.gov/2": failure }),
+    });
+    expect((await p.research(INPUT)).proposals).toEqual([]);
+  });
 
   it("is a normal result when at least one candidate was read", async () => {
     const p = new WorkersAiResearchProvider({

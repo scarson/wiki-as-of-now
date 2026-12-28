@@ -7,6 +7,7 @@ import type { SqlExecutor } from "../../src/db/client";
 import { getCandidatesByPageId, insertCandidates, upsertArticle } from "../../src/db/articles";
 import { selectEasyWinPageIds, selectIndeterminatePageIds } from "../../src/db/eligibility-verdicts";
 import { countPacksForUserOnDay, countPacksGlobalOnDay } from "../../src/db/quota-ledger";
+import { countResearchFailuresOnDay } from "../../src/db/research-failures";
 import { selectResearchSeeds } from "../../src/queue/seed";
 import type { StaleCandidate } from "../../src/domain/types";
 
@@ -81,5 +82,12 @@ describe("quota_ledger_day_user", () => {
   it("serves countPacksForUserOnDay from the index alone", async () => {
     const plans = await plansOf((db) => countPacksForUserOnDay(db, "u1", "2026-12-22"));
     expect(plans).toEqual(["SEARCH quota_ledger USING COVERING INDEX quota_ledger_day_user (<expr>=? AND user_id=?)"]);
+  });
+});
+
+describe("research_failures_day", () => {
+  it("serves countResearchFailuresOnDay", async () => {
+    const plans = await plansOf((db) => countResearchFailuresOnDay(db, "2026-12-22"));
+    expect(plans).toEqual(["SEARCH research_failures USING INDEX research_failures_day (utc_day=?)"]);
   });
 });
