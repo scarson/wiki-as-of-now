@@ -76,7 +76,7 @@ part that is still open for that reason, this file says so without details.
 | One source's title could be paired with another source's URL | EXP-12, DIFF-08, MP-7 | 23d7504 (pull request 68) |
 | The edit summary miscounted references or named no section | EXP-22, H20, DIFF-15, MP-10 | 3e8b916, 4059168, 23d7504 |
 | The stale phrase was unmarked, or marked inside another word | EXP-21, H21, DIFF-16, MP-9 | 8ee850c |
-| Dropped candidates could not be reached when nothing survived | DIFF-14 | the merge of the UI branch |
+| Dropped candidates could not be reached when nothing survived | DIFF-14 | e5c6f92 (pull request 70) |
 | Drop reasons had no label; small omissions in prompts, topics and copying | H19, DIFF-13, MP-16 | 8bf01f8, d2e8c39, 8d8d3e1, 4059168 |
 | A JSON body of `null` gave a 500 | MP-14 | 96cf171 |
 

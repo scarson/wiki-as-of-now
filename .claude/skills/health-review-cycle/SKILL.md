@@ -195,7 +195,7 @@ This appendix is the persistent record. It MUST be written to the plan file — 
 
 Before committing, the runner MUST rigorously review the fix plan for subagent-readiness by invoking [`plan-review-cycle`](../plan-review-cycle/SKILL.md) (a sibling skill in this plugin — always present when this cycle is). `plan-review-cycle` owns the multi-round adversarial review discipline; the cycle MUST NOT duplicate it here.
 
-After the review cycle completes, the runner SHOULD log observations about plan quality and recurring patterns to a private journal (or whatever pattern-store the project uses — an MCP journal, a `gstack-learn`-style command, a dated `docs/learnings/` file, etc.). Capture:
+After the review cycle completes, the runner SHOULD log observations about plan quality and recurring patterns to a private journal (or whatever pattern-store the project uses — an MCP journal, a dated `docs/learnings/` file, etc.). Capture:
 
 - **Type:** pattern
 - **Key:** `plan-review-[slug]`
