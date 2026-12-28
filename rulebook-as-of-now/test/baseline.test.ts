@@ -21,6 +21,6 @@ test("the vendored detector files are unchanged", () => {
 });
 
 test("it flags a past expectation and is given only a year, as in the original", () => {
-	const passages = [{ label: "(a)", text: "The bridge is expected to open in 2015.", context: [], index: 0 }];
+	const passages = [{ label: "(a)", text: "The bridge is expected to open in 2015.", context: [], example: false, index: 0 }];
 	expect(baselineFindings({ section: "1.1", heading: "§ 1.1 X.", passages }, "2026-12-28")).toMatchObject([{ passage: 0, year: 2015 }]);
 });

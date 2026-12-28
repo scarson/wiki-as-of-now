@@ -7,11 +7,13 @@ const sec = (title: number, part: string, section: string, reserved = false) => 
 const index: RulebookIndex = buildIndex(
 	[
 		sec(40, "52", "52.21"), sec(40, "52", "52.24", true), sec(40, "60", "60.1"), sec(40, "60", "60.14a"), sec(40, "60", "60.5-60.9", true),
-		sec(26, "1", "1.401(k)-1"), sec(26, "1", "1.61-1"), sec(41, "301-10", "301-10.1"), sec(29, "1910", "1910.1001"),
+		sec(26, "1", "1.401(k)-1"), sec(26, "1", "1.61-1"), sec(41, "301-10", "301-10.1"), sec(29, "1910", "1910.1001"), sec(26, "1", "1.401(a)(9)-4"), sec(26, "31", "31.3121(a)(5)-1T"),
+		sec(43, "3170", "3175.30"), sec(43, "3170", "3175.31"),
 	],
 	[
 		{ title: 40, part: "52", reserved: false }, { title: 40, part: "60", reserved: false }, { title: 40, part: "61", reserved: true },
 		{ title: 26, part: "1", reserved: false }, { title: 41, part: "301-10", reserved: false }, { title: 29, part: "1910", reserved: false },
+		{ title: 26, part: "31", reserved: false }, { title: 43, part: "3170", reserved: false },
 	],
 );
 const dead = (text: string, title = 40, part = "52") => findDeadReferences(text, { title, part }, index).map((r) => r.target);
@@ -26,6 +28,9 @@ describe("references to something that is gone", () => {
 		["requirements of 40 CFR part 77 apply", ["40 CFR part 77"]],
 		["a source under part 77 of this chapter", ["40 CFR part 77"]],
 		["according to § 60.7", ["40 CFR 60.7"]],
+		["under 26 CFR 1.401(a)(9)-7(b)", ["26 CFR 1.401(a)(9)-7"]],
+		["under 43 CFR 3175.99", ["43 CFR 3175.99"]],
+		["parts 52-61 of this chapter", ["40 CFR part 61"]],
 	])("%s", (text, expected) => expect(dead(text)).toEqual(expected));
 });
 
@@ -41,6 +46,9 @@ describe("references that are not listed", () => {
 		"section 99.5 of the Act",
 		"§ 52.99 of the State code",
 		"§ 52.99 was removed on May 1, 1999",
+		"under 26 CFR 1.401(a)(9)-4(f)(1) and 26 CFR 31.3121(a)(5)-1T(b)",
+		"under 43 CFR 3175.30", // numbered by subpart inside part 3170
+		"§§ 52.21-52.21 apply",
 		"10 CFR 20.5", // title 10 is not in the index at all
 	])("%s", (text) => expect(dead(text)).toEqual([]));
 });

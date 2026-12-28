@@ -65,3 +65,13 @@ test("a department-wide subtitle stands in for the chapter", () => {
 <DIV8 N="27.1" TYPE="SECTION"><HEAD>§ 27.1 X.</HEAD><P>Y.</P></DIV8></DIV5></DIV3></DIV2></DIV1></ECFR>`;
 	expect(parseTitle(xml).sections.map((s) => s.chapter)).toEqual(["Subtitle A", "I"]);
 });
+
+test("worked examples are marked, and marking stops when the rule text resumes", () => {
+	const ps = parse(`<DIV8 N="§ 1412.10" TYPE="SECTION"><HEAD>§ 1412.10 X.</HEAD><P>(a) Rule.</P>
+<EXAMPLE><HED>Example 1. Sale.</HED><PSPACE>A sells in 2001.</PSPACE><P>(ii) More facts.</P></EXAMPLE><P>(b) <I>Example.</I> B buys in 2002.</P><P>(1) Then B sells.</P><P>B is happy.</P><P>(c) Rule again.</P>
+<P><I>Example 3.</I> C buys.</P><P>(i) <I>Facts.</I> C sells.</P><P>(d) Rule.</P></DIV8>`);
+	expect(ps.map((p) => [p.label, p.example])).toEqual([
+		["(a)", false], ["", true], ["", true], ["(b)", true], ["(b)(1)", true], ["", true], ["(c)", false], ["", true], ["(c)(i)", true], ["(d)", false],
+	]);
+	expect(ps[1].text).toBe("Example 1. Sale. A sells in 2001.");
+});

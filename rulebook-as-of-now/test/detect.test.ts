@@ -59,7 +59,13 @@ describe("not listed", () => {
 		// history, not a rule
 		"The program was in effect until December 31, 2001.",
 		"In 1998, the Board issued a report.",
+		"This section shall not apply until January 1, 1989, with respect to a contract.",
+		// past events that still decide who qualifies today
+		"(2) For the exercise, the period June 28, 1946, through August 31, 1946, shall count as service.",
+		"Veterans shall include those who served at any time during the period August 6, 1945, through July 1, 1946.",
 		// examples
+		"Employee A must file the claim by May 17, 1976.",
+		"During the calendar year 1970 B paid accrued interest and has taken a deduction.",
 		"Example 1. Until January 1, 2012, A may use the old form.",
 		"For example, a payment made for fiscal year 2004 must be reported.",
 	])("%s", (text) => {

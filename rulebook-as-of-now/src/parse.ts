@@ -8,6 +8,8 @@ export interface Passage {
 	text: string;
 	/** Text of each enclosing paragraph, outermost first. */
 	context: string[];
+	/** True inside a worked example, whose dates belong to a made-up story. */
+	example: boolean;
 	/** Position within the section. */
 	index: number;
 }
@@ -97,7 +99,10 @@ function locate(stack: Level[], text: string): void {
 	if (stack.length > 0) stack[stack.length - 1].text = text;
 }
 
-const TEXT_BLOCKS = new Set(["P", "FP", "PSPACE", "FP-1", "FP-2", "FP1-2", "HD1", "HD2", "HD3", "FP-DASH"]);
+/** "(b) Example. ...", "Example 3. ...", "(f) Examples. ..." */
+const OPENS_EXAMPLE = /^(?:\(\s*[A-Za-z0-9]{1,5}\s*\)\s*)*(?:[^.()]{0,60}\s)?Examples?\b(?:\s*(?:\(?\d+[A-Z]?\)?))?\s*[.:—-]/;
+
+const TEXT_BLOCKS = new Set(["P", "FP", "PSPACE", "FP-1", "FP-2", "FP1-2", "HED", "HD1", "HD2", "HD3", "FP-DASH"]);
 /** Containers whose text is never regulation prose. */
 const SKIPPED = new Set(["TABLE", "GPOTABLE", "MATH", "FTNT", "DIV", "SCOL2"]);
 const NOTES = new Set(["EDNOTE", "EFFDNOT", "EFFDNOTP", "CROSSREF"]);
@@ -110,16 +115,23 @@ export function parseTitle(xml: string): ParsedTitle {
 	let section: Section | null = null;
 	let stack: Level[] = [];
 	let skip = 0;
+	let exampleTags = 0;
+	/** Paragraph depth at which a run-in example began, or null outside one. */
+	let exampleDepth: number | null = null;
 	let note: string | null = null;
 	let noteText = "";
 	let capture: string | null = null; // element whose text is being collected
 	let captureDepth = 0;
 	let buffer = "";
+	/** Heading that runs into the next block, such as "Example 1." or "Note:". */
+	let runIn = "";
 	let inAuth = false;
 	let inSource = false;
 
 	const finishBlock = (name: string, raw: string) => {
-		const text = squash(raw);
+		if (name === "HED") { runIn = `${squash(raw)} `; return; }
+		const text = squash(runIn + raw);
+		runIn = "";
 		if (!text) return;
 		if (name === "HEAD") {
 			const top = divs.at(-1);
@@ -134,15 +146,19 @@ export function parseTitle(xml: string): ParsedTitle {
 			return;
 		}
 		if (name === "CITA") { if (section) section.history = squash(`${section.history} ${text}`); return; }
-		if (inAuth) { if (!section) at.partAuthority = text; return; }
-		if (inSource) { if (!section) at.partSource = text; return; }
+		if (inAuth) { if (!section) at.partAuthority = text.replace(/^Authority:\s*/, ""); return; }
+		if (inSource) { if (!section) at.partSource = text.replace(/^Source:\s*/, ""); return; }
 		if (!section) return;
-		locate(stack, text);
-		const labelled = DESIGNATORS.test(text);
+		const tagged = exampleTags > 0;
+		const labelled = !tagged && DESIGNATORS.test(text);
+		if (labelled) locate(stack, text);
+		if (exampleDepth !== null && labelled && stack.length <= exampleDepth) exampleDepth = null;
+		if (exampleDepth === null && !tagged && OPENS_EXAMPLE.test(text)) exampleDepth = stack.length;
 		section.passages.push({
 			label: labelled ? stack.filter((l) => l.token).map((l) => `(${l.token})`).join("") : "",
 			text,
 			context: (labelled ? stack.slice(0, -1) : stack).map((l) => l.text).filter((t) => t !== "" && t !== text),
+			example: tagged || exampleDepth !== null,
 			index: section.passages.length,
 		});
 	};
@@ -160,12 +176,14 @@ export function parseTitle(xml: string): ParsedTitle {
 				else if (type === "SUBPART") Object.assign(at, { subpart: n, subpartHeading: "" });
 				else if (type === "SECTION" || type === "APPENDIX") {
 					stack = [];
+					exampleDepth = null;
 					section = { ...at, type, section: n.replace(/^§+\s*/, ""), heading: "", history: "", notes: [], reserved: false, passages: [] };
 				}
 				return;
 			}
 			if (SKIPPED.has(name)) skip++;
 			if (skip) return;
+			if (name === "EXAMPLE") exampleTags++;
 			if (NOTES.has(name)) { note = name; noteText = ""; return; }
 			if (name === "AUTH") inAuth = true;
 			if (name === "SOURCE") inSource = true;
@@ -189,6 +207,7 @@ export function parseTitle(xml: string): ParsedTitle {
 			}
 			if (SKIPPED.has(name)) { skip--; return; }
 			if (skip) return;
+			if (name === "EXAMPLE") exampleTags--;
 			if (note && name === "HED") noteText += " ";
 			if (note === name) { if (section) section.notes.push(squash(noteText)); note = null; return; }
 			if (note) return;

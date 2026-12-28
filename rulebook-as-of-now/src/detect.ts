@@ -32,6 +32,9 @@ const CONTINUES =
 const EXAMPLE_PARAGRAPH = /^(?:\([^)\s]{1,5}\)\s*)*Examples?\b/;
 const EXAMPLE = /\b[Ff]or (?:example|instance)\b|\be\.g\./;
 
+/** Lettered or lone-initial actors ("Employee A", "B paid") mark a made-up story. */
+const STORY = /\b(?:Corporation|Corp\.|Employee|Employer|Taxpayer|Company|Partnership|Bank|Trust|Plan|State|Borrower|Participant|Individual|Member|Firm|Seller|Buyer|Patient|Hospital)\s+(?:[A-HJ-Z]|[A-Z]{2})(?=[\s,.;'’](?!\.))|(?:^|[\s,])(?:[B-HJ-Z]|A(?= (?:is|was|has|had|must|may|will|sells|sold|paid|filed|makes|made|elects|elected)\b))(?=(?:'s|’s)?\s+(?:is|was|has|had|must|may|will|sells|sold|paid|pays|filed|files|makes|made|elects|elected|buys|bought|owns|owned|receives|received|transfers|transferred)\b)|\bthe same facts\b/;
+
 /** The passage speaking about itself. */
 const SELF = "(?:section|paragraph|subpart|part|subparagraph|appendix|rule|regulation|regulations|provision|provisions|exemption|exception|waiver|authority|program|requirement|requirements|SFAR|Special Federal Aviation Regulation)";
 const SELF_ENDS = new RegExp(
@@ -56,6 +59,12 @@ const PROMISE = new RegExp(`(?:^|[,.]\\s+|\\)\\s*)(${AGENCY})\\s+(?:will|shall|e
 /** A class of things fixed by when they came into being; the rule about them can still be live. */
 const COHORT = /\b(?!(?:need|submitted|filed|used|required|permitted|allowed|authorized)\b)(?:\w+ed|built|made|sold|held|begun|paid|existing|in effect|in existence|in operation|in service|on hand|born|known|begin|began|commenc\w+|entered into|written|laid|taken|given)\b[^,;]{0,40}$/i;
 
+/** "shall not apply until D" says when something starts, not when it ends. */
+const NOT_UNTIL = /\b(?:not|no|never)\b[^.;]{0,120}\b(?:until|before|prior to)\s+$/i;
+
+/** Past service, exposure or membership that still decides who qualifies. */
+const PAST_EVENT = /\b(?:those|persons?|anyone|individuals?|veterans?|members?)\s+(?:who|that)\b[^;]{0,200}$|\bthe period [^;]{0,80}$/i;
+
 const PERIOD_OPEN = /^(?:for|during|in)\s+(?:the\s+|each of (?:the\s+)?)?$/i;
 
 const reason: Record<FindingKind, (text: string) => string> = {
@@ -71,6 +80,7 @@ function classify(body: string, d: DateMention, all: DateMention[]): FindingKind
 	const after = body.slice(d.endOffset);
 	const startsRange = all.some((o) => o !== d && RANGE_OPEN.test(body.slice(0, o.startOffset)));
 
+	if (NOT_UNTIL.test(before) || PAST_EVENT.test(before)) return null;
 	if (SELF_ENDS.test(before)) return "self-expiry";
 	if (WINDOW_OPEN.test(before) && /^\s*,?\s*\S/.test(after) && MODAL.test(after)) return "window";
 	if (startsRange && /\b(?:through|to|until|and|ending(?: on)?)\s+$/i.test(before) && MODAL.test(after)) return "window";
@@ -87,7 +97,7 @@ export function detectText(text: string, asOf: string): Finding[] {
 	const out: Finding[] = [];
 	if (EXAMPLE_PARAGRAPH.test(text)) return out;
 	for (const s of splitSentences(text)) {
-		if (EXAMPLE.test(s.text) || CONTINUES.test(s.text)) continue;
+		if (EXAMPLE.test(s.text) || STORY.test(s.text) || CONTINUES.test(s.text)) continue;
 		const lead = OPENING.exec(s.text)?.[0].length ?? 0;
 		const body = s.text.slice(lead);
 		const dates = findDates(body);
