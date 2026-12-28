@@ -1,0 +1,68 @@
+// ABOUTME: Decides whether one sentence states something whose date has passed, and says why in fixed words.
+// ABOUTME: Deterministic and LLM-free; the reference day is injected, never read from the clock.
+import { findDatedStatement, snapshotDates } from "./dated-statements";
+import { findDates, hasPassed } from "./dates";
+import { findOverduePlan } from "./plans";
+
+/**
+ * overdue_plan    — still written as the future, though its date has passed.
+ * dated_statement — an "as of <date>" value or status that has had years to change.
+ * past_plan       — written as a past plan, with no word on what happened.
+ */
+export type ExpiredKind = "overdue_plan" | "dated_statement" | "past_plan";
+
+export interface SentenceContext {
+  text: string;
+  /** Heading path, sections separated by " / ". */
+  heading: string;
+  previous: string;
+  next: string;
+  /** Article title, when known. */
+  title?: string;
+  /** What the article is about (short description and opening sentence), when known. */
+  subject?: string;
+}
+
+export interface ExpiredClaim {
+  kind: ExpiredKind;
+  cue: string;
+  /** The date as written. */
+  date: string;
+  /** Last day the date covers (YYYY-MM-DD). */
+  due: string;
+  year: number;
+  rule: string;
+}
+
+const FICTION = /\b(?:plot|synopsis|storyline|story|fictional|characters?|in-universe|premise|episodes?)\b/i;
+const NAME_LISTS = /\b(?:discography|bibliography|filmography|winners|recipients|publications|chart)\b/i;
+/** "1980 in sports", "May 26": chronicles written in the narrative future. */
+const CHRONICLE_TITLE = /^(?:\d{3,4}s?(?: BC)?(?: in\b.*)?|(?:January|February|March|April|May|June|July|August|September|October|November|December)(?: \d{1,2}| \d{4})?|Timeline of .*)$/;
+const OUTCOME =
+  /\b(?:opened|completed|released|launched|cancel+ed|postponed|delayed|abandoned|scrapped|shelved|finished|premiered|did not|never|was held|were held|took place|instead|failed|began|started|entered service|rescheduled|suspended|fell through)\b/i;
+
+export function classifySentence(c: SentenceContext, today: string): ExpiredClaim | null {
+  if (FICTION.test(c.heading) || NAME_LISTS.test(c.heading)) return null;
+
+  const snapshot = findDatedStatement(c.text, c.heading, today, [c.previous, c.next], c.subject ?? "");
+  if (snapshot) {
+    const { date } = snapshot;
+    return { kind: "dated_statement", cue: snapshot.cue, date: c.text.slice(date.start, date.stop), due: date.end, year: date.year, rule: snapshot.rule };
+  }
+  // A fresh "as of" date says the plan was checked recently.
+  if (snapshotDates(c.text).some((s) => s.date.end >= `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`)) return null;
+
+  if (CHRONICLE_TITLE.test(c.title ?? "")) return null;
+  const plan = findOverduePlan(c.text, today);
+  if (!plan) return null;
+  if (plan.tense === "past" && OUTCOME.test(c.next) && findDates(c.next).some((d) => d.end >= plan.date.end || hasPassed(d, today))) return null;
+  const { date } = plan;
+  return {
+    kind: plan.tense === "open" ? "overdue_plan" : "past_plan",
+    cue: plan.cue,
+    date: c.text.slice(date.start, date.stop),
+    due: date.end,
+    year: date.year,
+    rule: plan.rule,
+  };
+}
