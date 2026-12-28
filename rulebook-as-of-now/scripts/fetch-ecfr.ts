@@ -23,6 +23,12 @@ const DIV: Record<string, [number, string]> = {
 };
 const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 
+/** Some piece requests are answered with the complete title, which settles the whole download at once. */
+class WholeTitle extends Error {
+	xml: string;
+	constructor(xml: string) { super("whole title"); this.xml = xml; }
+}
+
 let active = 0;
 const waiting: (() => void)[] = [];
 async function limited<T>(work: () => Promise<T>): Promise<T> {
@@ -38,13 +44,13 @@ async function fetchNode(node: Node, date: string, title: number, path: Record<s
 		return d ? `<DIV${d[0]} N="${escape(node.identifier)}" TYPE="${d[1]}"><HEAD>${escape(node.label)}</HEAD></DIV${d[0]}>` : `<DIV8 N="${escape(node.identifier)}" TYPE="SECTION"><HEAD>${escape(node.label)}</HEAD></DIV8>`;
 	}
 	const here = node.type === "title" ? path : { ...path, [node.type]: node.identifier };
-	// The service ignores subchapter filters and answers with the whole chapter, so a subchapter is always split.
-	const wrapperOnly = ["title", "subchapter", "subject_group"].includes(node.type);
+	// The service does not honour subtitle or subchapter filters reliably, so those levels are always split.
+	const wrapperOnly = ["title", "subtitle", "subchapter", "subject_group"].includes(node.type);
 	const divisible = DIV[node.type] !== undefined && (node.children?.length ?? 0) > 0;
 	if (!wrapperOnly && (!divisible || (node.size ?? 0) <= PIECE_BYTES)) {
-		const query = new URLSearchParams(Object.entries(here).filter(([k]) => !["subchapter", "subject_group"].includes(k) && !(here.part && ["chapter", "subtitle"].includes(k)))).toString();
+		const query = new URLSearchParams(Object.entries(here).filter(([k]) => !["subtitle", "subchapter", "subject_group"].includes(k) && !(here.part && k === "chapter"))).toString();
 		const xml = await limited(() => curl(`${API}/full/${date}/title-${title}.xml?${query}`));
-		if (xml.includes("<DIV1 ")) throw new Error(`asked for ${query} but got the whole title`);
+		if (xml.includes("<DIV1 ")) throw new WholeTitle(xml);
 		return xml.replace(/^<\?xml[^>]*\?>\s*/, "");
 	}
 	const children = await Promise.all((node.children ?? []).map((c) => fetchNode(c, date, title, here)));
@@ -68,7 +74,8 @@ for (const t of titles) {
 	try {
 		const xml = when === "latest"
 			? await curl(`${API}/full/${date}/title-${t.number}.xml`)
-			: `<ECFR>${await fetchNode(JSON.parse(await curl(`${API}/structure/${date}/title-${t.number}.json`)) as Node, date, t.number, {})}</ECFR>`;
+			: await fetchNode(JSON.parse(await curl(`${API}/structure/${date}/title-${t.number}.json`)) as Node, date, t.number, {})
+				.then((body) => `<ECFR>${body}</ECFR>`, (e) => { if (e instanceof WholeTitle) return e.xml; throw e; });
 		writeFileSync(`${file}.part`, xml);
 		renameSync(`${file}.part`, file);
 		console.log(`title ${t.number} ${date} ${(xml.length / 1e6).toFixed(1)} MB in ${Math.round((Date.now() - started) / 1000)}s`);

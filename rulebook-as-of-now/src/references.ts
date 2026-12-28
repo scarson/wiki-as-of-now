@@ -27,7 +27,9 @@ type PartRef = { title: number; part: string; reserved: boolean };
 /** "3175" for section 3175.30, which can sit in a part with another number. */
 const prefix = (section: string) => section.slice(0, Math.max(0, section.indexOf(".")));
 
-const clean = (s: string) => s.replace(/[‑–—]/g, "-").replace(/\s+/g, "").toLowerCase();
+const tidy = (s: string) => s.replace(/[‑–—]/g, "-").replace(/\s+/g, "");
+/** Lookup key: the CFR never distinguishes two numbers by letter case alone. */
+const clean = (s: string) => tidy(s).toLowerCase();
 
 export function buildIndex(sections: Iterable<SectionRef>, parts: Iterable<PartRef>): RulebookIndex {
 	const index: RulebookIndex = { sections: new Map(), parts: new Map() };
@@ -67,8 +69,8 @@ const HISTORIC_AFTER = /^[^.;]{0,60}?\b(?:as (?:in effect|it existed|they existe
 const FOREIGN_AFTER = /^\s*(?:\([^)]*\)\s*)*,?\s*of\s+(?!this\b|the? ?(?:part|chapter|subpart|title)\b|title\s+\d|part\s+\d|\d+\s+CFR)/i;
 
 function lookup(index: RulebookIndex, title: number, raw: string): { state: "live" | "reserved" | "missing" | "unknown"; section: string; part: string } {
-	const number = clean(raw);
-	const part = prefix(number);
+	const number = tidy(raw);
+	const part = prefix(clean(raw));
 	const byPart = index.sections.get(title);
 	const parts = index.parts.get(title);
 	// Longest form first: "1.401(k)-1(a)" may be section 1.401(k)-1 with a paragraph.
@@ -84,12 +86,12 @@ function lookup(index: RulebookIndex, title: number, raw: string): { state: "liv
 	const known = byPart.get(part);
 	if (!known) return { state: parts.get(part) ? "unknown" : parts.has(part) ? "reserved" : "missing", section, part };
 	for (const f of forms) {
-		const live = known.get(f);
+		const live = known.get(f.toLowerCase());
 		if (live !== undefined) return { state: live ? "live" : "reserved", section: f, part };
 	}
 	for (const [key, live] of known) {
 		const range = /^(.+?\.)(\d+)-(?:.+?\.)?(\d+)$/.exec(key);
-		const n = /^(.+?\.)(\d+)$/.exec(section);
+		const n = /^(.+?\.)(\d+)$/.exec(section.toLowerCase());
 		if (range && n && range[1] === n[1] && +n[2] >= +range[2] && +n[2] <= +range[3]) return { state: live ? "live" : "reserved", section, part };
 	}
 	return { state: "missing", section, part };

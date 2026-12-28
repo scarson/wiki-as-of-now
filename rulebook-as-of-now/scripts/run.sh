@@ -8,4 +8,5 @@ mkdir -p "$root/data/work/bin"
 "$root/node_modules/.bin/esbuild" "$root/scripts/$name.ts" --bundle --platform=node --format=esm --log-level=warning \
 	--outfile="$root/data/work/bin/$name.mjs"
 cd "$root"
+export NODE_USE_ENV_PROXY=1
 exec node --max-old-space-size=10000 "$root/data/work/bin/$name.mjs" "$@"

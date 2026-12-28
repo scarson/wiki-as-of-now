@@ -20,6 +20,7 @@ const dead = (text: string, title = 40, part = "52") => findDeadReferences(text,
 
 describe("references to something that is gone", () => {
 	test.each([
+		["see § 52.99T(b)", ["40 CFR 52.99T"]],
 		["as required by § 52.99.", ["40 CFR 52.99"]],
 		["see § 52.24(b) of this part", ["40 CFR 52.24"]],
 		["under §§ 52.21 and 52.77(a)(1)", ["40 CFR 52.77"]],
