@@ -6,7 +6,8 @@ import { chooseRound, isHeldOut } from "../src/holdout.ts";
 import type { ParsedTitle } from "../src/parse.ts";
 
 const target = "data/split.json";
-if (existsSync(target)) throw new Error(`${target} already exists; the split is fixed`);
+const fixedRound = Number(process.argv[2]) || null; // recomputes the table for an already fixed round
+if (existsSync(target) && !fixedRound) throw new Error(`${target} already exists; the split is fixed`);
 const lookup = agencyLookup(JSON.parse(readFileSync("data/raw/agencies.json", "utf8")).agencies);
 const counts = new Map<string, number>();
 for (const f of readdirSync("data/work/latest").filter((f) => /^title-\d+\.json$/.test(f))) {
@@ -16,7 +17,7 @@ for (const f of readdirSync("data/work/latest").filter((f) => /^title-\d+\.json$
 		counts.set(parent, (counts.get(parent) ?? 0) + 1);
 	}
 }
-const round = chooseRound(counts);
+const round = fixedRound ?? chooseRound(counts);
 const rows = [...counts].sort((a, b) => b[1] - a[1]).map(([agency, sections]) => ({ agency, sections, side: isHeldOut(agency, round) ? "held-out" : "builder" }));
 const held = rows.filter((r) => r.side === "held-out");
 const total = rows.reduce((n, r) => n + r.sections, 0);

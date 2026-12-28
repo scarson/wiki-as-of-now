@@ -6,6 +6,7 @@ import { agencyLookup } from "../src/agencies.ts";
 const lookup = agencyLookup([
 	{ slug: "agriculture-department", name: "Department of Agriculture", cfr_references: [{ title: 2, chapter: "IV" }], children: [
 		{ slug: "farm-service-agency", name: "Farm Service Agency", cfr_references: [{ title: 7, chapter: "VII" }] } ] },
+	{ slug: "hhs", name: "Health", cfr_references: [{ title: 45, subtitle: "A" }], children: [] },
 	{ slug: "epa", name: "Environmental Protection Agency", cfr_references: [{ title: 40, chapter: "I" }], children: [] },
 ]);
 
@@ -16,4 +17,11 @@ test("a sub-agency's chapter belongs to its parent for the split, and keeps its 
 
 test("a chapter no agency claims gets its own group instead of silently joining another", () => {
 	expect(lookup(12, "XV")).toEqual({ parent: "unlisted-12-XV", name: "Title 12, chapter XV" });
+});
+
+test("department-wide subtitles follow the department", () => {
+	expect(lookup(7, "Subtitle A").parent).toBe("agriculture-department");
+	expect(lookup(24, "Subtitle A").parent).toBe("housing-and-urban-development-department");
+	expect(lookup(32, "VII").parent).toBe("defense-department");
+	expect(lookup(45, "Subtitle A").parent).toBe("hhs");
 });

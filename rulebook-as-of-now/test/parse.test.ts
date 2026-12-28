@@ -58,3 +58,10 @@ test("parts and appendices are listed", () => {
 	expect(r.parts.map((p) => p.part)).toEqual(["1412"]);
 	expect(r.sections[0]).toMatchObject({ type: "APPENDIX", section: "Appendix A to Part 1412" });
 });
+
+test("a department-wide subtitle stands in for the chapter", () => {
+	const xml = `<ECFR><DIV1 N="7" TYPE="TITLE"><HEAD>T</HEAD><DIV2 N="A" TYPE="SUBTITLE"><HEAD>S</HEAD><DIV5 N="1" TYPE="PART"><HEAD>PART 1</HEAD>
+<DIV8 N="1.1" TYPE="SECTION"><HEAD>§ 1.1 X.</HEAD><P>Y.</P></DIV8></DIV5></DIV2><DIV2 N="B" TYPE="SUBTITLE"><DIV3 N="I" TYPE="CHAPTER"><DIV5 N="27" TYPE="PART"><HEAD>PART 27</HEAD>
+<DIV8 N="27.1" TYPE="SECTION"><HEAD>§ 27.1 X.</HEAD><P>Y.</P></DIV8></DIV5></DIV3></DIV2></DIV1></ECFR>`;
+	expect(parseTitle(xml).sections.map((s) => s.chapter)).toEqual(["Subtitle A", "I"]);
+});

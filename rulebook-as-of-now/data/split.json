@@ -1,7 +1,7 @@
 {
 	"round": 2,
 	"totalSections": 231385,
-	"heldOutSections": 94998,
+	"heldOutSections": 97373,
 	"agencies": [
 		{
 			"agency": "environmental-protection-agency",
@@ -10,8 +10,13 @@
 		},
 		{
 			"agency": "agriculture-department",
-			"sections": 19781,
+			"sections": 20686,
 			"side": "held-out"
+		},
+		{
+			"agency": "health-and-human-services-department",
+			"sections": 18772,
+			"side": "builder"
 		},
 		{
 			"agency": "homeland-security-department",
@@ -19,29 +24,34 @@
 			"side": "builder"
 		},
 		{
-			"agency": "health-and-human-services-department",
-			"sections": 16869,
+			"agency": "interior-department",
+			"sections": 16852,
 			"side": "builder"
 		},
 		{
 			"agency": "treasury-department",
-			"sections": 15687,
-			"side": "builder"
-		},
-		{
-			"agency": "interior-department",
-			"sections": 15346,
+			"sections": 16577,
 			"side": "builder"
 		},
 		{
 			"agency": "transportation-department",
-			"sections": 14450,
+			"sections": 15794,
 			"side": "held-out"
 		},
 		{
 			"agency": "labor-department",
-			"sections": 9589,
+			"sections": 10705,
 			"side": "builder"
+		},
+		{
+			"agency": "defense-department",
+			"sections": 6011,
+			"side": "held-out"
+		},
+		{
+			"agency": "housing-and-urban-development-department",
+			"sections": 5177,
+			"side": "held-out"
 		},
 		{
 			"agency": "federal-communications-commission",
@@ -49,14 +59,14 @@
 			"side": "builder"
 		},
 		{
+			"agency": "commerce-department",
+			"sections": 5108,
+			"side": "held-out"
+		},
+		{
 			"agency": "energy-department",
 			"sections": 4940,
 			"side": "builder"
-		},
-		{
-			"agency": "commerce-department",
-			"sections": 4743,
-			"side": "held-out"
 		},
 		{
 			"agency": "justice-department",
@@ -64,19 +74,14 @@
 			"side": "builder"
 		},
 		{
-			"agency": "defense-department",
-			"sections": 4594,
-			"side": "held-out"
-		},
-		{
-			"agency": "housing-and-urban-development-department",
-			"sections": 4124,
-			"side": "held-out"
-		},
-		{
 			"agency": "personnel-management-office",
 			"sections": 3841,
 			"side": "builder"
+		},
+		{
+			"agency": "education-department",
+			"sections": 3466,
+			"side": "held-out"
 		},
 		{
 			"agency": "veterans-affairs-department",
@@ -94,8 +99,8 @@
 			"side": "builder"
 		},
 		{
-			"agency": "education-department",
-			"sections": 2779,
+			"agency": "general-services-administration",
+			"sections": 2809,
 			"side": "held-out"
 		},
 		{
@@ -107,11 +112,6 @@
 			"agency": "social-security-administration",
 			"sections": 2110,
 			"side": "builder"
-		},
-		{
-			"agency": "unlisted-45-",
-			"sections": 1903,
-			"side": "held-out"
 		},
 		{
 			"agency": "state-department",
@@ -126,16 +126,6 @@
 		{
 			"agency": "small-business-administration",
 			"sections": 1547,
-			"side": "held-out"
-		},
-		{
-			"agency": "unlisted-43-",
-			"sections": 1506,
-			"side": "builder"
-		},
-		{
-			"agency": "unlisted-49-",
-			"sections": 1344,
 			"side": "held-out"
 		},
 		{
@@ -154,23 +144,8 @@
 			"side": "held-out"
 		},
 		{
-			"agency": "general-services-administration",
-			"sections": 1230,
-			"side": "held-out"
-		},
-		{
 			"agency": "national-aeronautics-and-space-administration",
 			"sections": 1196,
-			"side": "builder"
-		},
-		{
-			"agency": "unlisted-29-",
-			"sections": 1116,
-			"side": "builder"
-		},
-		{
-			"agency": "unlisted-24-",
-			"sections": 1053,
 			"side": "builder"
 		},
 		{
@@ -187,16 +162,6 @@
 			"agency": "railroad-retirement-board",
 			"sections": 956,
 			"side": "builder"
-		},
-		{
-			"agency": "unlisted-7-",
-			"sections": 905,
-			"side": "builder"
-		},
-		{
-			"agency": "unlisted-31-",
-			"sections": 890,
-			"side": "held-out"
 		},
 		{
 			"agency": "corporation-for-national-and-community-service",
@@ -239,16 +204,6 @@
 			"side": "builder"
 		},
 		{
-			"agency": "unlisted-34-",
-			"sections": 687,
-			"side": "builder"
-		},
-		{
-			"agency": "unlisted-32-V",
-			"sections": 599,
-			"side": "builder"
-		},
-		{
 			"agency": "national-foundation-on-the-arts-and-the-humanities",
 			"sections": 595,
 			"side": "held-out"
@@ -256,11 +211,6 @@
 		{
 			"agency": "pension-benefit-guaranty-corporation",
 			"sections": 584,
-			"side": "builder"
-		},
-		{
-			"agency": "unlisted-41-101",
-			"sections": 563,
 			"side": "builder"
 		},
 		{
@@ -279,18 +229,8 @@
 			"side": "builder"
 		},
 		{
-			"agency": "unlisted-41-102",
-			"sections": 521,
-			"side": "held-out"
-		},
-		{
 			"agency": "equal-employment-opportunity-commission",
 			"sections": 519,
-			"side": "builder"
-		},
-		{
-			"agency": "unlisted-32-VI",
-			"sections": 515,
 			"side": "builder"
 		},
 		{
@@ -314,18 +254,13 @@
 			"side": "held-out"
 		},
 		{
+			"agency": "management-and-budget-office",
+			"sections": 378,
+			"side": "builder"
+		},
+		{
 			"agency": "tennessee-valley-authority",
 			"sections": 366,
-			"side": "builder"
-		},
-		{
-			"agency": "management-and-budget-office",
-			"sections": 366,
-			"side": "builder"
-		},
-		{
-			"agency": "unlisted-15-",
-			"sections": 365,
 			"side": "builder"
 		},
 		{
@@ -336,11 +271,6 @@
 		{
 			"agency": "federal-mediation-and-conciliation-service",
 			"sections": 312,
-			"side": "held-out"
-		},
-		{
-			"agency": "unlisted-32-VII",
-			"sections": 303,
 			"side": "held-out"
 		},
 		{
@@ -404,19 +334,9 @@
 			"side": "held-out"
 		},
 		{
-			"agency": "unlisted-41-302",
-			"sections": 214,
-			"side": "builder"
-		},
-		{
 			"agency": "inter-american-foundation",
 			"sections": 212,
 			"side": "held-out"
-		},
-		{
-			"agency": "unlisted-41-301",
-			"sections": 204,
-			"side": "builder"
 		},
 		{
 			"agency": "unlisted-2-II",
@@ -624,11 +544,6 @@
 			"side": "builder"
 		},
 		{
-			"agency": "unlisted-41-304",
-			"sections": 48,
-			"side": "builder"
-		},
-		{
 			"agency": "national-council-on-disability",
 			"sections": 45,
 			"side": "held-out"
@@ -704,11 +619,6 @@
 			"side": "builder"
 		},
 		{
-			"agency": "unlisted-41-303",
-			"sections": 27,
-			"side": "builder"
-		},
-		{
 			"agency": "denali-commission",
 			"sections": 27,
 			"side": "held-out"
@@ -761,11 +671,6 @@
 		{
 			"agency": "national-railroad-passenger-corporation",
 			"sections": 15,
-			"side": "held-out"
-		},
-		{
-			"agency": "unlisted-2-",
-			"sections": 12,
 			"side": "held-out"
 		},
 		{
@@ -822,11 +727,6 @@
 			"agency": "federal-permitting-improvement-steering-council",
 			"sections": 2,
 			"side": "builder"
-		},
-		{
-			"agency": "unlisted-41-300",
-			"sections": 2,
-			"side": "held-out"
 		},
 		{
 			"agency": "oklahoma-city-national-memorial-trust",

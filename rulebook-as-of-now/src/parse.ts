@@ -14,6 +14,7 @@ export interface Passage {
 
 export interface Section {
 	title: number;
+	/** Chapter number, or "Subtitle A" for department-wide rules that sit outside any chapter. */
 	chapter: string;
 	part: string;
 	partHeading: string;
@@ -153,6 +154,7 @@ export function parseTitle(xml: string): ParsedTitle {
 				const n = attrs.N ?? "";
 				divs.push({ type, n });
 				if (type === "TITLE") at.title = Number(n);
+				else if (type === "SUBTITLE") at.chapter = `Subtitle ${n.replace(/ .*/, "")}`;
 				else if (type === "CHAPTER") at.chapter = n;
 				else if (type === "PART") Object.assign(at, { part: n, partHeading: "", partSource: "", partAuthority: "", subpart: "", subpartHeading: "" });
 				else if (type === "SUBPART") Object.assign(at, { subpart: n, subpartHeading: "" });
@@ -182,7 +184,7 @@ export function parseTitle(xml: string): ParsedTitle {
 				if (section && (closed?.type === "SECTION" || closed?.type === "APPENDIX")) { out.sections.push(section); section = null; }
 				if (closed?.type === "SUBPART") Object.assign(at, { subpart: "", subpartHeading: "" });
 				if (closed?.type === "PART") Object.assign(at, { part: "", partHeading: "", partSource: "", partAuthority: "" });
-				if (closed?.type === "CHAPTER") at.chapter = "";
+				if (closed?.type === "CHAPTER" || closed?.type === "SUBTITLE") at.chapter = "";
 				return;
 			}
 			if (SKIPPED.has(name)) { skip--; return; }
