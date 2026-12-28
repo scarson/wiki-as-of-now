@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { createReadStream, createWriteStream, existsSync, readFileSync } from "node:fs";
 import { once } from "node:events";
 import { createInterface } from "node:readline";
+import { latinSpellings } from "../../src/sources/kana";
 import { PlaceRegister, SwissCommunes, UsPlaces, cellsMatch, parseDelimited, type FigureClaim, type FigureTable, type OfficialRecord, type RegisterPlace, type SwissMeasure } from "../../src/sources/official-figures";
 
 const [claimsFile, dir, outFile] = process.argv.slice(2);
@@ -198,6 +199,23 @@ function hungary(): Source {
     t, ["name", "population_2026-01-01"], 2026, (r) => ({ name: r[0], regions: [r[3]], value: Number(r[8]), old: {} }));
 }
 
+/** The population file names places in kanji only; the ministry's code list gives their readings. */
+function japan(): Source {
+  const t = table("japan/population_2026-01-01.csv");
+  const people = new Map(t.rows.map((r) => [r[0], r]));
+  const KINDS: Record<string, RegExp> = { 市: /ｼ$/, 町: /(?:ﾏﾁ|ﾁｮｳ)$/, 村: /(?:ﾑﾗ|ｿﾝ)$/, 区: /ｸ$/ };
+  const rows = sheet(`${dir}/japan/000925835.xlsx`).flatMap(([code, , kanji, prefecture, reading]) => {
+    const row = people.get(code);
+    const kind = kanji && KINDS[kanji.at(-1)!];
+    if (!row || !kind || !reading) return [];
+    const area = latinSpellings(prefecture.replace(/(?:ｹﾝ|ﾌ|(?<=ﾄｳｷｮｳ)ﾄ)$/, ""));
+    return latinSpellings(reading.replace(kind, "")).map((latin) => [...row, latin, area.join("|")]);
+  });
+  const at = t.header.indexOf("人口 計");
+  return register(/\bJapan/, { url: "https://www.soumu.go.jp/main_content/000892952.xlsx", title: "Resident register population by municipality, 1 January 2026 (table, in Japanese)", site: "soumu.go.jp", published: "2026" },
+    { header: t.header, rows }, ["都道府県名", "市区町村名", "人口 計"], 2026, (r) => ({ name: r[7], regions: r[8].split("|"), value: Number(r[at]), old: {} }));
+}
+
 const SOURCES: Record<string, Source> = {
   us: { table: estimates, url: CENSUS, title: "City and Town Population Totals: 2020–2025 (data file)", site: "census.gov", published: "2026", about: /./, settle: (c) => us.settle(c) },
   ...(existsSync(`${dir}/ch_sex`) && { residents: swissResidents() }),
@@ -213,6 +231,7 @@ const SOURCES: Record<string, Source> = {
   ...(existsSync(`${dir}/sweden`) && { se: sweden() }),
   ...(existsSync(`${dir}/bulgaria`) && { bg: bulgaria() }),
   ...(existsSync(`${dir}/hungary`) && { hu: hungary() }),
+  ...(existsSync(`${dir}/japan`) && { jp: japan() }),
   ...(existsSync(`${dir}/estonia`) && { ee: estonia() }),
 };
 const out = createWriteStream(outFile);
