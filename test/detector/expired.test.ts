@@ -114,7 +114,16 @@ describe("plans in an article about one past event", () => {
     ["The next event will take place in 2027.", "2017 Pan Cup"],
     ["The android will destroy the city.", "2012 (film)"],
     ["The winners were promoted.", "2017 Pan Cup"],
+    ["Players who lose their first match shall not be credited with prize money.", "2017 Pan Cup"],
+    ["If two teams are level, goal difference will decide.", "2017 Pan Cup"],
   ])("does not list: %s (%s)", (s, t) => expect(kind(s, { title: t })).toBeNull());
+});
+
+describe("rules sections of event articles", () => {
+  it("does not read a competition's rules as plans", () => {
+    expect(kind("The winner will receive three points.", { title: "2017 Pan Cup", heading: "Tie-breaking criteria" })).toBeNull();
+    expect(kind("The winner will receive three points.", { title: "2017 Pan Cup", heading: "Schedule" })).toBe("overdue_plan");
+  });
 });
 
 describe("present-tense figures dated without \"as of\"", () => {
@@ -239,7 +248,7 @@ describe("dated statements", () => {
     expect(kind("As of 2011, the company had 340 employees.", { next: "By 2022 the company had grown to 512 employees." })).toBeNull();
   });
 
-  it.each([["Venezuela", 2011], ["Nigeria", 2006], ["Ethiopia", 2007], ["Yemen", 2004], ["Syria", 2004], ["Iran", 2016], ["Cuba", 2012]])("knows the newest census of %s is still %i", (place, year) => {
+  it.each([["Venezuela", 2011], ["Nigeria", 2006], ["Ethiopia", 2007], ["Yemen", 2004], ["Syria", 2004], ["Iran", 2016], ["Cuba", 2012], ["Myanmar", 2014], ["Algeria", 2008], ["Burundi", 2008]])("knows the newest census of %s is still %i", (place, year) => {
     const s = `According to the ${year} census, the town has a population of 14,300.`;
     expect(kind(s, { subject: `Town in ${place}` })).toBeNull();
     expect(kind(s, { subject: "Town in Serbia" })).toBe("dated_statement");

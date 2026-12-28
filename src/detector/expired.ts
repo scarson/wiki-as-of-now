@@ -53,6 +53,9 @@ const SETTLED_NEXT =
 const EARLIEST_OPEN_YEAR = 2010;
 /** "2017 Pan Cup", "Field hockey at the 2017 SEA Games": the article is about one dated event. */
 const EVENT_TITLE = /^(?:19|20)\d\d(?:\s*[–-]\s*\d{2,4})?\s+[^(]|\b(?:at|of|in) the (?:19|20)\d\d\b|\b(?:19|20)\d\d\b(?:\s*[–-]\s*\d{2,4})? .*\b(?:season|elections?|championships?|tournament|cup|league|games|open|qualif\w+|draft|tour|grand prix)\b/i;
+/** Standing rules of a competition hold for every edition, so they are not plans. */
+const STANDING_RULE = /\b(?:shall|if|unless|should|who|whoever|whichever|whenever|in case|in the event)\b/i;
+const RULES_HEADING = /\b(?:rules?|regulations?|formats?|tie[- ]?break\w*|criteria|points?|qualif\w+|system|eligib\w+|prizes?|scoring|classification)\b/i;
 const LONG_SENTENCE_WORDS = 30;
 const longWords = (s: string) => new Set(s.toLowerCase().match(/[a-z]{5,}/g) ?? []);
 
@@ -72,6 +75,7 @@ function doubt(c: SentenceContext, year: number, rule: string): string | null {
 function eventPlan(c: SentenceContext, today: string): ExpiredClaim | null {
   const title = c.title ?? "";
   if (!EVENT_TITLE.test(title) || c.text.split(/\s+/).length >= LONG_SENTENCE_WORDS) return null;
+  if (STANDING_RULE.test(c.text) || RULES_HEADING.test(c.heading)) return null;
   const [date] = findDates(title);
   if (!date || date.year < EARLIEST_OPEN_YEAR || !hasPassed(date, today)) return null;
   const plan = findUndatedPlan(c.text, today);
