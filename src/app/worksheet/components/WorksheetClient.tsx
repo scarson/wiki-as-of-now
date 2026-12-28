@@ -4,6 +4,13 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import {
+  EMPTY_CITATION_DRAFT,
+  chooseCitedSource,
+  citedSource,
+  editCitationDetails,
+  openSource,
+} from "@/worksheet/citation-draft";
 import type { WorksheetView } from "@/worksheet/view-types";
 import { EvidenceCard } from "./EvidenceCard";
 import { SourceOpenGate } from "./SourceOpenGate";
@@ -16,13 +23,8 @@ interface WorksheetClientProps {
 }
 
 export function WorksheetClient({ view, accessedDate }: WorksheetClientProps) {
-  const [openedUrls, setOpenedUrls] = useState<Set<string>>(new Set());
-  const markOpened = (url: string) => setOpenedUrls((prev) => new Set(prev).add(url));
-
-  const openedList = view.cards.filter((c) => openedUrls.has(c.url));
-  const anyOpened = openedList.length > 0;
-  // Use the first opened source as the citation target for the assembler.
-  const citationUrl = openedList[0]?.url ?? null;
+  const [draft, setDraft] = useState(EMPTY_CITATION_DRAFT);
+  const source = citedSource(draft);
 
   if (view.cards.length === 0) {
     return null; // no verbatim cards to act on; the honesty banner already explains why
@@ -48,20 +50,27 @@ export function WorksheetClient({ view, accessedDate }: WorksheetClientProps) {
               claimKey={view.claimKey}
               sourceRevisionId={view.claim.sourceRevisionId}
               url={card.url}
-              opened={openedUrls.has(card.url)}
-              onOpened={markOpened}
+              opened={draft.openedUrls.includes(card.url)}
+              onOpened={(url) => setDraft((prev) => openSource(prev, url))}
             />
           </div>
         ))}
       </section>
 
-      {anyOpened && citationUrl ? (
+      {source ? (
         <>
-          <SnippetAssembler url={citationUrl} accessedDate={accessedDate} />
+          <SnippetAssembler
+            source={source}
+            openedUrls={draft.openedUrls}
+            accessedDate={accessedDate}
+            onChooseSource={(url) => setDraft((prev) => chooseCitedSource(prev, url))}
+            onEditDetails={(url, edit) => setDraft((prev) => editCitationDetails(prev, url, edit))}
+          />
           <DisclosureSummary
             modelVersion={view.modelVersion}
             sectionHeading={view.claim.sectionHeading}
-            refCount={openedList.length}
+            // The assembler builds one ref for one source, however many sources are opened.
+            refCount={1}
           />
         </>
       ) : (
