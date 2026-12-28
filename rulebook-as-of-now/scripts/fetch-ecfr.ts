@@ -7,14 +7,14 @@ import { promisify } from "node:util";
 const API = "https://www.ecfr.gov/api/versioner/v1";
 /** The service times out on larger pieces of historical text. */
 const PIECE_BYTES = 2_500_000;
-const PARALLEL = 4;
+const PARALLEL = 2;
 const run = promisify(execFile);
 
 interface TitleInfo { number: number; reserved: boolean; up_to_date_as_of: string }
 interface Node { type: string; identifier: string; label: string; reserved?: boolean; size?: number; children?: Node[] }
 
 async function curl(url: string): Promise<string> {
-	const { stdout } = await run("curl", ["-sS", "--fail", "--compressed", "--retry", "4", "--retry-all-errors", "--retry-delay", "8", "-m", "150", url], { maxBuffer: 1 << 29 });
+	const { stdout } = await run("curl", ["-sS", "--fail", "--compressed", "--retry", "6", "--retry-all-errors", "--retry-delay", "30", "-m", "600", "--connect-timeout", "30", url], { maxBuffer: 1 << 29 });
 	return stdout;
 }
 

@@ -3,3 +3,6 @@ node_modules/
 data/raw/
 data/work/
 !data/split.json
+site/dated.json
+site/references.json
+data/existence.jsonl

@@ -6,7 +6,7 @@ import type { LocatedFinding } from "../src/scan.ts";
 
 const CACHE = "data/existence.jsonl";
 const YEARS = [2016, 2013, 2010, 2007, 2004, 2001, 1999, 1997];
-const PARALLEL = 10;
+const PARALLEL = 8;
 
 const [date] = process.argv.slice(2);
 const done = new Set(existsSync(CACHE) ? readFileSync(CACHE, "utf8").trim().split("\n").map((l) => JSON.parse(l).target as string) : []);
@@ -27,17 +27,38 @@ async function get(url: string, redirect: RequestRedirect): Promise<Response> {
 			if (r.status !== 429 && r.status < 500) return r;
 			if (attempt === 5) return r;
 		} catch (e) { if (attempt === 5) throw e; }
-		await wait(2000 * 2 ** attempt);
+		await wait(4000 * 2 ** attempt);
 	}
 }
 
-async function prove(t: { title: number; part: string; section: string | null }): Promise<Existence> {
-	const query = t.section ? `section=${encodeURIComponent(t.section)}` : `part=${encodeURIComponent(t.part)}`;
-	const r = await get(`https://www.ecfr.gov/api/versioner/v1/versions/title-${t.title}.json?${query}`, "follow");
-	if (r.ok) {
-		const found = fromVersions(((await r.json()) as { content_versions: VersionEntry[] }).content_versions);
-		if (found.existed) return found;
+type Row = VersionEntry & { section: string; part: string };
+const histories = new Map<number, Map<string, Row[]>>();
+/** Change history of one section, or of a whole part under the key "part N", from the downloaded record. */
+function history(title: number, key: string): Row[] {
+	let t = histories.get(title);
+	if (!t) {
+		histories.set(title, (t = new Map()));
+		const file = `data/raw/versions/title-${title}.jsonl`;
+		if (existsSync(file)) for (const l of readFileSync(file, "utf8").trim().split("\n")) {
+			const r = JSON.parse(l) as Row;
+			for (const k of [r.section.toLowerCase(), `part ${r.part}`.toLowerCase()]) { const list = t.get(k); if (list) list.push(r); else t.set(k, [r]); }
+		}
 	}
+	return t.get(key.toLowerCase()) ?? [];
+}
+
+/** A part is gone once its last section goes. */
+function partExistence(rows: Row[]): Existence {
+	const bySection = Map.groupBy(rows, (r) => r.section);
+	const each = [...bySection.values()].map(fromVersions).filter((e) => e.existed);
+	if (each.length === 0) return fromVersions([]);
+	const ends = each.map((e) => e.goneSince ?? "").sort();
+	return { existed: true, lastSeen: each.map((e) => e.lastSeen!).sort().at(-1)!, goneSince: ends[0] === "" ? null : ends.at(-1)!, name: "" };
+}
+
+async function prove(t: { title: number; part: string; section: string | null }): Promise<Existence> {
+	const recorded = t.section ? fromVersions(history(t.title, t.section)) : partExistence(history(t.title, `part ${t.part}`));
+	if (recorded.existed) return recorded;
 	for (const year of YEARS) {
 		const rest = t.section ? `?sectionnum=${encodeURIComponent(t.section.slice(t.section.indexOf(".") + 1))}&year=${year}` : `?year=${year}`;
 		const g = await get(`https://www.govinfo.gov/link/cfr/${t.title}/${encodeURIComponent(t.part)}${rest}`, "manual");

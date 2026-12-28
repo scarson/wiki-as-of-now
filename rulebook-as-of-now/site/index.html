@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Expired rule passages</title>
+<meta name="claude:search" content="A searchable list of passages in the US Code of Federal Regulations whose own date has passed or whose cross-reference is gone, each with links to the official proof. Filter by year, agency, kind or words, test any passage in a box, and mark whether you agree. White page with a dark red cover band and yellow highlighter on the expired words. Also called a CFR expired-provision finder or stale regulation tracker.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#161213);--ink:light-dark(#1a1415,#f1eaea);--soft:light-dark(#5d5254,#b9adaf);--line:light-dark(#ded5d6,#3a3032);--cover:light-dark(#6d1524,#4a0f1a);--mark:light-dark(#ffe45c,#806a00);--panel:light-dark(#f7f2f2,#211b1c);--link:light-dark(#8a1a2d,#ff9aa9)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--link)}
+.band{padding-block:24px;padding-inline:max(5vw,16px)}
+.in{max-width:1080px;margin:auto}
+header{background:var(--cover);color:#fff}
+header a{color:#fff}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 10px;font-weight:700;letter-spacing:-.01em}
+h2{font-size:24px;line-height:1.2;margin:0 0 12px}h3{font-size:18px;margin:24px 0 6px}
+header p{margin:0;max-width:66ch}
+p,li{max-width:70ch}
+nav{display:flex;gap:4px;margin-top:20px;overflow-x:auto}
+nav a{flex:none;padding:11px 14px;text-decoration:none;border-radius:6px 6px 0 0;font-weight:600}
+nav a[aria-current]{background:var(--bg);color:var(--ink)}
+header.band{padding-bottom:0}
+#years{display:flex;align-items:flex-end;gap:1px;height:120px;margin-top:4px;border-bottom:1px solid var(--line)}
+#years button{flex:1;min-width:0;height:100%;border:0;padding:0;background:none;display:flex;align-items:flex-end;cursor:pointer}
+#years i{display:block;width:100%;background:var(--cover);min-height:1px}
+:root[data-theme=dark] #years i{background:#c04a5e}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) #years i{background:#c04a5e}}
+#years button[aria-pressed=true] i,#years button:hover i{background:light-dark(#d9a800,#ffd84a)!important}
+.axis{display:flex;justify-content:space-between;font-size:13px;color:var(--soft)}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:18px 0 6px}
+input,select,textarea,button.b{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--soft);border-radius:6px;padding:10px 12px;min-height:44px;width:100%}
+textarea{min-height:130px;font-family:"Source Serif 4",Georgia,serif}
+label{font-size:14px;font-weight:600;display:block}label input,label select,label textarea{margin-top:4px;font-weight:400}
+button.b{width:auto;cursor:pointer;font-weight:600}button.b:hover{border-color:var(--ink)}
+button.go{background:var(--cover);color:#fff;border-color:var(--cover)}
+:focus-visible{outline:3px solid light-dark(#d9a800,#ffd84a);outline-offset:2px}
+#count{color:var(--soft);margin:10px 0}
+article{border-top:1px solid var(--line);padding:20px 0}
+article header{all:unset;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline}
+article .cite{font-weight:700;font-size:18px}
+article .ag{color:var(--soft);font-size:14px}
+blockquote{margin:10px 0;font:17px/1.55 "Source Serif 4",Georgia,serif;overflow-wrap:anywhere;max-width:74ch}
+mark{background:var(--mark);color:inherit;padding:0 2px}
+.why{font-weight:600;margin:8px 0}
+.proof{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:15px}
+.vote{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center;font-size:14px;color:var(--soft)}
+.vote button{min-height:40px;padding:6px 12px;font-size:14px}.vote button[aria-pressed=true]{background:var(--mark);border-color:var(--ink)}
+section[hidden]{display:none}
+table{border-collapse:collapse;width:100%}th,td{text-align:start;padding:10px 12px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.scroll{overflow-x:auto}
+.note{background:var(--panel);padding:16px 18px;border-radius:8px}
+.big{font-size:44px;font-weight:700;line-height:1}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:22px;margin:18px 0}
+#verdict:not(:empty){margin-top:18px}
+</style>
+</head>
+<body>
+<header class="band"><div class="in">
+<h1>Expired rule passages</h1>
+<p>Passages in the US Code of Federal Regulations whose own date has passed, or that point to a section that is gone. Each one links to the official proof. A listing states only that; an expired date can still have legal force.</p>
+<nav aria-label="Sections"><a href="#list">The list</a><a href="#try">Try a passage</a><a href="#accuracy">How accurate</a><a href="#needs">What I need from you</a></nav>
+</div></header>
+
+<main class="band"><div class="in">
+<section id="v-list">
+<div id="years" role="group" aria-label="Passages by the year their date passed. Choose a year to filter."></div>
+<div class="axis"><span id="y0"></span><span id="ymid">Year the date passed</span><span id="y1"></span></div>
+<div class="controls">
+<label>Search words or citation<input id="q" type="search" placeholder="e.g. 47 CFR 54 or hospice"></label>
+<label>Why it is listed<select id="kind"><option value="">Any reason</option><option value="self-expiry">States its own end date</option><option value="window">A window that closed</option><option value="deadline">A one-time deadline that passed</option><option value="period">Covers only a past period</option><option value="promise">An agency said it would act by then</option><option value="reference">Points to a section that is gone</option></select></label>
+<label>Agency<select id="agency"><option value="">All agencies</option></select></label>
+</div>
+<p id="count" role="status">Loading the list…</p>
+<div id="rows"></div>
+<button class="b" id="more" hidden>Show 25 more</button>
+<button class="b" id="csv" hidden>Download these as CSV</button>
+</section>
+
+<section id="v-try" hidden>
+<h2>Try a passage</h2>
+<p>Paste any regulation text. The same rules that built the list run here in your browser; nothing is sent anywhere.</p>
+<div class="controls"><label>As-of date<input id="asof" type="date"></label></div>
+<label>Passage<textarea id="text">(a) Each carrier must file an initial report no later than March 31, 2009. (b) Until January 1, 2012, a carrier may use the prior form. (c) On or after January 1, 2012, each carrier must use Form 9.</textarea></label>
+<p><button class="b go" id="check">Check this passage</button></p>
+<div id="verdict" role="status"></div>
+</section>
+
+<section id="v-accuracy" hidden><!--ACCURACY--></section>
+<section id="v-needs" hidden><!--NEEDS--></section>
+</div></main>
+
+<script type="module">
+import { detectText } from "./detector.js";
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+
+const views = ["list", "try", "accuracy", "needs"];
+function route() {
+	const v = views.includes(location.hash.slice(1)) ? location.hash.slice(1) : "list";
+	for (const x of views) $(`v-${x}`).hidden = x !== v;
+	for (const a of document.querySelectorAll("nav a")) a.hash === `#${v}` ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
+}
+addEventListener("hashchange", route); route();
+
+const KIND = { "self-expiry": "States its own end date", window: "Window closed", deadline: "Deadline passed", period: "Past period only", promise: "Promised by then", reference: "Points to a gone section" };
+let rows = [], shown = 25, year = "", hits = [];
+let wantedAgency = "";
+let votes = null, mine = new Map();
+
+/** Splits text around every copy of the trigger and wraps those copies in <mark>. */
+function highlight(text, trigger) {
+	const out = [];
+	let at = 0;
+	for (let i = text.indexOf(trigger); trigger && i >= 0; i = text.indexOf(trigger, at)) { out.push(text.slice(at, i), el("mark", { textContent: trigger })); at = i + trigger.length; }
+	return [...out, text.slice(at)];
+}
+const out = (href, textContent) => el("a", { href, textContent, target: "_blank", rel: "noopener" });
+const day = (iso) => iso ? new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" }) : "";
+
+function card(r) {
+	const proof = el("div", { className: "proof" });
+	proof.append(out(r.link, "Passage in today’s official CFR"));
+	if (r.was) proof.append(out(r.was, "The target when it existed"), out(r.gone, "The same place after it was gone"));
+	for (const c of r.history.slice(0, 3)) proof.append(out(`https://www.federalregister.gov/citation/${c.replace(/ /g, "-")}`, `Federal Register, ${c}`));
+	const a = el("article", {},
+		el("header", {}, el("span", { className: "cite", textContent: r.cite }), el("span", { className: "ag", textContent: [r.agency, KIND[r.kind], day(r.date)].filter(Boolean).join(" · ") })),
+		el("div", { className: "ag", textContent: r.heading }),
+		el("blockquote", {}, ...highlight(r.quote, r.trigger)),
+		el("p", { className: "why", textContent: r.why }), proof);
+	if (votes) a.append(voteBar(r));
+	return a;
+}
+function voteBar(r) {
+	const bar = el("div", { className: "vote" }, "Has it expired?");
+	for (const [v, t] of [["yes", "Yes"], ["no", "No"], ["unsure", "Can’t tell"]]) {
+		const b = el("button", { className: "b", textContent: t, type: "button" });
+		b.setAttribute("aria-pressed", mine.get(r.id) === v);
+		b.onclick = async () => {
+			for (const x of bar.querySelectorAll("button")) x.setAttribute("aria-pressed", x === b);
+			try { await votes.doc(`verdicts/${await key(r.id)}`).set({ id: r.id, cite: r.cite, verdict: v, at: new Date().toISOString() }); mine.set(r.id, v); }
+			catch { b.setAttribute("aria-pressed", false); bar.append(" Not saved. Only people the owner lets edit can record a verdict."); }
+		};
+		bar.append(b);
+	}
+	return bar;
+}
+async function key(id) { const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(id)); return [...new Uint8Array(h)].slice(0, 12).map((b) => b.toString(16).padStart(2, "0")).join(""); }
+
+function matches(r, ignoreYear) {
+	if ($("kind").value && r.kind !== $("kind").value) return false;
+	if ($("agency").value && r.agency !== $("agency").value) return false;
+	if (!ignoreYear && year && !r.date.startsWith(year)) return false;
+	const words = $("q").value.toLowerCase().split(/\s+/).filter(Boolean);
+	return words.every((w) => r.hay.includes(w));
+}
+function draw() {
+	const pool = rows.filter((r) => matches(r, true));
+	const by = new Map();
+	for (const r of pool) if (r.date) by.set(r.date.slice(0, 4), (by.get(r.date.slice(0, 4)) ?? 0) + 1);
+	const last = 2026, first = 1985, max = Math.max(1, ...[...by].filter(([y]) => +y >= first).map(([, n]) => n));
+	$("years").replaceChildren(...Array.from({ length: last - first + 1 }, (_, i) => {
+		const y = String(first + i), n = by.get(y) ?? 0;
+		const b = el("button", { type: "button", title: `${y}: ${n}` }, el("i", { style: `height:${(100 * n) / max}%` }));
+		b.setAttribute("aria-label", `${y}, ${n} passages`); b.setAttribute("aria-pressed", year === y);
+		b.onclick = () => { year = year === y ? "" : y; shown = 25; draw(); };
+		return b;
+	}));
+	$("y0").textContent = first; $("y1").textContent = last;
+	hits = pool.filter((r) => matches(r, false));
+	$("count").textContent = `${hits.length.toLocaleString("en-US")} passages${year ? ` whose date passed in ${year}` : ""}`;
+	$("rows").replaceChildren(...hits.slice(0, shown).map(card));
+	$("more").hidden = hits.length <= shown;
+}
+for (const id of ["q", "kind", "agency"]) $(id).addEventListener("input", () => { shown = 25; draw(); });
+$("more").onclick = () => { const from = shown; shown += 25; $("rows").append(...hits.slice(from, shown).map(card)); $("more").hidden = hits.length <= shown; };
+
+async function load(file, label) {
+	const res = await fetch(file);
+	if (!res.ok) throw new Error(label);
+	const reader = res.body.getReader(), parts = [];
+	for (let got = 0; ;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; if (!rows.length) $("count").textContent = `Loading the list… ${(got / 1e6).toFixed(1)} MB`; }
+	const list = JSON.parse(await new Blob(parts).text());
+	for (const r of list) r.hay = `${r.cite} ${r.agency} ${r.heading} ${r.quote}`.toLowerCase();
+	rows = rows.concat(list);
+	const chosen = $("agency").value || wantedAgency;
+	$("agency").replaceChildren(el("option", { value: "", textContent: "All agencies" }), ...[...new Set(rows.map((r) => r.agency))].sort().map((a) => el("option", { value: a, textContent: a })));
+	$("agency").value = chosen;
+	draw();
+}
+load("dated.json", "dated passages").then(() => load("references.json", "references")).catch((e) => { $("count").textContent = `Could not load the ${e.message}. Reload the page to try again.`; });
+
+const today = new Date(); $("asof").value = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+function check() {
+	const text = $("text").value, box = $("verdict");
+	const found = text.split(/\n+/).flatMap((p) => detectText(p, $("asof").value));
+	if (!found.length) { box.replaceChildren(el("p", { className: "note", textContent: "Nothing here would be listed: no date in this text ends something and has passed." })); return; }
+	box.replaceChildren(...found.map((f) => el("article", {}, el("blockquote", {}, ...highlight(f.sentence, f.dateText)), el("p", { className: "why", textContent: f.why }))));
+}
+$("check").onclick = check; $("asof").onchange = check; check();
+
+// Puts back what someone typed when a new version of the page loads under them.
+const FIELDS = ["q", "kind", "agency", "asof", "text"];
+window.claude?.hot?.snapshot?.(() => Object.fromEntries(FIELDS.map((id) => [id, $(id).value])));
+window.claude?.hot?.ready?.((saved) => { if (!saved?.text) return; for (const id of FIELDS) if (id !== "agency") $(id).value = saved[id]; wantedAgency = saved.agency; if (rows.length) draw(); check(); });
+
+const csvCell = (v) => `"${String(v ?? "").replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
+(async () => {
+	const downloads = await window.claude?.use?.("downloads");
+	if (!downloads) return;
+	$("csv").hidden = false;
+	$("csv").onclick = async () => {
+		const cols = ["cite", "agency", "heading", "kind", "date", "trigger", "quote", "why", "link", "was", "gone"];
+		const data = [cols.join(","), ...hits.map((r) => cols.map((c) => csvCell(r[c])).join(","))].join("\r\n");
+		try { await downloads.save({ filename: "expired-rule-passages.csv", data }); } catch { /* the viewer declined */ }
+	};
+})();
+(async () => {
+	const db = await window.claude?.use?.("db");
+	if (!db) return;
+	try { const s = await db.collection("verdicts").limit(1000).get(); for (const d of s.docs) mine.set(d.data().id, d.data().verdict); votes = db; if (rows.length) draw(); } catch { /* reading verdicts is optional */ }
+})();
+</script>
+</body>
+</html>
