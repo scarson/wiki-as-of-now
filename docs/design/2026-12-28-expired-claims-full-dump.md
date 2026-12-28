@@ -63,7 +63,7 @@ A source counts only when its words are found again on the page it is said to co
 
 ## What is still uncertain
 
-- Whether 70% is reachable for random claims. About one listed sentence in ten is a Russian village headcount, and the official per-village 2021 census files cannot be reached from the build machine. Indian towns (about 3,800 claims) are in the same position. With both, the rate might approach 50%; the rest needs a search for each claim, which settled about a third in the fresh trial.
+- Whether 70% is reachable for random claims. About one listed sentence in ten is a Russian village headcount, and the official per-village 2021 census files cannot be reached from the build machine. Indian towns (about 3,800 claims) are in the same position. With both, the rate might reach the mid-40s; the rest needs a search for each claim, which settled about a third in the fresh trial.
 - Whether a newer estimate settles an old census count for editors, or only a newer census does. Here a newer official value counts.
 - How far the agents' idea of "out of date" matches an editor's.
 
