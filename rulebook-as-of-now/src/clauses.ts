@@ -42,7 +42,7 @@ const TO_BE_DONE = new RegExp(`,\\s+to be ${ONCE_DONE} ${BY}\\s+$`, "i");
 const PLANNED_DATE = /\b(?:projected|anticipated|expected|scheduled|target|estimated) (?:\w+ )?date (?:for|of)\b[^.;]{0,160}\bis\s+$/i;
 
 /** A list entry that allows one thing up to a date: "Hops until January 1, 2013." */
-const LISTED_UNTIL = /^(?!.*\b(?:must|shall|will|may|is|are|was|were|be|not|no|never|kept|retain\w*|held|valid)\b)[^.;]{3,200}?\buntil\s+$/i;
+const LISTED_UNTIL = /^(?!.*\b(?:must|shall|will|may|is|are|was|were|be|not|no|never|kept|retain\w*|held|valid|would|has|have|had|issued|stands)\b)[^.;]{3,200}?\buntil\s+$/i;
 const MAY_TAKE_UNTIL = /\bmay take until\s+$/i;
 /** "For the 2013 fishing year—147,115 lb": a figure for that year alone. */
 const FIGURE_FOR = /^(?:.{0,60}?—)?(?:\(\w+\)\s*)?For the $/;
@@ -83,7 +83,7 @@ export function classifyClause(body: string, d: DateMention, all: readonly DateM
 		if (SPAN_IN_FORCE.test(lead) && ends) return "window";
 	}
 	if (yearly(d) && /^(?:During|In|For) (?:the years? |each of the years? )?$/.test(before) && /^(?: inclusive)?,\s/.test(after) && MODAL.test(after) && !/\b(?:\w+ed (?:the|an?|its|official|final|new)|that)\b/.test(after.slice(0, MODAL.exec(after)!.index))) return "period";
-	if (LISTED_UNTIL.test(before) && /^\s*(?:[.;]|$)/.test(after)) return "window";
+	if (LISTED_UNTIL.test(before) && /^\s*(?:[.;](?!”)|$)/.test(after)) return "window";
 	if (MAY_TAKE_UNTIL.test(before) && /^ to \w+/.test(after)) return "deadline";
 	if (yearly(d)) {
 		const lead = first && yearly(first) ? body.slice(0, first.startOffset) : before;
