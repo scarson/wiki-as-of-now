@@ -1,0 +1,2 @@
+# Snapshot hashes cover the exact UTF-8 body, including line endings.
+test/gold/sources/*.md text eol=lf
