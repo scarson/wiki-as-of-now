@@ -30,7 +30,7 @@ const SPAN_JOIN = /^,?\s*(?:and|through|to|until|and\s+(?:on or )?before|(?:and\
 const HOLDS = new RegExp(`\\b(?:is|are|shall be|will be|remains?|shall remain|will remain) (?:only )?(?:applicable|effective|valid|in effect|in force|suspended|stayed|waived|deferred|postponed|delayed|staying|suspending|deferring|postponing|delaying)\\b([^.;]{0,120}?)\\b${TO}\\s+$`, "i");
 const ONLY_YEARS = /\bonly for (?:\w+ ){0,3}(?:years?|periods?|quarters?|months?) (?:beginning|ending|that begin|that end)\s+(?:on or )?(?:before|prior to)\s+$/i;
 const NO_ENFORCEMENT = /^No (?:enforcement action|penalty|penalties|sanctions?) (?:will|shall) be (?:taken|imposed|assessed)\b[^.;]*\b(?:occurs?|occurring|committed|made|taken)\s+(?:on or )?(?:before|prior to)\s+$/i;
-const RUNS_OUT = /\b(?:expires?|to expire|(?:will|shall) expire|ceases? to (?:apply|be effective|have effect|be in effect)|(?:will|shall) cease to (?:apply|be effective|have effect|be in effect))(?: on| at midnight on| effective)?\s+$/i;
+const RUNS_OUT = /\b(?:expires?|to expire|(?:will|shall) expire|ceases? to (?:apply|be effective|have effect|be in effect)|(?:will|shall) cease to (?:apply|be effective|have effect|be in effect))(?: and is revoked)?(?: on| at midnight on| effective)?\s+$/i;
 
 const ACTIVE = new RegExp(`\\b(?:must|shall|will|may|should)\\s+(?:\\w+ly\\s+)?${ONCE}\\b([^;]{0,240}?)\\b${BY}\\s+$`, "i");
 const PASSIVE = new RegExp(`\\b(?:must|shall|will|may|should) be ${ONCE_DONE}\\b([^;]{0,200}?)\\b${BY}\\s+$`, "i");
@@ -40,6 +40,14 @@ const LAST_DAY_FIRST = /^(?:by|(?:no|not) later than|on or before)\s+$/i;
 const MAY_ACT = new RegExp(`^,\\s+[^;]{0,200}?\\bmay\\s+(?:\\w+ly\\s+)?${ONCE}\\b`, "i");
 const TO_BE_DONE = new RegExp(`,\\s+to be ${ONCE_DONE} ${BY}\\s+$`, "i");
 const PLANNED_DATE = /\b(?:projected|anticipated|expected|scheduled|target|estimated) (?:\w+ )?date (?:for|of)\b[^.;]{0,160}\bis\s+$/i;
+
+/** A list entry that allows one thing up to a date: "Hops until January 1, 2013." */
+const LISTED_UNTIL = /^(?!.*\b(?:must|shall|will|may|is|are|was|were|be|not|no|never|kept|retain\w*|held|valid)\b)[^.;]{3,200}?\buntil\s+$/i;
+const MAY_TAKE_UNTIL = /\bmay take until\s+$/i;
+/** "For the 2013 fishing year—147,115 lb": a figure for that year alone. */
+const FIGURE_FOR = /^(?:.{0,60}?—)?(?:\(\w+\)\s*)?For the $/;
+const NOT_FOR_YEAR = /^This (?:section|paragraph|subpart|part) does not apply to [^.;,]{0,120}\bfor $/i;
+const COVERING_YEARS = /^For [^.;,]{0,60}(?:, [^.;,]{0,40}){0,2}\bcontracts that cover $/i;
 
 const MONEY = "(?:appropriations?|funds?|payments?|allowances?|allotments?|grants?|fees?|expenditures?|assessments?)";
 const MONEY_FOR = new RegExp(`^(?:The |Any )?(?:[\\w-]+ ){0,3}${MONEY}\\b[^.;,]{0,60}\\b(?:for|in|during) (?:the )?$`, "i");
@@ -75,6 +83,14 @@ export function classifyClause(body: string, d: DateMention, all: readonly DateM
 		if (SPAN_IN_FORCE.test(lead) && ends) return "window";
 	}
 	if (yearly(d) && /^(?:During|In|For) (?:the years? |each of the years? )?$/.test(before) && /^(?: inclusive)?,\s/.test(after) && MODAL.test(after) && !/\b(?:\w+ed (?:the|an?|its|official|final|new)|that)\b/.test(after.slice(0, MODAL.exec(after)!.index))) return "period";
+	if (LISTED_UNTIL.test(before) && /^\s*(?:[.;]|$)/.test(after)) return "window";
+	if (MAY_TAKE_UNTIL.test(before) && /^ to \w+/.test(after)) return "deadline";
+	if (yearly(d)) {
+		const lead = first && yearly(first) ? body.slice(0, first.startOffset) : before;
+		if (FIGURE_FOR.test(lead) && /^\s*—\s*[\d$]/.test(after)) return "period";
+		if (NOT_FOR_YEAR.test(lead) && /^\s*[.;]/.test(after)) return "period";
+		if (COVERING_YEARS.test(lead) && /^,\s/.test(after)) return "period";
+	}
 	const holds = HOLDS.exec(before);
 	if (holds && ends && !SORTS.test(holds[1]) && !/\b(?:\w+ed|built|made|sold|born)\s*$/i.test(holds[1])) return "window";
 	if ((ONLY_YEARS.test(before) || NO_ENFORCEMENT.test(before)) && /^\s*(?:[.,;]|$|\s(?:solely|because)\b)/.test(after)) return "window";

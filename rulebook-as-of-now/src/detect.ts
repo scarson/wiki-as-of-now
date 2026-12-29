@@ -152,7 +152,7 @@ const SPAN_FROM = /\b(?:after|on or after|on and after|from|between|commencing(?
 const SPAN_TO = new RegExp(`^,?\\s*(?:and|but)?,?\\s*(?:${BEFORE}|no later than|not later than|to|and|ending(?: on)?|and ending(?: on)?|and until|and through)\\s+$`, "i");
 /** "This section applies to …", "Paragraphs (g)(1) through (4) apply …" */
 const SELF_APPLIES = new RegExp(`^(?:The (?:provisions|rules|terms) of )?(?:This|These|Paragraphs?)\\s+[^.;]{0,120}?\\b(?:appl(?:y|ies)|(?:is|are|shall be) (?:effective|applicable))\\b([^.;]{0,200})$`, "i");
-const SELF_LAPSES = /\b(?:this|these)\s+(?:\w+\s+)?(?:section|paragraph|subpart|part|provisions?)\b[^.;]{0,60}\b(?:will|shall) no longer (?:be in effect|apply|be effective)(?: as of| after| on(?: or after)?| beginning)?\s+$/i;
+const SELF_LAPSES = /\b(?:this|these)\s+(?:\w+\s+)?(?:section|paragraph|subpart|part|provisions?)\b[^.;]{0,60}\b(?:will|shall) no longer (?:be in effect|apply|be applied|be effective)(?: as of| after| on(?: or after)?| beginning)?\s+$/i;
 
 /** One act that, once done, is done. Longer than the list for dates after the verb, because the verb stands right beside the duty. */
 const SINGLE_ACT = "(?:submit(?:ted)?|filed?|dispose of|report|publish|notify|register|elect|evaluate|(?:further )?revise|be (?:revised|amended|retired)|amend|correct|certify|adopt|revoke|contact|terminate|review|prepare|complete|designate|determine|conduct|apply for|request|send|mail|issue|enroll|propose|record|calculate|allocate|declare|sign|be (?:removed|submitted|completed|filed|received|reported|disposed of)|(?:provide|deliver|give) [^;]{0,60}?\\b(?:notice|notification|documentation|report|plan|statement|list|copy|copies|certification))";
