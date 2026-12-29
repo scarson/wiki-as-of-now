@@ -33,6 +33,27 @@ function makeBatch(body: ResearchMessage) {
 const ctx = { waitUntil: () => {}, passThroughOnException: () => {} } as unknown as ExecutionContext;
 
 describe("research worker — queue handler on real Miniflare D1", () => {
+  it("acknowledges delayed work without recreating a deleted profile or spending on another run", async () => {
+    const db = d1Executor(testEnv.DB);
+    const pageId = 4379;
+    const now = new Date().toISOString();
+    const userId = "u_deleted";
+    await upsertArticle(db, { pageId, title: "Test", revisionId: REV_ID, fetchedAt: now });
+    await upsertVerdict(db, { pageId, revisionId: REV_ID, gateVersion: GATE_VERSION, eligibility: "easy_win", reasons: [], evaluatedAt: now });
+    await upsertUser(db, { userId, identityProvider: "google", identitySubject: userId, email: "test@example.org", createdAt: now });
+    const claimKey = await computeClaimKey(pageId, SECTION, SENTENCE, YEAR);
+    const { batch, message } = makeBatch({
+      pageId, sourceRevisionId: REV_ID, claimKey, userId,
+      input: { claimText: SENTENCE, sectionHeading: SECTION, year: YEAR, sourceRevisionId: REV_ID },
+    });
+    await db.prepare("DELETE FROM users WHERE user_id = ?").bind(userId).run();
+    await worker.queue(batch as unknown as MessageBatch<ResearchMessage>, workerEnv, ctx);
+    expect(message.ack).toHaveBeenCalledOnce();
+    expect(await db.prepare("SELECT user_id FROM users WHERE user_id = ?").bind(userId).all()).toEqual([]);
+    expect((await getPack(db, claimKey, REV_ID)).state).toBe("not_found");
+    expect(await db.prepare("SELECT id FROM research_failures WHERE user_id = ?").bind(userId).all()).toEqual([]);
+  });
+
   it.each(["obsolete", "demoted", "superseded"])("drops delayed work before counting a run when approval is %s", async (state) => {
     const db = d1Executor(testEnv.DB);
     const pageId = 4321;

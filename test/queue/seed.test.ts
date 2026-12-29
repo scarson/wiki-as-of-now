@@ -83,6 +83,21 @@ function makeTestPack(overrides: Partial<ResearchPack>): ResearchPack {
 // ---------------------------------------------------------------------------
 
 describe("selectResearchSeeds — happy path", () => {
+  it("seeds a repeated claim when only the first occurrence has oversized context", async () => {
+    allowConsole();
+    const exec = freshTestExecutor();
+    await seedArticle(exec, 1, 100);
+    await seedEasyWinVerdict(exec, 1, 100);
+    for (const context of ["A".repeat(130000), "Z"]) {
+      await insertCandidate(exec, 1, "Plans", "It will open in 2020.", 2020, 100, context);
+    }
+    const seeds = await selectResearchSeeds(exec, { gateVersion: GATE_VERSION, limit: 1, now: NOW });
+    expect(seeds.map(s => s.input.surroundingText)).toEqual(["Z"]);
+    expect(vi.mocked(console.warn).mock.calls).toEqual([
+      ["research.batch.message_skipped", { claimKey: seeds[0].claimKey, reason: "oversized_message_skipped" }],
+    ]);
+  });
+
   it("returns one ResearchMessage per distinct easy-win candidate at the live revision", async () => {
     const exec = freshTestExecutor();
     const PAGE_ID = 10;

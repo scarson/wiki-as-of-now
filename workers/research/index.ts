@@ -25,6 +25,7 @@ import { GATE_VERSION } from "../../src/safelane/eligibility";
 import { loadQuotaConfig } from "../../src/quota/config";
 import { remainingDailyQuota } from "../../src/quota/reconcile";
 import { SINGLE_ADMIN_USER_ID } from "../../src/auth/mode";
+import { getUserById } from "../../src/db/users";
 import type { ResearchInput } from "../../src/research/provider";
 
 // ---------------------------------------------------------------------------
@@ -118,6 +119,7 @@ export default {
       // A pause or retry can outlive an approval. Recheck the current revision and gate
       // before spending. Malformed deliveries go to the consumer's codes-only rejection.
       if (isValidMessage(msg)) {
+        if (msg.userId !== undefined && msg.userId !== SINGLE_ADMIN_USER_ID && !(await getUserById(db, msg.userId))) return;
         const article = await getArticleByPageId(db, msg.pageId);
         if (!article) throw new Error("missing research article");
         const decision = await evaluatePersistedEligibility(db, msg.pageId, msg.sourceRevisionId);

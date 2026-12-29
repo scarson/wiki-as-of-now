@@ -117,7 +117,6 @@ export async function selectResearchSeeds(
 
       // Layer 2: in-memory claimKey dedup — collapses NFC/NFD byte-variant rows SQL DISTINCT kept separate.
       if (seen.has(claimKey)) continue;
-      seen.add(claimKey);
 
       const message: ResearchMessage = {
         claimKey,
@@ -134,6 +133,7 @@ export async function selectResearchSeeds(
         },
       };
       if (researchMessageBytes(message) === null) continue;
+      seen.add(claimKey);
       byFailures[count].push(message);
       if (byFailures[0].length >= limit) return byFailures[0];
     }
