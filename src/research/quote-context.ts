@@ -51,9 +51,15 @@ export function sliceQuoteContext(pageText: UntrustedSourceText, quote: string):
   };
 }
 
+/**
+ * UTF-16 units that always span more than CONTEXT_SIDE_CAP code points (a code point is at most 2 units),
+ * so only the end of a paragraph-length side is expanded into code points.
+ */
+const SIDE_WINDOW_UNITS = 2 * (CONTEXT_SIDE_CAP + 1);
+
 /** Keep at most CONTEXT_SIDE_CAP *trailing* code points; if truncated, drop the leading partial word. */
 function capTrailing(s: string): string {
-  const cps = [...s];
+  const cps = [...s.slice(-SIDE_WINDOW_UNITS)];
   if (cps.length <= CONTEXT_SIDE_CAP) return s;
   const kept = cps.slice(cps.length - CONTEXT_SIDE_CAP);
   const sp = kept.indexOf(" ");
@@ -63,7 +69,7 @@ function capTrailing(s: string): string {
 
 /** Keep at most CONTEXT_SIDE_CAP *leading* code points; if truncated, drop the trailing partial word. */
 function capLeading(s: string): string {
-  const cps = [...s];
+  const cps = [...s.slice(0, SIDE_WINDOW_UNITS)];
   if (cps.length <= CONTEXT_SIDE_CAP) return s;
   const kept = cps.slice(0, CONTEXT_SIDE_CAP);
   const sp = kept.lastIndexOf(" ");

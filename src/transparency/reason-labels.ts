@@ -9,7 +9,7 @@ export interface ReasonLabel {
 }
 
 // Verbatim-check reasons (verbatim-check.ts: QuoteResult) plus the SourceFetchFailureReason set
-// (source-fetch.ts). DroppedProposal.reason carries these values verbatim (verify-proposal.ts).
+// (source-fetch.ts) and the pipeline's own pre-fetch drops (pipeline.ts). DroppedProposal.reason carries these values verbatim (verify-proposal.ts).
 const REASON_LABELS: Record<string, string> = {
   // Deterministic verbatim-quote check (verbatim-check.ts).
   quote_not_found: "Quote not found verbatim on the fetched page",
@@ -26,6 +26,9 @@ const REASON_LABELS: Record<string, string> = {
   http_error: "Source page returned an HTTP error",
   network_error: "Source page could not be reached",
   empty_after_extraction: "Source page had no readable text after extraction",
+  // Pipeline drops made before any fetch (pipeline.ts).
+  malformed_url: "Candidate URL was not a valid, allowed web address",
+  capped: "Limit of candidates from the same site was already reached",
 };
 
 export const DISPOSITION_REASONS: readonly string[] = Object.keys(REASON_LABELS);

@@ -311,3 +311,180 @@ describe("governedYears — parenthetical / range", () => {
     ).toContain(2015);
   });
 });
+
+describe("governedYears — as-of reference date", () => {
+  it("DROPS a mid-sentence as-of year: it dates the statement, never the target", () => {
+    expect(
+      governedYears("The final approval is still in design as of 2024, and samples will be returned", "will", [2024])
+    ).toEqual([]);
+    expect(
+      governedYears(
+        "SpaceX plans to launch satellites for Starlink, which as of early 2021 served 70 countries",
+        "plans to",
+        [2021]
+      )
+    ).toEqual([]);
+  });
+  it("KEEPS the target that follows an as-of date", () => {
+    expect(
+      governedYears("However, as of October 2024, it is scheduled for no earlier than May 2025", "scheduled for", [
+        2024, 2025,
+      ])
+    ).toEqual([2025]);
+  });
+  it("KEEPS a leading as-of dateline eligible (deferred to suppress Rule 1)", () => {
+    expect(governedYears("As of 2021, the ship is expected to sail in 2023", "is expected to", [2021, 2023])).toEqual([
+      2021, 2023,
+    ]);
+  });
+});
+
+describe("governedYears — dated past event before the marker", () => {
+  it("DROPS the date of a completed event that precedes the marker", () => {
+    expect(
+      governedYears(
+        "Construction of the first vessel began on 1 October 2020, and is scheduled to enter service in 2031",
+        "is scheduled to",
+        [2020]
+      )
+    ).toEqual([]);
+    expect(
+      governedYears("The factory opened in April 2024 and is planned to make five satellites per day", "planned to", [
+        2024,
+      ])
+    ).toEqual([]);
+    expect(governedYears("The orbiter, launched in 2016, will operate as a relay", "will", [2016])).toEqual([]);
+  });
+  it("KEEPS the marker's own target when a past event is dated first", () => {
+    expect(
+      governedYears("Construction of unit 3 began in 2007 with its introduction scheduled for 2012", "scheduled for", [
+        2007, 2012,
+      ])
+    ).toEqual([2012]);
+  });
+  it("KEEPS a forward passive before the marker ('to be launched in 2021')", () => {
+    expect(
+      governedYears("The probe, to be launched in 2021, will study the pole", "will", [2021])
+    ).toEqual([2021]);
+  });
+  it("KEEPS a year that an earlier marker points at", () => {
+    expect(
+      governedYears(
+        "The line will have opened in 2022 and is expected to reach capacity in 2035",
+        "is expected to",
+        [2022]
+      )
+    ).toEqual([2022]);
+  });
+  it("KEEPS an event year that follows the marker", () => {
+    expect(governedYears("Boeing plans to have the line opened in 2024", "plans to", [2024])).toEqual([2024]);
+  });
+});
+
+describe("governedYears — years earlier than a leading dateline", () => {
+  it("DROPS a year earlier than the leading dateline, leaving the dateline to anchor", () => {
+    expect(
+      governedYears(
+        "In December 2021, the Fluor Corporation reported that it had invested $600 million since 2011, and that NuScale was expected to go public in 2022",
+        "expected to",
+        [2021, 2011, 2022]
+      )
+    ).toEqual([2021, 2022]);
+  });
+  it("DROPS it when the dateline year itself is not past", () => {
+    expect(
+      governedYears(
+        "As of February 2026, the bridge is complete, with officials stating in October 2025 that it will not open yet",
+        "will",
+        [2025]
+      )
+    ).toEqual([]);
+  });
+  it("KEEPS years later than the dateline", () => {
+    expect(governedYears("In 2015, X is expected to deliver in 2020", "is expected to", [2015, 2020])).toEqual([
+      2015, 2020,
+    ]);
+  });
+});
+
+describe("governedYears — non-leading full-date dateline", () => {
+  it("DROPS the year of a trailing sentence that opens with a month or full date", () => {
+    expect(
+      governedYears("The line is expected to reach 12 km. In March 2017, work began.", "is expected to", [2017])
+    ).toEqual([]);
+    expect(
+      governedYears("The ship will carry a 45 naval gun. On 26 March 2024, a contract was let.", "will", [2024])
+    ).toEqual([]);
+  });
+});
+
+describe("governedYears — date of a reported statement before the marker", () => {
+  it("DROPS a date that is followed by a statement verb and then the marker", () => {
+    expect(
+      governedYears(
+        "Speaking in the House of Lords in December 2024, the minister stated that the station will have six platforms",
+        "will",
+        [2024]
+      )
+    ).toEqual([]);
+    expect(
+      governedYears("A month later, in December 2025, it was announced that the design will be reused", "will", [2025])
+    ).toEqual([]);
+  });
+  it("KEEPS the marker's own target when the statement is dated first", () => {
+    expect(
+      governedYears(
+        "During a broadcast on October 4, 2024, ULA announced a stage, scheduled to launch in 2025",
+        "scheduled to",
+        [2024, 2025]
+      )
+    ).toEqual([2025]);
+  });
+  it("KEEPS a deadline frame ('by <year>') even beside a statement verb", () => {
+    expect(
+      governedYears("Officials said that by 2023 the company, which reported a loss, will fly", "will", [2023])
+    ).toEqual([2023]);
+  });
+  it("KEEPS a target year beside an adjectival 'estimated'", () => {
+    expect(
+      governedYears("A second line, opening in 2022 at an estimated cost of $2bn, will serve the port", "will", [2022])
+    ).toEqual([2022]);
+  });
+  it("KEEPS a year whose statement verb belongs to a separate clause", () => {
+    expect(
+      governedYears("The port is to open in 2022; the operator stated that it will grow", "will", [2022])
+    ).toEqual([2022]);
+  });
+});
+
+describe("governedYears — cost on crafted input", () => {
+  it("stays fast on a very long sentence that repeats dated events and statements", () => {
+    for (const unit of ["began in 2019 ", "in 2019 said "]) {
+      const sentence = `Work ${unit.repeat(6000)}it will open`;
+      const start = performance.now();
+      expect(governedYears(sentence, "will", [2019])).toEqual([]);
+      expect(performance.now() - start).toBeLessThan(2000);
+    }
+  });
+
+  it("stays fast when every year reaches the clause, parenthesis and range checks", () => {
+    for (const unit of ["2019 ", "(2019 ", "built in 2019 ", "from 2019 to 2019 "]) {
+      const sentence = `It will open ${unit.repeat(40_000)}`;
+      const start = performance.now();
+      governedYears(sentence, "will", [2019]);
+      expect(performance.now() - start, unit).toBeLessThan(2000);
+    }
+  });
+});
+
+describe("governedYears — conditional completion clause", () => {
+  it("keeps the date of an event the sentence still awaits", () => {
+    expect(governedYears("When completed in late 2022, the tower will be the tallest in the city.", "will", [2022])).toEqual([2022]);
+    expect(governedYears("Once launched in 2021, the satellite will provide coverage.", "will", [2021])).toEqual([2021]);
+    expect(governedYears("When fully opened in March 2023, the line will serve ten stations.", "will", [2023])).toEqual([2023]);
+  });
+
+  it("still drops the date of an event that a subject has completed", () => {
+    expect(governedYears("When construction began in 2020, the line was expected to open later.", "expected to", [2020])).toEqual([]);
+  });
+});

@@ -10,7 +10,7 @@ import type { QuotaConfig } from "../quota/config";
 /** Per-candidate disposition. Codes/ids only (CC-12) — `reasons` are safe-lane reason codes, never claim text. */
 export interface CandidateEnqueueResult {
   candidateId: number;
-  outcome: "enqueued" | "skipped_ineligible" | "skipped_quota" | "not_found";
+  outcome: "enqueued" | "skipped_ineligible" | "skipped_quota" | "not_found" | "failed";
   /** Present on "skipped_ineligible": the G11 safe-lane reason codes (codes only). */
   reasons?: string[];
 }
@@ -22,6 +22,16 @@ export type BatchEnqueueResult =
   | { outcome: "unauthenticated" }
   | { outcome: "processed"; results: CandidateEnqueueResult[] };
 
+interface BatchEnqueueDeps {
+  env: { RESEARCH_KILL_SWITCH?: string };
+  db: SqlExecutor;
+  authContext: AuthContext;
+  candidateIds: number[];
+  now: string;
+  queue: { send(message: ResearchMessage): Promise<void> };
+  quotaConfig: QuotaConfig;
+}
+
 /**
  * Gated batch enqueue. The batch is a second door onto the metered research path, so it MUST be gated
  * identically to the single-candidate route — anonymous callers, a paused system, ineligible (non-easy_win,
@@ -32,15 +42,7 @@ export type BatchEnqueueResult =
  * and the same persisted-verdict read (evaluatePersistedEligibility). Kill-switch + auth are checked once up
  * front so a disabled or anonymous request rejects the whole batch before any per-candidate DB work.
  */
-export async function gateEnqueueCandidatesForResearch(deps: {
-  env: { RESEARCH_KILL_SWITCH?: string };
-  db: SqlExecutor;
-  authContext: AuthContext;
-  candidateIds: number[];
-  now: string;
-  queue: { send(message: ResearchMessage): Promise<void> };
-  quotaConfig: QuotaConfig;
-}): Promise<BatchEnqueueResult> {
+export async function gateEnqueueCandidatesForResearch(deps: BatchEnqueueDeps): Promise<BatchEnqueueResult> {
   // Batch-level rejections (mirror the single route): paused system and anonymous caller reject everything.
   // gateResearchEnqueue also re-checks both per candidate (defense in depth), but rejecting up front keeps
   // an anonymous or kill-switched batch from touching the candidate table at all.
@@ -48,47 +50,55 @@ export async function gateEnqueueCandidatesForResearch(deps: {
   if (deps.authContext.kind !== "authenticated") return { outcome: "unauthenticated" };
 
   const results: CandidateEnqueueResult[] = [];
+  let lastError: unknown;
   for (const candidateId of deps.candidateIds) {
     // sequential, never Promise.all — G14 host politeness + advisory quota fast-fail are order-sensitive.
-    const candidate = await getCandidateById(deps.db, candidateId);
-    if (candidate === null) {
-      results.push({ candidateId, outcome: "not_found" });
-      continue;
-    }
-
-    const gated = await gateResearchEnqueue({
-      env: deps.env,
-      db: deps.db,
-      authContext: deps.authContext,
-      candidate: {
-        pageId: candidate.pageId,
-        sourceRevisionId: candidate.sourceRevisionId,
-        sentenceText: candidate.sentenceText,
-        sectionHeading: candidate.sectionHeading,
-        year: candidate.year,
-        articleTitle: candidate.articleTitle,
-        surroundingText: candidate.surroundingText,
-      },
-      now: deps.now,
-      queue: deps.queue,
-      quotaConfig: deps.quotaConfig,
-    });
-
-    switch (gated.outcome) {
-      case "enqueued":
-        results.push({ candidateId, outcome: "enqueued" });
-        break;
-      case "ineligible":
-        results.push({ candidateId, outcome: "skipped_ineligible", reasons: gated.reasons });
-        break;
-      case "quota_exceeded":
-        results.push({ candidateId, outcome: "skipped_quota" });
-        break;
-      // "disabled"/"unauthenticated" cannot occur here: both were rejected at the batch level above.
-      case "disabled":
-      case "unauthenticated":
-        throw new Error(`unexpected per-candidate gate outcome after batch-level checks: ${gated.outcome}`);
+    try {
+      results.push(await enqueueOne(candidateId, deps));
+    } catch (e) {
+      // Reported per candidate: the ones already queued must not look failed, or the caller sends them again.
+      lastError = e;
+      console.warn("research.enqueue.failed", { candidateId, reason: e instanceof Error ? e.name : "unknown" });
+      results.push({ candidateId, outcome: "failed" });
     }
   }
+  if (results.length > 0 && results.every((r) => r.outcome === "failed")) throw lastError;
   return { outcome: "processed", results };
+}
+
+/** Runs one candidate through the composed gate and maps its outcome. */
+async function enqueueOne(candidateId: number, deps: BatchEnqueueDeps): Promise<CandidateEnqueueResult> {
+  const candidate = await getCandidateById(deps.db, candidateId);
+  if (candidate === null) return { candidateId, outcome: "not_found" };
+
+  const gated = await gateResearchEnqueue({
+    env: deps.env,
+    db: deps.db,
+    authContext: deps.authContext,
+    candidate: {
+      pageId: candidate.pageId,
+      sourceRevisionId: candidate.sourceRevisionId,
+      sentenceText: candidate.sentenceText,
+      sectionHeading: candidate.sectionHeading,
+      year: candidate.year,
+      articleTitle: candidate.articleTitle,
+      surroundingText: candidate.surroundingText,
+    },
+    now: deps.now,
+    queue: deps.queue,
+    quotaConfig: deps.quotaConfig,
+  });
+
+  switch (gated.outcome) {
+    case "enqueued":
+      return { candidateId, outcome: "enqueued" };
+    case "ineligible":
+      return { candidateId, outcome: "skipped_ineligible", reasons: gated.reasons };
+    case "quota_exceeded":
+      return { candidateId, outcome: "skipped_quota" };
+    // "disabled"/"unauthenticated" cannot occur here: both were rejected at the batch level.
+    case "disabled":
+    case "unauthenticated":
+      throw new Error(`unexpected per-candidate gate outcome after batch-level checks: ${gated.outcome}`);
+  }
 }

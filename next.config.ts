@@ -1,7 +1,15 @@
 import type { NextConfig } from "next";
 import { readFileSync } from "node:fs";
 
+const SECURITY_HEADERS = [
+	{ key: "X-Content-Type-Options", value: "nosniff" },
+	{ key: "X-Frame-Options", value: "DENY" },
+	{ key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+];
+
 const nextConfig: NextConfig = {
+	poweredByHeader: false,
+	headers: async () => [{ source: "/:path*", headers: SECURITY_HEADERS }],
 	// /privacy renders the authoritative policy markdown. The file is read HERE, at build
 	// time in Node, and inlined via env — a runtime fs read 500s on the deployed worker
 	// ("no such file or directory, readAll '/bundle/docs/policy/...'"): the workerd bundle's

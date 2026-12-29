@@ -1,6 +1,7 @@
 // ABOUTME: Workers-pool test for POST /api/account/delete — deletes the profile, NULLs ledger attribution, appends audit.
 // ABOUTME: Asserts global metering is preserved (row survives with user_id=NULL); anonymous → 401; stale JWT → idempotent 200; batch is atomic.
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { countResearchFailuresForUserOnDay, countResearchFailuresOnDay, recordResearchFailure } from "../../src/db/research-failures";
 import { testEnv } from "./test-env";
 import { issueSession } from "../../src/auth/session";
 import { d1Executor } from "../../src/db/client";
@@ -48,6 +49,16 @@ describe("POST /api/account/delete", () => {
     const del = (await makeAuditLog(db()).read()).filter((r) => r.eventType === "account.deleted");
     expect(del).toHaveLength(1);
     expect(del[0].actor).toBe("u_del");
+  });
+
+  it("detaches the user from failed research runs but keeps them counted", async () => {
+    await seedUserWithLedger("u_failed");
+    const day = "2026-07-14";
+    const claim = { claimKey: "e".repeat(64), sourceRevisionId: 1, pageId: 1, sectionHeading: "S", sentenceText: "s", year: 2020 };
+    await recordResearchFailure(db(), claim, "u_failed", day);
+    await POST(await authedReq("u_failed"));
+    expect(await countResearchFailuresForUserOnDay(db(), "u_failed", day)).toBe(0);
+    expect(await countResearchFailuresOnDay(db(), day)).toBe(1);
   });
 
   it("deletes cleanly for a user with zero ledger rows", async () => {

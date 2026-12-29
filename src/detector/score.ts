@@ -22,8 +22,10 @@ export interface ScoredClaim {
 /**
  * Scores a candidate stale claim and produces a deterministic, template-filled explanation.
  *
- * The total is `max(0, temporalRisk + futureTenseConfidence - suppression)` for past years,
- * and `0` for years that are not yet past (year >= asOfYear). The explanation names the year
+ * The total is `temporalRisk + futureTenseConfidence` for past years, and `0` when any
+ * suppression rule fired or the year is not yet past (year >= asOfYear). Suppression is a
+ * veto rather than a subtraction because temporalRisk is the claim's age and so has no
+ * upper bound that a fixed penalty could outweigh. The explanation names the year
  * and years-past count so downstream consumers can surface it without re-computing.
  *
  * Invariants:
@@ -37,9 +39,9 @@ export function scoreClaim(input: ScoreInput): ScoredClaim {
   const isPast = year < asOfYear;
   const temporalRisk = Math.max(0, asOfYear - year);
   const futureTenseConfidence = MARKER_STRENGTH[marker] ?? 0;
-  const suppression = suppressionScore(sentence, year);
+  const suppression = suppressionScore(sentence, year, asOfYear);
 
-  const total = isPast ? Math.max(0, temporalRisk + futureTenseConfidence - suppression) : 0;
+  const total = isPast && suppression === 0 ? temporalRisk + futureTenseConfidence : 0;
 
   const breakdown: ScoreBreakdown = {
     temporalRisk,

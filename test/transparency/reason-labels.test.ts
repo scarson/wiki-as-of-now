@@ -41,6 +41,11 @@ describe("labelForReason", () => {
     }
   });
 
+  it.each(["malformed_url", "capped"])("labels the pipeline's own drop reason %s", (reason) => {
+    expect(DISPOSITION_REASONS).toContain(reason);
+    expect(labelForReason(reason).label).not.toMatch(/not recognized/);
+  });
+
   it("falls back safely for an unknown code without throwing or leaking the bare code as the whole label", () => {
     const r = labelForReason("some_future_reason_we_have_not_seen");
     expect(r.lane).toBe("evidence");

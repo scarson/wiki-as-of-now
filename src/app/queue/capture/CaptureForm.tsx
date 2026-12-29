@@ -8,7 +8,8 @@ import { useSearchParams } from "next/navigation";
 import { StaleSentence } from "@/app/worksheet/components/StaleSentence";
 import { wikipediaArticleUrl, wikipediaSectionUrl } from "@/wikipedia/article-url";
 import { reasonLabel } from "@/worksheet/reason-label";
-import { parseWikiTarget } from "@/app/queue/parse-wiki-target";
+import { parseWikiTarget, targetErrorMessage } from "@/app/queue/parse-wiki-target";
+import { lookupAnnouncement } from "@/app/lookup-announcement";
 
 interface Candidate {
   id: number;
@@ -37,13 +38,14 @@ export function CaptureForm() {
   const [error, setError] = useState<string>("");
 
   const preValidation = target.trim().length > 0 ? parseWikiTarget(target) : null;
-  const clientInvalid = preValidation !== null && !preValidation.ok;
+  const problem = preValidation !== null && !preValidation.ok ? targetErrorMessage(preValidation.reason) : null;
+  const clientInvalid = problem !== null;
 
   async function capture(e: React.FormEvent) {
     e.preventDefault();
     const norm = parseWikiTarget(target);
     if (!norm.ok) {
-      setError("Paste a Wikipedia article title or a /wiki/ URL.");
+      setError(targetErrorMessage(norm.reason));
       setStatus("error");
       return;
     }
@@ -80,6 +82,7 @@ export function CaptureForm() {
           placeholder="Paste a Wikipedia title or URL"
           aria-label="Wikipedia article title or URL"
           aria-invalid={clientInvalid}
+          aria-describedby="capture-target-problem"
           className="flex-1 rounded-md border border-hairline-gray bg-transparent px-3 py-2 text-sm text-body-gray outline-none focus-visible:ring-2 focus-visible:ring-iron-gall"
         />
         <button
@@ -91,11 +94,15 @@ export function CaptureForm() {
         </button>
       </form>
 
-      {clientInvalid && (
-        <p className="mt-2 text-xs text-dust-gray">
-          Not a Wikipedia article title or /wiki/ URL.
-        </p>
-      )}
+      <div id="capture-target-problem" aria-live="polite">
+        {clientInvalid && (
+          <p className="mt-2 text-xs text-dust-gray">{problem}</p>
+        )}
+      </div>
+
+      <p role="status" className="sr-only">
+        {lookupAnnouncement(status, result)}
+      </p>
 
       {status === "error" && (
         <p
@@ -152,7 +159,7 @@ export function CaptureForm() {
                     href={`/worksheet/${c.id}`}
                     className="block text-sm leading-relaxed text-iron-gall underline-offset-2 hover:underline"
                   >
-                    <StaleSentence sentenceText={c.sentenceText} marker={c.marker} />
+                    <StaleSentence sentenceText={c.sentenceText} marker={c.marker} year={c.year} />
                   </Link>
                   <p className="mt-2 text-sm text-dust-gray">{c.explanation}</p>
                   <div className="mt-3 flex flex-wrap gap-2 font-mono text-xs">

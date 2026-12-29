@@ -154,4 +154,21 @@ describe("makeAiTextClient.generateText", () => {
       warn.mockRestore();
     }
   });
+
+  it("throws ProviderUnavailableError when the binding resolves with nothing", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      for (const envelope of [null, undefined]) {
+        await expect(
+          makeAiTextClient(fakeAi(envelope) as never).generateText("m", "P", { maxTokens: 512, timeoutMs: 28_000 }),
+        ).rejects.toBeInstanceOf(ProviderUnavailableError);
+      }
+      expect(warn.mock.calls).toEqual([
+        ["research.ai_call.empty", { finish: "unknown" }],
+        ["research.ai_call.empty", { finish: "unknown" }],
+      ]);
+    } finally {
+      warn.mockRestore();
+    }
+  });
 });

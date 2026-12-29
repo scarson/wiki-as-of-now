@@ -5,6 +5,10 @@
 
 **Date:** 2026-07-18 (corrected same day — see the correction log) · **Scope:** `POST /api/queue/capture`
 
+**Extended 2026-12-22:** the same limiter now guards every anonymous route that reaches Wikimedia
+(`src/app/api/fetch-budget.ts`). Article lookup shares capture's per-IP budget, the easy-win lane has its
+own, and a seed-list read is charged only when it has to refresh. The mechanism below is unchanged.
+
 ## Problem
 
 Anonymous capture triggers a live Wikimedia fetch (responsible-access guardrail G14 in

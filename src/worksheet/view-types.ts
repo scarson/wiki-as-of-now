@@ -1,12 +1,13 @@
 // ABOUTME: Shared worksheet view types — the render-model shapes the .tsx components and API routes consume.
 // ABOUTME: Extracts the inline-view-type pattern into one module; carries ONLY verbatim/deterministic fields (no model prose slot).
 
-/** The five honesty/degradation kinds the worksheet renders (design-doc §8 / spec §18.5). */
+/** The honesty/degradation kinds the worksheet renders (design-doc §8 / spec §18.5). */
 export type WorksheetHonestyKind =
   | "supported"
   | "possible_update_weak_support"
   | "likely_stale_no_strong_source"
   | "provider_unavailable"
+  | "no_research_result"
   | "article_changed_since_detection";
 
 export interface WorksheetHonestyState {
@@ -44,6 +45,8 @@ export interface ArticleClaimView {
 export interface WorksheetView {
   claim: ArticleClaimView;
   honesty: WorksheetHonestyState;
+  /** True iff a readable pack exists at the article's current revision, even one with no cards — the show-your-work page has content (G6/G7). */
+  researchRecordAvailable: boolean;
   cards: EvidenceCardView[];
   /** Full model id for the G12 disclosure; null if no surfaced pack. */
   modelVersion: string | null;

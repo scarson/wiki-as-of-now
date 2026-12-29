@@ -32,13 +32,20 @@ export type SourceFetchFailureReason =
 
 export type SourceFetchResult =
   | { ok: true; text: UntrustedSourceText }
-  | { ok: false; reason: SourceFetchFailureReason };
+  | { ok: false; reason: SourceFetchFailureReason; /** The HTTP status, on "http_error". */ status?: number };
+
+/** True for a fetch failure that says nothing about the page itself and may clear on a later attempt. */
+export function mayClearLater(failure: { reason: SourceFetchFailureReason; status?: number }): boolean {
+  if (failure.reason === "timeout" || failure.reason === "network_error") return true;
+  const { status } = failure;
+  return status !== undefined && (status === 408 || status === 429 || status >= 500);
+}
 
 /** Injected transport seam — lets tests supply a fake without touching real network. */
 export type FetchImpl = (
   url: string,
-  init: { headers: Record<string, string>; signal: AbortSignal },
-) => Promise<{ status: number; headers: Headers; body: ReadableStream<Uint8Array> }>;
+  init: { headers: Record<string, string>; signal: AbortSignal; redirect: "manual" },
+) => Promise<{ status: number; headers: Headers; body: ReadableStream<Uint8Array> | null }>;
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -51,7 +58,7 @@ const DEFAULT_MAX_SOURCE_BYTES = 2_000_000;
 const DEFAULT_FETCH_TIMEOUT_MS = 10_000;
 
 const DEFAULT_USER_AGENT =
-  "WikiAsOfNow/1.0 (research-verify; +https://wikiasofnow.com)";
+  "WikiAsOfNow/1.0 (research-verify; +https://github.com/scarson/wiki-as-of-now)";
 
 // ---------------------------------------------------------------------------
 // HTML tags — inline vs block (for separator insertion)
@@ -73,7 +80,21 @@ const INLINE_TAGS = new Set([
 ]);
 
 // Subtrees whose text content must be completely suppressed (not just skipped).
-const SKIP_SUBTREES = new Set(["script", "style", "head"]);
+const SKIP_SUBTREES = new Set(["script", "style", "head", "title", "template", "datalist"]);
+
+// Elements the HTML standard allows inside <head>. Any other start tag ends the head implicitly,
+// so a page that omits </head> and <body> still yields its body text.
+const HEAD_CONTENT_TAGS = new Set([
+  "base", "basefont", "bgsound", "link", "meta", "noframes", "noscript", "script", "style",
+  "template", "title",
+]);
+
+// Elements that render the line breaks in their source text.
+const PREFORMATTED_TAGS = new Set(["pre", "textarea", "xmp", "listing", "plaintext"]);
+
+// The parser searches and shifts its list of open elements for each tag, so unbounded nesting takes
+// quadratic time on a hostile page. 512 is the depth at which browsers stop nesting.
+const MAX_OPEN_ELEMENTS = 512;
 
 // ---------------------------------------------------------------------------
 // Charset helpers
@@ -86,33 +107,35 @@ function charsetFromContentType(ct: string): string | null {
   return m ? m[1].toLowerCase() : null;
 }
 
-/** Normalize a charset name to a canonical alias accepted by TextDecoder. */
-function normalizeCharset(name: string): string {
-  // Common aliases that TextDecoder accepts directly; just lower-case and return.
-  return name.toLowerCase().replace(/_/g, "-");
+// Labels seen in the wild that the Encoding Standard does not register.
+const CHARSET_ALIASES: Record<string, string> = {
+  "latin-1": "iso-8859-1",
+  "usascii": "us-ascii",
+  "win1252": "windows-1252",
+};
+
+/**
+ * Resolve a charset label to the encoding TextDecoder would use for it, or null when no decoder
+ * recognizes it. Different labels for one encoding (iso-8859-1 and windows-1252) resolve alike.
+ */
+function resolveEncoding(label: string): string | null {
+  const lower = label.toLowerCase();
+  const dashed = lower.replace(/_/g, "-");
+  for (const candidate of [lower, dashed, CHARSET_ALIASES[dashed]]) {
+    if (candidate === undefined) continue;
+    try {
+      return new TextDecoder(candidate).encoding;
+    } catch {
+      // Not a registered label — try the next spelling.
+    }
+  }
+  return null;
 }
 
-/** Return true if two charset names refer to the same encoding (case/alias-insensitive). */
+/** Return true unless both charset labels resolve to the same encoding. */
 function charsetsConflict(a: string, b: string): boolean {
-  const normalize = (s: string) =>
-    s.toLowerCase().replace(/_/g, "-").replace(/\s/g, "");
-  const na = normalize(a);
-  const nb = normalize(b);
-  if (na === nb) return false;
-  // Common alias pairs
-  const aliases: Record<string, string> = {
-    "latin1": "iso-8859-1",
-    "latin-1": "iso-8859-1",
-    "iso8859-1": "iso-8859-1",
-    "iso88591": "iso-8859-1",
-    "utf8": "utf-8",
-    "ascii": "us-ascii",
-    "usascii": "us-ascii",
-    "win1252": "windows-1252",
-    "cp1252": "windows-1252",
-  };
-  const resolve = (s: string) => aliases[s] ?? s;
-  return resolve(na) !== resolve(nb);
+  const encoding = resolveEncoding(a);
+  return encoding === null || encoding !== resolveEncoding(b);
 }
 
 // ---------------------------------------------------------------------------
@@ -173,6 +196,30 @@ function isHiddenByAttrs(attrs: Record<string, string>): boolean {
   return false;
 }
 
+/** True when an element renders the line breaks in its source text, by tag or by inline style. */
+function preservesLineBreaks(name: string, attrs: Record<string, string>): boolean {
+  return PREFORMATTED_TAGS.has(name) || /white-space(?:-collapse)?\s*:\s*(?:pre|break-spaces)/i.test(attrs["style"] ?? "");
+}
+
+/** True when an element's edges may be a visible boundary: any tag not known to be inline, or one styled out of the line. */
+function isBlock(name: string, attrs: Record<string, string>): boolean {
+  if (!INLINE_TAGS.has(name)) return true;
+  const display = /(?:^|;)\s*display\s*:\s*([a-z-]+)/i.exec(attrs["style"] ?? "");
+  return display !== null && display[1].toLowerCase() !== "inline";
+}
+
+/** What applies to text directly inside one open element. */
+interface OpenElement {
+  /** Inside <script>, <style>, <head> or a hidden element: no text is emitted. */
+  suppressed: boolean;
+  /** Inside an element whose source line breaks are visible to readers. */
+  preformatted: boolean;
+  /** Emits a block boundary at its edges. */
+  block: boolean;
+  /** A <head> that nothing has ended yet. */
+  openHead: boolean;
+}
+
 /**
  * Extract readable text from an HTML string using htmlparser2.
  * - Emits TEXT-NODE text only (never attribute values or comment text).
@@ -180,63 +227,72 @@ function isHiddenByAttrs(attrs: Record<string, string>): boolean {
  * - Inserts a block boundary (\n) around block-level elements.
  * - Unknown/custom elements default to block-separator behavior.
  * - Drops text inside elements with hidden/aria-hidden/display:none/visibility:hidden.
+ * - Collapses source whitespace inside text to one space, as a browser renders it, except where the
+ *   element preserves line breaks. A line wrap in the source is therefore not a block boundary, unless it
+ *   is all there is between two tags: CSS often sets such neighbours apart (a date and a title, menu items).
  * - htmlparser2 decodes HTML entities automatically in text nodes.
+ * - Stops at MAX_OPEN_ELEMENTS nested elements and returns the text read so far.
  */
 function extractTextFromHtml(html: string): string {
   const parts: string[] = [];
 
-  // skipDepth > 0: inside a subtree we suppress (script/style/head).
-  let skipDepth = 0;
-  // hiddenDepth > 0: inside a hidden subtree (hidden attr, aria-hidden, display:none, etc.).
-  let hiddenDepth = 0;
+  // One entry per open element, so whatever closes restores exactly the state its parent had.
+  const stack: OpenElement[] = [{ suppressed: false, preformatted: false, block: false, openHead: false }];
+  let afterTag = false;
+  // A line wrap seen straight after a tag. Whether it is a boundary depends on whether a tag comes next.
+  let pendingWrap = false;
+
+  const atTag = () => {
+    if (pendingWrap) parts.push("\n");
+    pendingWrap = false;
+    afterTag = true;
+  };
 
   const parser = new HtmlParser(
     {
       onopentag(name: string, attrs: Record<string, string>) {
-        // If already inside a skip subtree, extend it.
-        if (skipDepth > 0) {
-          skipDepth++;
+        if (stack.length > MAX_OPEN_ELEMENTS) {
+          parser.pause();
           return;
         }
-        if (SKIP_SUBTREES.has(name)) {
-          skipDepth++;
-          return;
+        atTag();
+        const parent = stack[stack.length - 1];
+        if (parent.openHead && !HEAD_CONTENT_TAGS.has(name)) {
+          // The head ended without a closing tag; what follows belongs to the element around it.
+          parent.openHead = false;
+          parent.suppressed = stack[stack.length - 2].suppressed;
         }
-
-        // Hidden subtree tracking.
-        if (hiddenDepth > 0) {
-          hiddenDepth++;
-          return;
-        }
-        if (isHiddenByAttrs(attrs)) {
-          hiddenDepth++;
-          return;
-        }
-
-        // Block-level (or unknown) → insert separator before.
-        if (!INLINE_TAGS.has(name)) {
-          parts.push("\n");
-        }
+        const element: OpenElement = {
+          suppressed: parent.suppressed || SKIP_SUBTREES.has(name) || isHiddenByAttrs(attrs),
+          preformatted: parent.preformatted || preservesLineBreaks(name, attrs),
+          block: isBlock(name, attrs),
+          openHead: name === "head" && !parent.suppressed,
+        };
+        stack.push(element);
+        if (element.block && !element.suppressed) parts.push("\n");
       },
 
       ontext(text: string) {
-        if (skipDepth > 0 || hiddenDepth > 0) return;
-        parts.push(text);
+        const { suppressed, preformatted } = stack[stack.length - 1];
+        if (suppressed) return;
+        if (preformatted) {
+          parts.push(text);
+          return;
+        }
+        if ((afterTag || pendingWrap) && /^[ \t\n\f\r]*$/.test(text) && /[\n\r]/.test(text)) {
+          pendingWrap = true;
+        } else {
+          if (pendingWrap) parts.push(" ");
+          pendingWrap = false;
+          parts.push(text.replace(/[ \t\n\f\r]+/g, " "));
+        }
+        afterTag = false;
       },
 
-      onclosetag(name: string) {
-        if (skipDepth > 0) {
-          skipDepth--;
-          return;
-        }
-        if (hiddenDepth > 0) {
-          hiddenDepth--;
-          return;
-        }
-        // Block-level (or unknown) → insert separator after.
-        if (!INLINE_TAGS.has(name)) {
-          parts.push("\n");
-        }
+      onclosetag() {
+        atTag();
+        const element = stack.pop() as OpenElement;
+        if (element.block && !element.suppressed) parts.push("\n");
       },
 
       // Never emit comment content — oncomment is intentionally absent.
@@ -267,7 +323,7 @@ function extractTextFromHtml(html: string): string {
  * Security hardening (in order):
  * 1. Scheme + SSRF guard via canonicalizeUrl — rejects before any network I/O.
  * 2. Request headers: Accept-Encoding: identity (prevents compression bombs); User-Agent.
- * 3. Redirects = error — any 3xx status rejected; non-2xx → http_error.
+ * 3. Redirects are never followed — any 3xx status rejected; non-2xx → http_error.
  * 4. Content-type allowlist: only text/html and text/plain proceed.
  * 5. Streaming decompressed-byte cap (DEFAULT_MAX_SOURCE_BYTES) — never trusts Content-Length.
  * 6. Real AbortController timeout (DEFAULT_FETCH_TIMEOUT_MS).
@@ -313,7 +369,7 @@ export async function fetchSourceText(
   // Detach before calling: `opts.fetchImpl(...)` would pass `opts` as the receiver, and workerd's
   // global fetch validates its receiver (TypeError: Illegal invocation). A bare call is receiver-neutral.
   const { fetchImpl } = opts;
-  let response: { status: number; headers: Headers; body: ReadableStream<Uint8Array> };
+  let response: Awaited<ReturnType<FetchImpl>>;
   try {
     response = await fetchImpl(url, {
       headers: {
@@ -321,6 +377,9 @@ export async function fetchSourceText(
         "Accept-Encoding": "identity",
       },
       signal: controller.signal,
+      // Surface a 3xx to the status check below instead of following it: the scheme, SSRF and
+      // circular-source checks only ever see the URL passed in. ("error" is not supported by workerd.)
+      redirect: "manual",
     });
   } catch (err) {
     clearTimeout(timeoutHandle);
@@ -343,7 +402,7 @@ export async function fetchSourceText(
   }
   if (status < 200 || status > 299) {
     clearTimeout(timeoutHandle);
-    return { ok: false, reason: "http_error" };
+    return { ok: false, reason: "http_error", status };
   }
 
   // -------------------------------------------------------------------------
@@ -361,10 +420,16 @@ export async function fetchSourceText(
   // -------------------------------------------------------------------------
   // Steps 5 + 6 — Streaming read with decompressed-byte cap + timeout abort
   // -------------------------------------------------------------------------
+  if (response.body === null) {
+    clearTimeout(timeoutHandle);
+    return { ok: false, reason: "empty_after_extraction" };
+  }
+
   const chunks: Uint8Array[] = [];
   let totalBytes = 0;
   let timedOut = false;
   let tooLarge = false;
+  let readFailed = false;
 
   const reader = response.body.getReader();
 
@@ -398,6 +463,8 @@ export async function fetchSourceText(
         // The abort promise rejected (timeout) or read() threw.
         if (controller.signal.aborted) {
           timedOut = true;
+        } else {
+          readFailed = true;
         }
         reader.cancel().catch(() => { /* ignore cancel errors */ });
         break;
@@ -428,6 +495,9 @@ export async function fetchSourceText(
 
   if (tooLarge) return { ok: false, reason: "too_large" };
   if (timedOut) return { ok: false, reason: "timeout" };
+  // The bytes read so far are a prefix of the page; reporting them as the page would record quotes
+  // from the missing part as absent.
+  if (readFailed) return { ok: false, reason: "network_error" };
 
   // -------------------------------------------------------------------------
   // Step 7 — Charset decode
@@ -465,9 +535,11 @@ export async function fetchSourceText(
   }
 
   // Decode with the resolved charset in fatal mode (malformed sequences → throw → decode_error).
+  const encoding = resolveEncoding(finalCharset);
+  if (encoding === null) return { ok: false, reason: "decode_error" };
   let decoded: string;
   try {
-    decoded = new TextDecoder(normalizeCharset(finalCharset), { fatal: true }).decode(raw);
+    decoded = new TextDecoder(encoding, { fatal: true }).decode(raw);
   } catch {
     return { ok: false, reason: "decode_error" };
   }

@@ -7,7 +7,8 @@ import type { ResearchOutcome } from "../research/pipeline";
 import type { ResearchPack } from "../db/research-packs";
 import { computeClaimKey, packExists, insertPackIfAbsent, insertPackStatement } from "../db/research-packs";
 import { seedUserIfAbsentStatement } from "../db/users";
-import { quotaEntryFor, utcDayKey } from "../quota/reconcile";
+import { clearResearchFailureStatement, recordResearchFailure, type FailedClaim } from "../db/research-failures";
+import { failureBudgetSpent, quotaEntryFor, utcDayKey } from "../quota/reconcile";
 import { countPacksForUserOnDay, countPacksGlobalOnDay } from "../db/quota-ledger";
 import { SINGLE_ADMIN_USER_ID } from "../auth/mode";
 import type { QuotaConfig } from "../quota/config";
@@ -77,8 +78,13 @@ export interface PackStore {
   countCommittedPacksOnDay(userId: string, utcDay: string): Promise<CommittedPackCounts>;
   /** Persists the pack, its write-once quota-ledger row (owned by `userId`), and the completion audit entry
    *  atomically (both-or-neither). The ledger row is the metered unit (one per pack); usage is observability
-   *  stats. Seeds `userId` in the same batch so the quota_ledger FK is always satisfiable (idempotent). */
-  commitTerminal(pack: ResearchPack, audit: AuditEntry, usage: PackUsage, userId: string): Promise<void>;
+   *  stats. Seeds `userId` in the same batch so the quota_ledger FK is always satisfiable (idempotent).
+   *  Removes run `runId` in the same batch: a run that stored its pack is not a failure. */
+  commitTerminal(pack: ResearchPack, audit: AuditEntry, usage: PackUsage, userId: string, runId: number): Promise<void>;
+  /** Counts one research run as a failure until commitTerminal removes it. Returns its id. */
+  recordRun(claim: FailedClaim, userId: string, utcDay: string): Promise<number>;
+  /** True once the user's or the day's failure budget is spent (see failureBudgetSpent). */
+  failureBudgetSpent(userId: string, utcDay: string, quotaConfig: QuotaConfig): Promise<boolean>;
 }
 
 /** Codes-only audit payload (G13). NEVER quotes/queries/URLs/claim text — ids, enums, counts only. */
@@ -127,8 +133,8 @@ export function makeResearchPackStore(db: SqlExecutor): PackStore {
       const global = await countPacksGlobalOnDay(db, utcDay);
       return { user, global };
     },
-    commitTerminal(pack: ResearchPack, audit: AuditEntry, usage: PackUsage, userId: string): Promise<void> {
-      // All four statements come from the SAME executor instance (CC-3) and commit atomically (CC §3.5):
+    commitTerminal(pack: ResearchPack, audit: AuditEntry, usage: PackUsage, userId: string, runId: number): Promise<void> {
+      // All five statements come from the SAME executor instance (CC-3) and commit atomically (CC §3.5):
       //  - ledgerOwnerSeed seeds the ledger row's owner (the enqueuer's userId, or the single-admin for
       //    cron/seed packs) so the quota_ledger FK is always satisfiable — ON CONFLICT DO NOTHING, so a
       //    real OAuth login's existing user row is never clobbered.
@@ -139,7 +145,14 @@ export function makeResearchPackStore(db: SqlExecutor): PackStore {
         insertPackStatement(db, pack),
         quotaEntryFor(db, { userId, pack, neurons: usage.neurons, braveQueryCount: usage.braveQueryCount }),
         appendStatement(db, audit),
+        clearResearchFailureStatement(db, runId),
       ]);
+    },
+    recordRun(claim: FailedClaim, userId: string, utcDay: string): Promise<number> {
+      return recordResearchFailure(db, claim, userId, utcDay);
+    },
+    failureBudgetSpent(userId: string, utcDay: string, quotaConfig: QuotaConfig): Promise<boolean> {
+      return failureBudgetSpent(db, userId, utcDay, quotaConfig);
     },
   };
 }
@@ -148,14 +161,45 @@ export function makeResearchPackStore(db: SqlExecutor): PackStore {
 // Message validation
 // ---------------------------------------------------------------------------
 
-function isValidMessage(msg: unknown): msg is ResearchMessage {
+export function isValidMessage(msg: unknown): msg is ResearchMessage {
   if (msg === null || typeof msg !== "object") return false;
   const m = msg as Record<string, unknown>;
-  if (typeof m.claimKey !== "string" || m.claimKey.length === 0) return false;
+  if (typeof m.claimKey !== "string" || !HEX64_PATTERN.test(m.claimKey)) return false;
   if (typeof m.pageId !== "number" || !Number.isFinite(m.pageId)) return false;
   if (typeof m.sourceRevisionId !== "number" || !Number.isFinite(m.sourceRevisionId)) return false;
   if (m.input === null || typeof m.input !== "object") return false;
+  const input = m.input as Record<string, unknown>;
+  return typeof input.claimText === "string" && input.claimText.trim().length > 0 &&
+    typeof input.sectionHeading === "string" && Number.isSafeInteger(input.year) &&
+    input.sourceRevisionId === m.sourceRevisionId &&
+    (input.articleTitle === undefined || typeof input.articleTitle === "string") &&
+    (input.surroundingText === undefined || typeof input.surroundingText === "string") &&
+    (m.userId === undefined || typeof m.userId === "string");
+}
+
+// ---------------------------------------------------------------------------
+// Daily cap
+// ---------------------------------------------------------------------------
+
+/**
+ * True when the owner's or the global daily cap is already reached, after recording a codes-only
+ * quota_exceeded audit. The caller then ACKs (no retry loop): a dropped claim writes no pack and no
+ * ledger row, so it can be researched again after the UTC day rolls over.
+ */
+async function dropIfOverCap(claimKey: string, userId: string, deps: ResearchConsumerDeps): Promise<boolean> {
+  const counts = await deps.packStore.countCommittedPacksOnDay(userId, utcDayKey(deps.now.toISOString()));
+  const userCapReached = counts.user >= deps.quotaConfig.perUserDailyCap;
+  if (!userCapReached && counts.global < deps.quotaConfig.globalDailyCap) return false;
+  await auditQuotaDrop(claimKey, userCapReached ? "user" : "global", deps);
   return true;
+}
+
+function auditQuotaDrop(claimKey: string, scope: "user" | "global" | "failures", deps: ResearchConsumerDeps): Promise<void> {
+  return deps.audit.append({
+    actor: "system",
+    eventType: "research.quota_exceeded",
+    payload: { claimKey, scope }, // codes only (G13): no claim text, no userId
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -168,7 +212,10 @@ function isValidMessage(msg: unknown): msg is ResearchMessage {
  * Flow:
  * 1. Validate the message shape — permanently-bad input is ACKed (not retried).
  * 2. Idempotency skip on full PK (claimKey, sourceRevisionId) — ACKed silently.
- * 3. Call researchClaim:
+ * 3. Daily-cap and failure-budget check before any metered call — at/over is audited and ACKed (the cap is
+ *    checked again at commit).
+ * 4. Count the run against the failure budget, then call researchClaim. The count goes in before any spending,
+ *    so a run that is cut off midway stays counted; only a stored pack takes it out again:
  *    - terminal (no_proposals | proposals_present): persists pack + completion audit atomically
  *      (both-or-neither via packStore.commitTerminal), ACK.
  *    - provider_unavailable: audit codes-only, THROW (retry).
@@ -198,7 +245,40 @@ export async function handleResearchMessage(
     return; // ACK silently — no provider call, no new audit
   }
 
-  // Step 3: Wrapped research + persistence.
+  // The ledger row's owner: the enqueuer's real userId, or the single-admin for cron/seed-originated packs.
+  const ledgerUserId = msg.userId ?? SINGLE_ADMIN_USER_ID;
+
+  // Step 3: Spend nothing on a claim whose pack could not be committed today.
+  if (await dropIfOverCap(msg.claimKey, ledgerUserId, deps)) return;
+  const utcDay = utcDayKey(deps.now.toISOString());
+  if (await deps.packStore.failureBudgetSpent(ledgerUserId, utcDay, deps.quotaConfig)) {
+    await auditQuotaDrop(msg.claimKey, "failures", deps);
+    return;
+  }
+
+  // Step 4: Count the run, then research and persist.
+  const runId = await deps.packStore.recordRun(
+    {
+      claimKey: msg.claimKey,
+      sourceRevisionId: msg.sourceRevisionId,
+      pageId: msg.pageId,
+      sectionHeading: msg.input.sectionHeading,
+      sentenceText: msg.input.claimText,
+      year: msg.input.year,
+    },
+    ledgerUserId,
+    utcDay,
+  );
+  await researchAndCommit(msg, ledgerUserId, runId, deps);
+}
+
+/** Runs the metered research for a validated message and commits its outcome. Throws when no pack was stored and a retry may help. */
+async function researchAndCommit(
+  msg: ResearchMessage,
+  ledgerUserId: string,
+  runId: number,
+  deps: ResearchConsumerDeps,
+): Promise<void> {
   let outcome: ResearchOutcome;
   try {
     outcome = await deps.researchClaim(msg.input);
@@ -260,25 +340,11 @@ export async function handleResearchMessage(
     braveQueryCount: outcome.usage?.braveQueryCount ?? 0,
   };
 
-  // The ledger row's owner: the enqueuer's real userId, or the single-admin for cron/seed-originated packs.
-  const ledgerUserId = msg.userId ?? SINGLE_ADMIN_USER_ID;
-
   // Count-at-commit cap (Fix 3): the metered unit is the pack insert. The producer pre-check is advisory
-  // (count-then-enqueue races); the SEQUENTIAL consumer (CC-16) is the only race-free enforcement point —
-  // counting committed packs here reflects every earlier commit today. At/over either cap → drop this
-  // claim: no pack, no ledger row, a codes-only quota_exceeded audit, then ACK (not a retry-loop). A
-  // dropped claim writes no pack, so it can be re-researched after the UTC day rolls over.
-  const day = utcDayKey(deps.now.toISOString());
-  const counts = await deps.packStore.countCommittedPacksOnDay(ledgerUserId, day);
-  if (counts.user >= deps.quotaConfig.perUserDailyCap || counts.global >= deps.quotaConfig.globalDailyCap) {
-    const scope: "user" | "global" = counts.user >= deps.quotaConfig.perUserDailyCap ? "user" : "global";
-    await deps.audit.append({
-      actor: "system",
-      eventType: "research.quota_exceeded",
-      payload: { claimKey: msg.claimKey, scope }, // codes only (G13): no claim text, no userId
-    });
-    return; // ACK — drop. No pack/ledger written; re-researchable after the day rolls over.
-  }
+  // (count-then-enqueue races) and the check before research can go stale while research runs; the
+  // SEQUENTIAL consumer (CC-16, max_concurrency 1) counting committed packs here reflects every earlier
+  // commit today, so this is the race-free enforcement point.
+  if (await dropIfOverCap(msg.claimKey, ledgerUserId, deps)) return;
 
   await deps.packStore.commitTerminal(
     pack,
@@ -289,6 +355,7 @@ export async function handleResearchMessage(
     },
     usage,
     ledgerUserId,
+    runId,
   );
   // return (ACK)
 }
@@ -317,11 +384,14 @@ export async function enqueueResearch(
 /** Maximum messages per Cloudflare Queue sendBatch call. */
 const MAX_BATCH_COUNT = 100;
 
-/** Maximum byte size per sendBatch call (256 KB). */
-const MAX_BATCH_BYTES = 256 * 1024;
+// Cloudflare Queues limits are decimal (1 KB = 1000 bytes) and include up to ~100 bytes of internal
+// metadata per message, so both bounds sit below the documented 256 KB and 128 KB.
+
+/** Maximum byte size per sendBatch call. */
+const MAX_BATCH_BYTES = 245_000;
 
 /** Threshold above which a single message is skipped rather than included in any batch. */
-const MAX_MESSAGE_BYTES = 128 * 1024;
+const MAX_MESSAGE_BYTES = 127_000;
 
 /**
  * Upper bound on the seed fan-out — the number of ResearchMessages a seeder
@@ -335,17 +405,32 @@ if (SEED_BATCH_LIMIT > MAX_BATCH_COUNT) {
   throw new Error("SEED_BATCH_LIMIT must be <= MAX_BATCH_COUNT");
 }
 
+/** How long a message is held before it is looked at again while the admin kill-switch is on. */
+export const KILL_SWITCH_HOLD_SECONDS = 15 * 60;
+
 /** 64-char lowercase hex pattern — matches real computeClaimKey output. */
 const HEX64_PATTERN = /^[0-9a-f]{64}$/;
 
+/** Encoded bytes for batch accounting, or null if the message cannot occupy a queue slot. */
+export function researchMessageBytes(msg: ResearchMessage): number | null {
+  const size = new TextEncoder().encode(JSON.stringify(msg)).byteLength;
+  if (size <= MAX_MESSAGE_BYTES) return size;
+
+  // Codes-only warn (G13): sanitize claimKey to 64-hex-or-"unknown"; never log message body/claimText.
+  const rawKey = msg.claimKey;
+  const safeKey = typeof rawKey === "string" && HEX64_PATTERN.test(rawKey) ? rawKey : "unknown";
+  console.warn("research.batch.message_skipped", { claimKey: safeKey, reason: "oversized_message_skipped" });
+  return null;
+}
+
 /**
  * Batch producer for seed fan-out — sends pre-built ResearchMessages to a Cloudflare Queue
- * via sendBatch, chunked to <=100 messages AND <=256 KB per chunk.
+ * via sendBatch, chunked to <=100 messages AND MAX_BATCH_BYTES per chunk.
  *
  * claimKey is already computed by the seed; it is passed through unchanged and never
  * recomputed from the input fields.
  *
- * A single message whose JSON size exceeds ~128 KB is skipped and logged (codes-only)
+ * A single message whose JSON size exceeds MAX_MESSAGE_BYTES is skipped and logged (codes-only)
  * rather than failing the entire batch. This ensures one pathological message never
  * blocks the rest of the seed fan-out.
  */
@@ -358,15 +443,8 @@ export async function enqueueResearchBatch(
   let currentBytes = 0;
 
   for (const msg of msgs) {
-    const size = JSON.stringify(msg).length;
-
-    if (size > MAX_MESSAGE_BYTES) {
-      // Codes-only warn (G13): sanitize claimKey to 64-hex-or-"unknown"; never log message body/claimText.
-      const rawKey = msg.claimKey;
-      const safeKey = typeof rawKey === "string" && HEX64_PATTERN.test(rawKey) ? rawKey : "unknown";
-      console.warn("research.batch.message_skipped", { claimKey: safeKey, reason: "oversized_message_skipped" });
-      continue;
-    }
+    const size = researchMessageBytes(msg);
+    if (size === null) continue;
 
     // Start a new chunk BEFORE adding when the current would exceed either limit.
     if (
@@ -388,5 +466,36 @@ export async function enqueueResearchBatch(
 
   for (const chunk of chunks) {
     await queue.sendBatch(chunk);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Producer: holdMessages
+// ---------------------------------------------------------------------------
+
+/** The slice of a delivered queue message holdMessages needs. */
+interface HoldableMessage {
+  readonly body: ResearchMessage;
+  ack(): void;
+  retry(options?: { delaySeconds?: number }): void;
+}
+
+/**
+ * Parks delivered messages while research is paused: each body is sent back to the queue with a delay and
+ * the delivered copy is ACKed. retry() alone would count against max_retries and move paused work to the
+ * dead-letter queue. If the delayed copy cannot be sent, the original is retried after the same delay
+ * rather than lost.
+ */
+export async function holdMessages(
+  queue: { send(message: ResearchMessage, options: { delaySeconds: number }): Promise<unknown> },
+  messages: readonly HoldableMessage[],
+): Promise<void> {
+  for (const m of messages) {
+    try {
+      await queue.send(m.body, { delaySeconds: KILL_SWITCH_HOLD_SECONDS });
+      m.ack();
+    } catch {
+      m.retry({ delaySeconds: KILL_SWITCH_HOLD_SECONDS });
+    }
   }
 }

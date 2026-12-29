@@ -2,8 +2,8 @@
 // ABOUTME: Inline in the Body Gray prose; no background highlight, no box (DESIGN.md §5 Stale Marker, the Two Lanes Rule).
 import { splitSentenceAroundMarker } from "@/worksheet/stale-marker";
 
-export function StaleSentence({ sentenceText, marker }: { sentenceText: string; marker: string }) {
-  const { before, staleSpan, after } = splitSentenceAroundMarker(sentenceText, marker);
+export function StaleSentence({ sentenceText, marker, year }: { sentenceText: string; marker: string; year: number }) {
+  const { before, staleSpan, after } = splitSentenceAroundMarker(sentenceText, marker, year);
   return (
     <span className="text-body-gray">
       {before}

@@ -51,4 +51,15 @@ describe("parseModelJson", () => {
   it("returns ok:false on whitespace-only string", () => {
     expect(parseModelJson("   \n  ", isStringArray)).toEqual({ ok: false });
   });
+  it("skips a bracketed aside before the JSON and uses the first span that validates", () => {
+    const isQueries = (v: unknown): v is { queries: string[] } =>
+      typeof v === "object" && v !== null && isStringArray((v as { queries?: unknown }).queries);
+    const json = '{"queries":["a"]}';
+    for (const aside of ["Based on [PAGE 0], here is the result: ", "See [0] and {this}: "]) {
+      expect(parseModelJson(aside + json, isQueries)).toEqual({ ok: true, value: { queries: ["a"] } });
+    }
+  });
+  it("does not accept a fragment of JSON that was cut off", () => {
+    expect(parseModelJson('{"queries":["a","b"],"more":[', isStringArray)).toEqual({ ok: false });
+  });
 });

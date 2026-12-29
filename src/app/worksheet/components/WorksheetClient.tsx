@@ -3,7 +3,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import {
   EMPTY_CITATION_DRAFT,
   chooseCitedSource,
@@ -33,18 +32,10 @@ export function WorksheetClient({ view, accessedDate }: WorksheetClientProps) {
   return (
     <div className="space-y-6">
       <section className="space-y-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h2 className="font-serif text-lg text-ink-white">Evidence</h2>
-          {/* G6/G7 reachability: the show-your-work view (selected + dropped candidates + the LLM query log). */}
-          <Link
-            href={`/articles/${view.claim.pageId}/transparency?claimKey=${view.claimKey}`}
-            className="font-mono text-xs text-iron-gall underline-offset-2 hover:underline"
-          >
-            How this was researched →
-          </Link>
-        </div>
-        {view.cards.map((card) => (
-          <div key={card.url}>
+        <h2 className="font-serif text-lg text-ink-white">Evidence</h2>
+        {/* Keyed by position: one page can supply two quotes, so a URL does not identify a card. */}
+        {view.cards.map((card, i) => (
+          <div key={i}>
             <EvidenceCard card={card} />
             <SourceOpenGate
               claimKey={view.claimKey}

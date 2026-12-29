@@ -50,7 +50,7 @@ export class ArticleNotFoundError extends Error {
   }
 }
 
-/** Wikimedia is temporarily unavailable (maxlag / 503). Retryable. Maps to HTTP 503. */
+/** Wikimedia is temporarily unavailable (maxlag, 429, a server error or a failed request). Retryable. Maps to HTTP 503. */
 export class WikimediaUnavailableError extends Error {
   constructor(message: string) {
     super(message);
@@ -64,6 +64,12 @@ export class WikimediaResponseError extends Error {
     super(message);
     this.name = "WikimediaResponseError";
   }
+}
+
+/** The typed error for a non-ok HTTP status: throttling (429) and server errors are retryable, the rest are not. */
+export function httpStatusError(source: string, status: number): WikimediaUnavailableError | WikimediaResponseError {
+  const message = `${source} returned HTTP ${status}`;
+  return status === 429 || status >= 500 ? new WikimediaUnavailableError(message) : new WikimediaResponseError(message);
 }
 
 /** Loosely-typed view of the Action API response we consume. */
@@ -163,7 +169,7 @@ export function toArticleMetadata(f: FetchedArticle): ArticleMetadata {
  * deterministic parser/detector, never to a model and never as instructions.
  *
  * @throws ArticleNotFoundError      the page is missing or the title is invalid
- * @throws WikimediaUnavailableError maxlag exceeded or the service returned 503
+ * @throws WikimediaUnavailableError maxlag exceeded, throttled (429), a server error, or the request itself failed
  * @throws WikimediaResponseError    the response was unparseable or unexpectedly shaped
  */
 export async function fetchArticle(title: string, options: FetchArticleOptions = {}): Promise<FetchedArticle> {
@@ -173,32 +179,33 @@ export async function fetchArticle(title: string, options: FetchArticleOptions =
   const fetchFn = options.fetchFn ?? (globalThis.fetch as unknown as FetchLike);
   const userAgent = options.userAgent ?? DEFAULT_USER_AGENT;
 
-  const res = await fetchFn(buildUrl(title), { headers: { "User-Agent": userAgent } });
+  let res: Awaited<ReturnType<FetchLike>>;
+  try {
+    res = await fetchFn(buildUrl(title), { headers: { "User-Agent": userAgent } });
+  } catch {
+    throw new WikimediaUnavailableError("The request to Wikimedia failed");
+  }
 
   let body: MwResponse;
   try {
     body = (await res.json()) as MwResponse;
-  } catch {
-    if (res.status === 503) {
-      throw new WikimediaUnavailableError("Wikimedia returned 503 with an unreadable body");
-    }
+  } catch (e) {
+    if (!res.ok) throw httpStatusError("Wikimedia, with an unreadable body,", res.status);
+    // Only a parse failure says something about the body; any other error means it did not arrive whole.
+    if (!(e instanceof SyntaxError)) throw new WikimediaUnavailableError("The connection to Wikimedia was lost");
     throw new WikimediaResponseError(`Wikimedia returned a non-JSON body (HTTP ${res.status})`);
   }
   // Captured at response-parse time (not by a downstream new Date()), so fetchedAt
   // describes the same moment as the snapshot it timestamps (spec §5 / R4-6).
   const fetchedAt = new Date().toISOString();
 
-  if (body.error) {
-    if (body.error.code === "maxlag") {
-      throw new WikimediaUnavailableError(`Wikimedia is lagging (maxlag): ${body.error.info ?? ""}`.trim());
-    }
-    throw new WikimediaResponseError(`Wikimedia API error: ${body.error.code ?? "unknown"}`);
+  if (body?.error?.code === "maxlag") {
+    throw new WikimediaUnavailableError(`Wikimedia is lagging (maxlag): ${body.error.info ?? ""}`.trim());
   }
 
-  if (!res.ok) {
-    if (res.status === 503) throw new WikimediaUnavailableError("Wikimedia returned 503");
-    throw new WikimediaResponseError(`Wikimedia returned HTTP ${res.status}`);
-  }
+  if (!res.ok) throw httpStatusError("Wikimedia", res.status);
+  if (!body || typeof body !== "object") throw new WikimediaResponseError("Invalid Wikimedia response");
+  if (body.error) throw new WikimediaResponseError(`Wikimedia API error: ${body.error.code ?? "unknown"}`);
 
   const page = body.query?.pages?.[0];
   if (!page) {

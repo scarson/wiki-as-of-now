@@ -1,20 +1,18 @@
 // ABOUTME: Integration test for loadWorksheetView — assembles the worksheet from real D1 rows.
 // ABOUTME: Real article + candidate + committed pack; asserts honesty state, verbatim cards, drift flag.
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { freshTestExecutor } from "../helpers/db";
 import type { SqlExecutor } from "../../src/db/client";
 import { insertPackStatement, computeClaimKey } from "../../src/db/research-packs";
+import { allowConsole } from "../setup/pristine";
+import {
+  VERIFIED_CARD,
+  advanceArticleRevision,
+  seedArticleAndCandidate,
+  seedPack,
+  seedUnreadablePack,
+} from "../helpers/worksheet-fixture";
 import { loadWorksheetView } from "../../src/worksheet/load-worksheet-view";
-
-async function seedArticleAndCandidate(db: SqlExecutor) {
-  await db.prepare("INSERT INTO articles (page_id, title, revision_id, fetched_at) VALUES (?,?,?,?)")
-    .bind(42, "Example Program", 100, "2026-06-13T00:00:00.000Z").run();
-  await db.prepare(
-    "INSERT INTO stale_candidates (page_id, section_heading, sentence_text, year, marker, score, explanation, detector_version, source_revision_id) VALUES (?,?,?,?,?,?,?,?,?)",
-  ).bind(42, "Development", "It is expected to deliver in 2020.", 2020, "expected to", 1.0, "Forward claim anchored to 2020.", "1.0.0", 100).run();
-  const row = await db.prepare("SELECT id FROM stale_candidates WHERE page_id = 42").all<{ id: number }>();
-  return row[0].id;
-}
 
 describe("loadWorksheetView", () => {
   let db: SqlExecutor;
@@ -66,16 +64,74 @@ describe("loadWorksheetView", () => {
     expect(view.cards).toEqual([]); // a drifted pack is NOT surfaced as current (Phase 2 returns revision_drift)
   });
 
-  it("returns provider_unavailable honesty when no pack was ever committed (same revision)", async () => {
+  it("reports a missing result when no pack was ever committed (same revision)", async () => {
     const candidateId = await seedArticleAndCandidate(db);
     const view = await loadWorksheetView(db, candidateId);
     if (view === null) throw new Error("expected a view");
-    expect(view.honesty.kind).toBe("provider_unavailable");
+    expect(view.honesty.kind).toBe("no_research_result");
     expect(view.cards).toEqual([]);
   });
 
   it("returns null for an unknown candidate id (no existence oracle, no throw)", async () => {
     const view = await loadWorksheetView(db, 999999);
     expect(view).toBeNull();
+  });
+});
+
+describe("loadWorksheetView researchRecordAvailable", () => {
+  let db: SqlExecutor;
+  let candidateId: number;
+  beforeEach(async () => {
+    db = freshTestExecutor();
+    candidateId = await seedArticleAndCandidate(db);
+  });
+
+  async function loadView() {
+    const view = await loadWorksheetView(db, candidateId);
+    if (view === null) throw new Error("expected a view");
+    return view;
+  }
+
+  it("is true for a pack where nothing was proposed", async () => {
+    await seedPack(db, { status: "no_proposals" });
+    const view = await loadView();
+    expect(view.honesty.kind).toBe("likely_stale_no_strong_source");
+    expect(view.researchRecordAvailable).toBe(true);
+  });
+
+  it("is true for a pack where every proposed source was dropped", async () => {
+    await seedPack(db, {
+      status: "proposals_present",
+      dispositions: [{ url: "https://example.org/dropped", reason: "quote_not_found" }],
+    });
+    const view = await loadView();
+    expect(view.honesty.kind).toBe("likely_stale_no_strong_source");
+    expect(view.researchRecordAvailable).toBe(true);
+  });
+
+  it("is true for a pack with a surviving card", async () => {
+    await seedPack(db, { status: "proposals_present", cards: [VERIFIED_CARD] });
+    expect((await loadView()).researchRecordAvailable).toBe(true);
+  });
+
+  it("is false when the claim was never researched", async () => {
+    expect((await loadView()).researchRecordAvailable).toBe(false);
+  });
+
+  it("is false when the pack is unreadable", async () => {
+    allowConsole();
+    await seedUnreadablePack(db);
+    const view = await loadView();
+    expect(view.honesty.kind).toBe("provider_unavailable");
+    expect(view.researchRecordAvailable).toBe(false);
+    expect(vi.mocked(console.error).mock.calls).toEqual([
+      [expect.stringContaining("unreadable row"), expect.objectContaining({ source_revision_id: 100 })],
+    ]);
+  });
+
+  it("is false when the article moved past the researched revision", async () => {
+    await seedPack(db, { status: "proposals_present", cards: [VERIFIED_CARD] });
+    await advanceArticleRevision(db);
+    expect((await loadView()).researchRecordAvailable).toBe(false);
   });
 });

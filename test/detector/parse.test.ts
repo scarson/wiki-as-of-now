@@ -2,6 +2,7 @@
 // ABOUTME: Verifies section splitting by heading and sentence tokenization within sections.
 import { describe, it, expect } from "vitest";
 import { parseArticle } from "../../src/detector/parse";
+import { expectLinearGrowth } from "../helpers/growth";
 
 describe("parseArticle", () => {
   it("splits sections by heading and sentences within them", () => {
@@ -36,6 +37,33 @@ describe("parseArticle", () => {
     const a = parseArticle({ title: "Sea-based X-band radar", revisionId: 42, wikitext: "Lead." });
     expect(a.title).toBe("Sea-based X-band radar");
     expect(a.revisionId).toBe(42);
+  });
+
+  describe("text a reader cannot see", () => {
+    const text = (wikitext: string) =>
+      parseArticle({ title: "T", revisionId: 1, wikitext }).sections.flatMap(s => s.sentences.map(u => u.text)).join(" ");
+
+    it("drops everything after an unclosed comment, as MediaWiki does", () => {
+      expect(text("Visible one. <!-- Hidden two. Hidden three.")).toBe("Visible one.");
+    });
+    it("drops a closed comment of any length", () => {
+      expect(text(`Visible one. <!-- ${"Hidden words. ".repeat(400)} --> Visible two.`)).toBe("Visible one. Visible two.");
+    });
+    it("keeps the article after a literal comment opener inside <nowiki>", () => {
+      expect(text("Write <nowiki><!--</nowiki> to open one. It will ship in 2017.")).toContain("It will ship in 2017.");
+    });
+  });
+
+  describe("time grows linearly on adversarial input", () => {
+    const parse = (wikitext: string) => void parseArticle({ title: "T", revisionId: 1, wikitext });
+    it.each<[string, (n: number) => string, number]>([
+      ["unclosed <!--", n => "<!--".repeat(n / 4), 10_000],
+      ["<!-- repeated inside one long comment", n => "<!--".repeat(n / 4) + "-->", 10_000],
+      ["{{ + whitespace run", n => "{{" + " ".repeat(n) + "x", 10_000],
+      ["whitespace run inside a sentence", n => "The" + " ".repeat(n) + "end.", 10_000],
+    ])("%s", (_name, makeInput, n) => {
+      expectLinearGrowth(parse, makeInput, n);
+    }, 120_000);
   });
 });
 

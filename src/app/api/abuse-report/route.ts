@@ -4,6 +4,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { d1Executor } from "@/db/client";
 import { recordAbuseReport } from "@/abuse/report";
 import { aboutContent } from "@/about/compliance-content";
+import { crossOriginRefusal } from "@/auth/origin-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -12,9 +13,11 @@ function json(body: unknown, status: number): Response {
 }
 
 export async function POST(request: Request): Promise<Response> {
+  const refusal = crossOriginRefusal(request); // audit rows are permanent — see origin-guard
+  if (refusal) return refusal;
   let body: { category?: string; claimKey?: string };
   try {
-    body = (await request.json()) as { category?: string; claimKey?: string };
+    body = ((await request.json()) ?? {}) as { category?: string; claimKey?: string };
   } catch {
     return json({ error: "Body must be JSON" }, 400);
   }

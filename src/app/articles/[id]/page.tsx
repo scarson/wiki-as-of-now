@@ -1,5 +1,6 @@
 // ABOUTME: Article view (server component) — renders a page's persisted stale candidates with the rust stale marker.
 // ABOUTME: Eligibility badge + deterministic explanation per candidate; each candidate links to its research worksheet.
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
@@ -12,6 +13,13 @@ import { StaleSentence } from "@/app/worksheet/components/StaleSentence";
 import { wikipediaArticleUrl, wikipediaSectionUrl } from "@/wikipedia/article-url";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const pageId = Number((await params).id);
+  if (!Number.isInteger(pageId) || pageId <= 0) return { title: "Page not found" };
+  const article = await getArticleByPageId(d1Executor(getCloudflareContext().env.DB), pageId);
+  return article === null ? { title: "Page not found" } : { title: article.title };
+}
 
 export default async function ArticlePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -71,7 +79,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ id: st
                 href={`/worksheet/${c.id}`}
                 className="block text-[0.95rem] leading-relaxed text-iron-gall underline-offset-2 hover:underline"
               >
-                <StaleSentence sentenceText={c.sentenceText} marker={c.marker} />
+                <StaleSentence sentenceText={c.sentenceText} marker={c.marker} year={c.year} />
               </Link>
               <p className="mt-2 text-sm text-dust-gray">{c.explanation}</p>
               <div className="mt-3 flex flex-wrap gap-2 font-mono text-xs">

@@ -2,10 +2,12 @@
 // ABOUTME: Positive allowlist (include iff identity + easy_win + revision match); persisted verdict is never the authority.
 import type { SqlExecutor } from "../db/client";
 import { getCandidatesByPageId, type PersistedCandidate } from "../db/articles";
-import { selectEasyWinPageIds, upsertVerdict, deleteVerdict } from "../db/eligibility-verdicts";
+import { selectLanePageIds, upsertVerdict, deleteVerdict } from "../db/eligibility-verdicts";
 import { makeAuditLog } from "../db/audit-log";
 import { fetchArticle, toArticleMetadata, type FetchLike, ArticleNotFoundError, WikimediaUnavailableError, WikimediaResponseError } from "./wikimedia";
 import { evaluateEligibility, GATE_VERSION } from "../safelane/eligibility";
+import { DETECTOR_VERSION } from "../detector/detect";
+import { persistFetchedArticle } from "./lookup";
 
 export const DEFAULT_MAX_PAGES = 25;            // G14 fan-out cap (named, tunable); pagination deferred
 export const DEFAULT_FETCH_TIMEOUT_MS = 10_000; // per-page re-fetch wall-clock bound; a hung fetch can't stall the lane
@@ -21,7 +23,7 @@ async function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | { timedOut
   try { return await Promise.race([p, timeout]); } finally { clearTimeout(timer!); }
 }
 
-type Outcome = "surfaced" | "demoted" | "revision_drift" | "article_gone" | "fetch_unavailable";
+type Outcome = "surfaced" | "demoted" | "revision_drift" | "article_gone" | "fetch_unavailable" | "no_candidates";
 export interface EasyWinItem { pageId: number; title: string; revisionId: number; candidates: PersistedCandidate[]; }
 export interface EasyWinLaneResult {
   items: EasyWinItem[];
@@ -74,15 +76,26 @@ async function revalidate(db: SqlExecutor, pageId: number, storedRev: StoredArti
   }
 
   // Identity assertion (fail-closed): a rename/redirect rebound the title to a DIFFERENT page → never surface.
+  // The stored title no longer leads to this page, so prune its verdict as for a gone page: Stage-1 stops
+  // re-selecting it, and the enqueue gate reads "no_verdict" → human_only.
   if (fetched.pageId !== pageId) {
+    await deleteVerdict(db, pageId, storedRev.revisionId, GATE_VERSION);
     await audit("human_only", ["identity_mismatch"], fetched.revisionId, "demoted");
     return { outcome: "demoted" };
   }
 
   const decision = evaluateEligibility(toArticleMetadata(fetched), now, GATE_VERSION);
 
-  const candidates = await getCandidatesByPageId(db, pageId);
-  const drifted = fetched.revisionId !== storedRev.revisionId;
+  let candidates = await getCandidatesByPageId(db, pageId);
+  let drifted = fetched.revisionId !== storedRev.revisionId;
+  // A gate approval must not make superseded detections eligible for paid research.
+  const refresh = !drifted && decision.eligibility === "easy_win" &&
+    candidates.some(c => c.detectorVersion !== DETECTOR_VERSION);
+  if (refresh) {
+    const capture = await persistFetchedArticle(db, fetched, { now, asOfYear: now.getUTCFullYear() });
+    candidates = capture.candidates;
+    drifted = capture.revisionId !== fetched.revisionId;
+  }
   const revisionMatches =
     !drifted &&
     candidates.every(c => c.sourceRevisionId === fetched.revisionId); // defense-in-depth: Phase-3 shared-liveRev makes these equal; assert, don't assume
@@ -90,7 +103,8 @@ async function revalidate(db: SqlExecutor, pageId: number, storedRev: StoredArti
   // Reconcile the persisted verdict with what the live article now shows so Stage-1 self-heals next read
   // (the verdict is a pre-filter, never the surfacing authority):
   //  - same revision → overwrite the stored verdict with the re-run result. A fresh easy_win→human_only
-  //    demotion drops the page out of Stage-1; an unchanged easy_win stays selectable for the surfaced path.
+  //    demotion drops the page out of Stage-1 (one that is only metadata_unavailable is still re-checked);
+  //    an unchanged easy_win stays selectable for the surfaced path.
   //  - drift (the live revision moved past the stored one) → the stored-revision verdict and its candidates
   //    are stale, so prune that verdict (R3-F8 self-heal) and record NONE at the live revision: no candidates
   //    exist for it yet and the lane never reprocesses (that is Phase-3). This applies whether the re-run is
@@ -98,13 +112,17 @@ async function revalidate(db: SqlExecutor, pageId: number, storedRev: StoredArti
   //    revision would be re-selected and re-fetched on every read, eating the maxPages cap.
   if (drifted) {
     await deleteVerdict(db, pageId, storedRev.revisionId, GATE_VERSION);
-  } else {
+  } else if (!refresh) {
     await upsertVerdict(db, { pageId, revisionId: fetched.revisionId, gateVersion: GATE_VERSION,
       eligibility: decision.eligibility, reasons: decision.reasons, evaluatedAt: now.toISOString() });
   }
 
   // POSITIVE ALLOWLIST — the ONLY include path.
   if (decision.eligibility === "easy_win" && fetched.pageId === pageId && revisionMatches) {
+    if (candidates.length === 0) {
+      await audit(decision.eligibility, decision.reasons, fetched.revisionId, "no_candidates");
+      return { outcome: "no_candidates" };
+    }
     await audit(decision.eligibility, decision.reasons, fetched.revisionId, "surfaced");
     return { outcome: "surfaced", item: { pageId, title: fetched.title, revisionId: fetched.revisionId, candidates } };
   }
@@ -124,7 +142,8 @@ async function revalidate(db: SqlExecutor, pageId: number, storedRev: StoredArti
 export async function getEasyWinLane(db: SqlExecutor, options: EasyWinLaneOptions = {}): Promise<EasyWinLaneResult> {
   const now = options.now ?? new Date();
   const maxPages = options.maxPages ?? DEFAULT_MAX_PAGES;
-  const all = await selectEasyWinPageIds(db, GATE_VERSION);
+  // Indeterminate pages go last: they only use slots that confirmed easy-win pages leave free.
+  const all = await selectLanePageIds(db, GATE_VERSION);
   const pageIds = all.slice(0, maxPages);
   const deferred = all.length - pageIds.length;
 

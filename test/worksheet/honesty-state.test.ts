@@ -60,9 +60,9 @@ describe("deriveHonestyState", () => {
     expect(deriveHonestyState(read, 100, 137).kind).toBe("article_changed_since_detection");
   });
 
-  it("returns 'provider_unavailable' when not_found AND the revision is unchanged", () => {
+  it("reports a missing result when not_found and the revision is unchanged", () => {
     const read: ResearchPackRead = { state: "not_found" };
-    expect(deriveHonestyState(read, 100, 100).kind).toBe("provider_unavailable");
+    expect(deriveHonestyState(read, 100, 100).kind).toBe("no_research_result");
   });
 
   it("treats pack_unreadable as provider_unavailable (defensive read failed; never throws to UI)", () => {
@@ -92,8 +92,8 @@ describe("honestyFromSurfaced (the SurfacedPack mapping loadWorksheetView uses)"
     expect(s.kind).toBe("article_changed_since_detection");
     expect(s.revisionDrift).toBe(true);
   });
-  it("maps not_found and unreadable → provider_unavailable", () => {
-    expect(honestyFromSurfaced({ state: "not_found" }).kind).toBe("provider_unavailable");
+  it("distinguishes a missing result from an unreadable pack", () => {
+    expect(honestyFromSurfaced({ state: "not_found" }).kind).toBe("no_research_result");
     expect(honestyFromSurfaced({ state: "unreadable" }).kind).toBe("provider_unavailable");
   });
 });

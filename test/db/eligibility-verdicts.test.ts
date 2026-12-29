@@ -5,6 +5,7 @@ import {
   upsertVerdict,
   deleteVerdict,
   selectEasyWinPageIds,
+  selectIndeterminatePageIds,
 } from "../../src/db/eligibility-verdicts";
 import { upsertArticle, insertCandidates } from "../../src/db/articles";
 import { freshTestExecutor } from "../helpers/db";
@@ -177,5 +178,26 @@ describe("selectEasyWinPageIds", () => {
     }
     const result = await selectEasyWinPageIds(exec, "v1");
     expect(result).toEqual([10, 20, 30]);
+  });
+});
+
+describe("selectIndeterminatePageIds", () => {
+  it("returns only pages whose sole recorded reason is unavailable metadata, at the current revision + gate version, with ≥1 candidate", async () => {
+    const exec = freshTestExecutor();
+    const seed = async (pageId: number, over: Partial<VerdictRecord>, candidates = [candidate()]) => {
+      await upsertArticle(exec, article(pageId, 100));
+      await upsertVerdict(exec, verdict({ pageId, revisionId: 100, gateVersion: "v1", eligibility: "human_only", ...over }));
+      await insertCandidates(exec, pageId, 100, candidates);
+    };
+    const reasons = ["metadata_unavailable"];
+    await seed(30, { reasons });
+    await seed(10, { reasons });
+    await seed(1, { reasons: ["metadata_unavailable", "non_mainspace"] });
+    await seed(2, { reasons: ["blp_category"] });
+    await seed(3, { eligibility: "easy_win", reasons: [] });
+    await seed(4, { reasons, revisionId: 99 });
+    await seed(5, { reasons, gateVersion: "v2" });
+    await seed(6, { reasons }, []);
+    expect(await selectIndeterminatePageIds(exec, "v1")).toEqual([10, 30]);
   });
 });
