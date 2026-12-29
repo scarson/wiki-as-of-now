@@ -118,4 +118,8 @@ Written 2026-12-29, before any change made in answer to the second check and bef
 
 One known limit: the detector knows how agencies wrote in 2017 and later, and much of that text also stood in 2013. The passages in the test, though, had all been removed by 2017.
 
+**Frozen on 2026-12-29 at commit `662c8e5`**, before any rule, removal or listing in this check was read. Practice before the freeze: the 2001 to 2009 removals went from 16 to 22 of 54 visible (25 as of the day before each rule), partly by reading them. Listings added since the second check scored 140 of 160, then 65 of 71 after fixes, and the faults found were fixed again. They are a small part of the list.
+
+**What we expect, written down in advance.** A miss on the catch rate. In a blind pilot, reviewers applying the rubric to the removals from both practice windows, mixed with 470 ordinary passages, flagged 43 of 107. Reviewers and list together reached 49 of 107 (46%), and only 16 of the 53 from after 2021. Much of what agencies remove as obsolete is a start date, a group fixed long ago, or a program whose end the text does not state. The rubric calls those live. So a strict list probably cannot reach half, whoever or whatever does the reading.
+
 Both earlier results stay on record whatever this one shows.
