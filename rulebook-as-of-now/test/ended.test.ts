@@ -45,6 +45,7 @@ describe("mentions that do not rely on it", () => {
 		"(4) The Director of the Office of Thrift Supervision;",
 		"The payment may not exceed the AFDC payment standard in effect as of July 16, 1996.",
 		"The Interstate Commerce Commission was abolished and its functions must be read as those of the Board.",
+		"Those parties shall be deemed to have waived confidentiality within the meaning of § 181.121 for NAFTA transactions or within the meaning of § 182.2 for USMCA transactions.",
 		"The program shall follow the BICC manual.",
 		"Each State shall keep the records of AFDC payments made prior to July 1997.",
 		"Each notice shall adhere to the principle set forth in § 181.121 for NAFTA transactions or § 182.2 for USMCA transactions.",

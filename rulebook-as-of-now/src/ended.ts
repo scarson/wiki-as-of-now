@@ -28,7 +28,7 @@ const AMENDS_ANOTHER = /\bas amended by (?:the )?$/i;
 /** The list goes on to other bodies or programs, so the sentence works without this one. */
 const AMONG_OTHERS = /^,?\s+(?:and|or)\s+(?:\w+ )?(?:any )?other\b/i;
 /** The same, where the other item is a rule, a preposition phrase or a proper name: "for NAFTA transactions or § 182.2 for USMCA". */
-const NEXT_IN_LIST = /^(?:,? title [IVX]+)?(?:,? \w+)?(?:,?\s+(?:and|or)\s+(?:§|with\b|potential\b|other\b)|,\s+the\s+[A-Z])/;
+const NEXT_IN_LIST = /^(?:,? title [IVX]+)?(?:,? \w+)?(?:,?\s+(?:and|or)\s+(?:§|with\b|within\b|under\b|potential\b|other\b)|,\s+the\s+[A-Z])/;
 /** "… and any JTPA assessment" */
 const LAST_IN_LIST = /\b(?:and|or)\s+any\s+$/;
 /** What was built or bought with the money stays bound after the program ends. */

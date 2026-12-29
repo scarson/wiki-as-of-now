@@ -32,6 +32,17 @@ export interface LocatedFinding {
 	proofUrl?: string;
 }
 
+/** Somewhere in the section the same number is cited "as contained in" an older edition, so every mention means that edition. */
+export function citesOldEdition(s: Pick<Section, "passages">, number: string): boolean {
+	const bare = number.replace(/(?:\([^()]*\))+$/, "");
+	return s.passages.some((p) => {
+		for (let at = p.text.indexOf(bare); at >= 0; at = p.text.indexOf(bare, at + 1)) {
+			if (/^(?:\([^()\s]{1,5}\))*,?\s+\(?(?:as (?:contained|published|in effect)|revised as of)\b/.test(p.text.slice(at + bare.length))) return true;
+		}
+		return false;
+	});
+}
+
 export function scanSection(s: Section, asOf: string, index: RulebookIndex | null, ended?: (text: string, asOf: string) => EndedFinding[]): LocatedFinding[] {
 	const out: LocatedFinding[] = [];
 	const history = s.history || s.partSource;
@@ -50,6 +61,7 @@ export function scanSection(s: Section, asOf: string, index: RulebookIndex | nul
 		}
 		if (!index || p.example) continue;
 		for (const r of findDeadReferences(p.text, s, index)) {
+			if (r.section && citesOldEdition(s, r.text)) continue;
 			out.push({
 				...place, kind: "reference", date: "", trigger: r.text, target: r.target, targetState: r.state, quote: p.text,
 				why: r.range ? `The passage points to the run of sections ${r.text}, and none of them is in the current CFR.` : r.state === "reserved"

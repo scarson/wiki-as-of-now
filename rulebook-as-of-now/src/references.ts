@@ -75,11 +75,11 @@ const FOREIGN_AFTER = /^\s*(?:\([^)]*\)\s*)*,?\s*of\s+(?!this\b|the? ?(?:part|ch
 /** The sentence uses the number to name a past choice, a source or itself. */
 const NAMES_ITSELF_OR_PAST = /\b(?:elections? (?:made )?under|filed under|is applying|which implements|provisions? of this|and not(?: under)?)\s+$/i;
 /** Names a rule only to put it aside: the sentence works whether or not that rule is still there. */
-const PUT_ASIDE = /\b(?:in lieu of|instead of|rather than|without regard to|notwithstanding)\b[^.;:]{0,70}$/i;
+const PUT_ASIDE = /\b(?:in lieu of|instead of|rather than|without regard to|notwithstanding|neither|nor)\b[^.;:]{0,70}$/i;
 /** "(or § 1.2T, as applicable)": the older text is offered beside the current one. */
-const WHERE_IT_FITS = /^[^.;]{0,40}?\bas (?:applicable|appropriate)\b/;
+const WHERE_IT_FITS = /^[^.;]{0,40}?\bas (?:applicable|appropriate)\b|^[^.;,]{0,30}?\bor (?:any |its |the )?(?:successor|subsequent)\b/;
 /** The paragraph sends the reader to a dated edition. */
-const OLD_EDITION = /\bas contained in \d+ CFR\b[^.;]{0,40}\brevised as of\b/;
+const OLD_EDITION = /\bas it appeared in the [^.;]{0,30}\bedition\b|\bas contained in \d+ CFR\b[^.;]{0,40}\brevised as of\b/;
 /** The environmental-review rules in title 40 are often cited by bare number from other titles. */
 const NEPA = /\bNEPA\b|\bCouncil on Environmental Quality\b/;
 
@@ -156,7 +156,7 @@ export function findDeadReferences(text: string, here: { title: number; part: st
 	const out: DeadReference[] = [];
 	if (EXAMPLE_PASSAGE.test(text) || OLD_EDITION.test(text)) return out;
 	/** Named elsewhere in the paragraph as an older text: "§ 1.2T as contained in TD 9564". */
-	const olderText = new Set([...text.matchAll(new RegExp(`(${SECTION_NUMBER})\\s*,?\\s+(?:as (?:contained|published|in effect)|\\(revised as of)`, "g"))].map((m) => m[1].replace(/(?:\([^()]*\))+$/, "")));
+	const olderText = new Set([...text.matchAll(new RegExp(`(${SECTION_NUMBER})\\s*,?\\s+\\(?(?:as (?:contained|published|in effect)|revised as of)`, "g"))].map((m) => m[1].replace(/(?:\([^()]*\))+$/, "")));
 	const reprint = (ref: DeadReference) => here.type === "APPENDIX" && ref.title === here.title && ref.part === here.part;
 	const add = (ref: DeadReference) => { if (!reprint(ref) && !olderText.has(ref.text.replace(/(?:\([^()]*\))+$/, "")) && !out.some((o) => o.target === ref.target)) out.push(ref); };
 	const sentences = splitSentences(text);

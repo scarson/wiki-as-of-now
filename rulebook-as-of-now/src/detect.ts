@@ -154,7 +154,7 @@ const SELF_LAPSES = /\b(?:this|these)\s+(?:\w+\s+)?(?:section|paragraph|subpart|
 const SINGLE_ACT = "(?:submit(?:ted)?|filed?|dispose of|report|publish|notify|register|elect|evaluate|amend|correct|certify|adopt|revoke|contact|terminate|review|prepare|complete|designate|determine|conduct|apply for|request|send|mail|issue|enroll|propose|(?:provide|deliver|give) [^;]{0,60}?\\b(?:notice|notification|documentation|report|plan|statement|list|copy|copies|certification))";
 /** "By D, Ohio shall amend …", "Within 60 days of D, each agency shall publish …" */
 const DEADLINE_FIRST = /^(?:by|no later than|not later than|on or before|within \d+ (?:calendar |business |working )?days (?:of|after))\s+$/i;
-const THEN_ACT = new RegExp(`^,?\\s+(?!(?:and|or)\\b)[^;]{0,170}?\\b(?:must|shall|will|should)\\s+(?:\\w+ly\\s+)?${SINGLE_ACT}\\b`, "i");
+const THEN_ACT = new RegExp(`^,?\\s+(?!(?:and|or|for each)\\b)[^;]{0,170}?\\b(?:must|shall|will|should)\\s+(?:\\w+ly\\s+)?${SINGLE_ACT}\\b`, "i");
 /** "must provide initial notice within 60 calendar days after D" */
 const WITHIN_DAYS = /\b(?:within|no later than|not later than) (\d+|one|two|three|six) (?:calendar |business |working )?(day|month|year)s? (?:of|after|from|following)\s+$/i;
 const NUMBER_WORDS: Record<string, number> = { one: 1, two: 2, three: 3, six: 6 };
@@ -257,7 +257,10 @@ function classifyConfined(body: string, d: DateMention, all: DateMention[], befo
 	}
 	if (LEADS_ELSEWHERE.test(after.slice(0, 120)) || LEADS_ELSEWHERE.test(before) || INGREDIENT.test(after.slice(0, 160))) return null;
 	const opens = OPENS_CONFINED.exec(before);
-	if (opens && inPassingTime(opens[1]) && rulesAfter(after)) return "window";
+	// "For taxable years beginning before D1, and for taxable years … before D2": the second span ends it.
+	const goesOn = /^,?\s+and for\b/.test(after) && all.some((o) => o.startOffset > d.startOffset);
+	const tellsStory = /\b(?:circumstance|event) that\b|,\s+(?:the|an?|each)\s+(?:\w+\s+){1,3}$/.test(opens?.[1] ?? "") || /,\s+(?:the|an?|each) (?:\w+ ){1,3}\w+ed\b/.test(opens?.[1] ?? "");
+	if (opens && !goesOn && !tellsStory && inPassingTime(opens[1]) && rulesAfter(after)) return "window";
 	if (closesConfinedSpan(body, d, all) && !EXCEPTION.test(before) && (rulesAfter(after) || /\b(?:must|shall|may|will),\s+(?:from|between)\s[^;]*$/i.test(before) || (closes(after) && /\b(?:must|shall|may|will|appl(?:y|ies)|(?:is|are) (?:not )?(?:applied|available|limited|subject))\b/.test(before) && !/\b(?:had|show\w*|evidence)\b/.test(before)))) return "window";
 	if (YEARS_BEFORE.test(before) && !LASTING.test(before) && /^,?\s+(?:must|shall|may|will|is|are)\b/.test(after)) return "window";
 	if (/year$/.test(d.kind) && !all.some((o) => o.kind === "day") && OPENS_YEAR.test(before) && /^,/.test(after) && (rulesAfter(after) || /^,[^;.]{0,60}\bremains\b/.test(after))) return "period";
@@ -266,7 +269,7 @@ function classifyConfined(body: string, d: DateMention, all: DateMention[], befo
 	if (d.kind === "day" && /\b(?:must|shall) be (?:filed|submitted|received|postmarked)\b[^;]{0,60}\bon\s+$/i.test(before) && closes(after)) return "deadline";
 	if (new RegExp(`^${LEAD_IN}(?:until|through)\\s+$`, "i").test(before) && rulesAfter(after)) return "window";
 	if (EXCEPTION.test(before)) return null;
-	if (/\b(?:no|not) later than\s+$/i.test(before) && ((DEADLINE.test(before) && !KEEPS_PROVIDING.test(before)) || /\bmay be (?:submitted|filed|made)\b[^;]{0,90}$/i.test(before))) return "deadline";
+	if (/\b(?:no|not) later than\s+$/i.test(before) && ((DEADLINE.test(before) && !KEEPS_PROVIDING.test(before) && !/\bmust have been\b/.test(before)) || /\bmay be (?:submitted|filed|made)\b[^;]{0,90}$/i.test(before))) return "deadline";
 	if ((BY_SENDING.test(before) && /\b(?:must|shall|may|should)\b/.test(before) && !/\b(?:beginning|ending|made|issued|filed|paid)\s+(?:on or )?before\s+$/i.test(before)) || (WITHIN_DAYS.test(before) && ACT_WITHIN.test(before))) return "deadline";
 	if (DEADLINE_FIRST.test(before) && THEN_ACT.test(after)) return "deadline";
 	if (DUTY_OPEN.test(before) && ACT_NEXT.test(after)) return "deadline";
@@ -307,7 +310,7 @@ function classify(body: string, d: DateMention, all: DateMention[], enclosing: s
 	const clause = before.lastIndexOf(";");
 	if (clause > 0 && MODAL.test(before.slice(0, clause)) && !all.some((o) => o !== d && o.endOffset <= clause && o.kind !== "year")) return null;
 	if (PROMISE.test(before)) return "promise";
-	if ((DEADLINE.test(before) || CHOICE_MADE.test(before)) && !/\b(?:considered|deemed) to have\b/.test(before)) return "deadline";
+	if ((DEADLINE.test(before) || CHOICE_MADE.test(before)) && !/\b(?:considered|deemed) to have\b/.test(before) && (CHOICE_MADE.test(before) || !/\bmust have been\b/.test(before))) return "deadline";
 	return null;
 }
 
@@ -345,7 +348,8 @@ export function detectText(text: string, asOf: string, context: string[] = []): 
 		const dates = findDates(body);
 		if (dates.length === 0 || dates.some((d) => d.end >= asOf)) continue;
 		for (const d of dates) {
-			if (insideQuotes(body, d)) continue;
+			// "By January 31, 2024, 2025, and 2026": the day comes round again.
+			if (insideQuotes(body, d) || (d.kind === "day" && /^,\s+(?:and |or )?(?:19|20)\d\d\b/.test(body.slice(d.endOffset)))) continue;
 			const kind = classify(body, d, dates, context.at(-1) ?? "");
 			if (!kind && s.offset === 0 && isPeriodHeading(body, d)) {
 				const next = sentences[1];

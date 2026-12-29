@@ -307,6 +307,11 @@ test.each([
 	"The operator must obtain a license before January 1, 2010 if the vessel is in service.",
 	"A company in business prior to December 23, 1989, but not registered before that date, must register each vessel.",
 	"The section applies to vessels for calendar years 2014 through 2018 and each later year.",
+	"For the guideline class and taxable year, the taxpayer adopted the procedure prior to January 12, 1971, by expressly so indicating in a proceeding that must be shown.",
+	"In the unlikely circumstance that inconsistent elections are filed prior to April 11, 2005, the entity may nevertheless request permission from the Commissioner.",
+	"By November 25, 2026, for each student who completes an approved course, the school must electronically submit to the Coast Guard, within 5 business days of completion, the information listed.",
+	"By January 31, 2024, 2025, and 2026, recipients of support shall file with the Commission a report of how they spent the support.",
+	"Such designations, identifying goods as eligible for entry, must have been made by notices published in the Federal Register no later than November 15, 2002.",
 	"Licensees must dispose of waste within one year of receipt after January 1, 2010.",
 ])("still not listed: %s", (text) => {
 	expect(kinds(text)).toEqual([]);
@@ -315,6 +320,10 @@ test.each([
 test("a span of named years ends with its last year", () => {
 	expect(detectText("(ii) For CY 2010 through CY 2018, the update is the Consumer Price Index.", "2026-12-28")[0]).toMatchObject({ kind: "window", dateText: "CY 2018", date: "2018-12-31" });
 	expect(kinds("For CY 2009 and for subsequent calendar years, the conversion factor is reduced by 2.0 percentage points.")).toEqual([]);
+});
+
+test("of two spans written side by side, the later one ends the passage", () => {
+	expect(detectText("For taxable years beginning before January 1, 1954, and for taxable years beginning after December 31, 1953, and ending before August 17, 1954, the tax shall be computed under chapter 1.", "2026-12-28")[0]).toMatchObject({ kind: "window", dateText: "August 17, 1954" });
 });
 
 test("a year counted from a date runs out a year later", () => {
