@@ -27,6 +27,12 @@ const NAMES_ONLY = /\b(?:may be cited as|(?:is|be) (?:described|known|referred t
 const AMENDS_ANOTHER = /\bas amended by (?:the )?$/i;
 /** The list goes on to other bodies or programs, so the sentence works without this one. */
 const AMONG_OTHERS = /^,?\s+(?:and|or)\s+(?:\w+ )?(?:any )?other\b/i;
+/** The same, where the other item is a rule, a preposition phrase or a proper name: "for NAFTA transactions or § 182.2 for USMCA". */
+const NEXT_IN_LIST = /^(?:,? title [IVX]+)?(?:,? \w+)?(?:,?\s+(?:and|or)\s+(?:§|with\b|potential\b|other\b)|,\s+the\s+[A-Z])/;
+/** "… and any JTPA assessment" */
+const LAST_IN_LIST = /\b(?:and|or)\s+any\s+$/;
+/** What was built or bought with the money stays bound after the program ends. */
+const OUTLASTS = /\bsubsequent transfer|\bperiod during which the property\b/i;
 const MODAL = /\b(?:must|shall|may|will|should|is authorized|are authorized|is required|are required)\b/;
 const OFFICER = "(?:(?:[A-Z][\\w.]+|of|the|and|for),?\\s+){0,7}";
 
@@ -47,12 +53,14 @@ export function endedMatcher(table: Ended[]): (text: string, asOf: string) => En
 		const present = rows.filter((r) => r.row.ended < asOf && r.name.test(text));
 		if (present.length === 0) return out;
 		for (const s of splitSentences(text)) {
-			if (LOOKS_BACK.test(s.text) || NAMES_ONLY.test(s.text)) continue;
+			if (LOOKS_BACK.test(s.text) || NAMES_ONLY.test(s.text) || OUTLASTS.test(s.text)) continue;
 			for (const { row, name, acts, receives } of present) {
 				const hit = name.exec(s.text);
 				if (!hit || out.some((o) => o.name === row.name)) continue;
 				const before = s.text.slice(0, hit.index);
-				if (before.lastIndexOf("“") > before.lastIndexOf("”") || AMENDS_ANOTHER.test(before) || AMONG_OTHERS.test(s.text.slice(hit.index + hit[0].length))) continue;
+				const after = s.text.slice(hit.index + hit[0].length);
+				if (before.lastIndexOf("“") > before.lastIndexOf("”") || AMENDS_ANOTHER.test(before) || AMONG_OTHERS.test(after)) continue;
+				if (row.type === "program" && (NEXT_IN_LIST.test(after) || LAST_IN_LIST.test(before) || /\((?:unless|except|other than)\b[^)]*$/.test(before))) continue;
 				// One of several named bodies: the sentence still works through the others.
 				if (/\b(?:or|and)\s+(?:(?:by|from|to|with)\s+)?(?:the\s+)?(?:[A-Z][a-z]+,?\s+(?:of\s+)?(?:the\s+)?){0,2}$/.test(s.text.slice(0, hit.index)) || /^,\s+(?:or|and)\s+(?:the\s+)?[A-Z]/.test(s.text.slice(hit.index + hit[0].length)) || (row.type === "program" && /^\s+(?:or|and)\s+(?:the\s+)?[A-Z]/.test(s.text.slice(hit.index + hit[0].length)))) continue;
 				if (row.type === "agency" ? !acts.test(s.text) && !receives.test(s.text) : !MODAL.test(s.text)) continue;

@@ -23,6 +23,8 @@ describe("an ended agency or program that a passage still relies on", () => {
 		["(b) A savings association must notify the Director of the Office of Thrift Supervision before closing.", "Office of Thrift Supervision"],
 		["(a) Prohibition. No person shall manufacture, transfer, or possess a semiautomatic assault weapon.", "semiautomatic assault weapon"],
 		["The State must provide Medicaid to individuals who would be eligible to receive AFDC.", "AFDC"],
+		["A NAFTA country and its exporters must keep the certificate for five years.", "North American Free Trade Agreement"],
+		["The State shall operate the Job Training Partnership Act program and report each year.", "Job Training Partnership Act"],
 		["Income received under the Job Training Partnership Act, including wages, shall be exempt from levy.", "Job Training Partnership Act"],
 	])("%s", (text, name) => expect(names(text)).toEqual([name]));
 
@@ -42,6 +44,13 @@ describe("mentions that do not rely on it", () => {
 		"The payment may not exceed the AFDC payment standard in effect as of July 16, 1996.",
 		"The Interstate Commerce Commission was abolished and its functions must be read as those of the Board.",
 		"The program shall follow the BICC manual.",
+		"Each notice shall adhere to the principle set forth in § 181.121 for NAFTA transactions or § 182.2 for USMCA transactions.",
+		"A certification must contain a description of Job Training Partnership Act, title I, programs, the Interagency Placement Program, and the Reemployment Priority List.",
+		"The employee must be given a release for referral to the State unit established under title I of the Job Training Partnership Act and potential public or private sector employers.",
+		"A child may not be denied aid, regardless of whether she attends school (unless she is required to participate in the AFDC program) or makes satisfactory grades.",
+		"Agencies shall coordinate such services with programs provided by the Job Training Partnership Act and with the State agency administering the State law.",
+		"The operating entity must ensure a strategy which takes into account assessments, including the TANF assessment and any JTPA assessment.",
+		"Where property is acquired under JTPA, the recipient shall include such covenant in the instrument recording any subsequent transfer.",
 		"Grantees shall arrange for local linkages with educational systems, JTPA and other employment and training programs.",
 		"Programs will be coordinated with programs under the Wagner-Peyser Act, the Job Training Partnership Act, and other employment and training programs.",
 		"Pursuant to section 508 of the Rehabilitation Act, as amended by the Job Training Partnership Act, all supplies must comply with the standards.",
