@@ -69,11 +69,11 @@ const CITED_PARTS = new RegExp(`\\b(?:(\\d{1,2})\\s+CFR\\s+[Pp]arts?|[Pp]arts?)\
 
 /** The words around a reference say it points at an older text, or at something outside the CFR. */
 const HISTORIC_BEFORE = /\b(?:former(?:ly)?|previous(?:ly)?|then|superseded|old|contained in|(?:was|were) published|predecessor)\b[^.;]{0,40}$/i;
-const HISTORIC_AFTER = /^[^.;]{0,60}?\b(?:as (?:in effect|it existed|they existed|revised|amended|contained|published|promulgated|codified)|(?:then )?in effect (?:on|as of|prior|before|immediately)|(?:as )?then in effect|(?:contained|published) in|(?:edition|ed\.)|revised as of|(?:was|were|has been|have been|is|are) (?:removed|redesignated|rescinded|revoked|withdrawn|superseded)|removed|redesignated|(?:19|20)\d\d\))/i;
+const HISTORIC_AFTER = /^[^.;]{0,60}?\b(?:as (?:of [A-Z][a-z]+ \d{1,2}, \d{4}|in effect|it existed|they existed|revised|amended|contained|published|promulgated|codified)|(?:then )?in effect (?:on|as of|prior|before|immediately)|(?:as )?then in effect|(?:contained|published) in|(?:edition|ed\.)|revised as of|(?:was|were|has been|have been|is|are) (?:removed|redesignated|rescinded|revoked|withdrawn|superseded)|removed|redesignated|(?:19|20)\d\d\))/i;
 const FOREIGN_AFTER = /^\s*(?:\([^)]*\)\s*)*,?\s*of\s+(?!this\b|the? ?(?:part|chapter|subpart|title)\b|title\s+\d|part\s+\d|\d+\s+CFR)/i;
 
 /** The sentence uses the number to name a past choice, a source or itself. */
-const NAMES_ITSELF_OR_PAST = /\b(?:elections? (?:made )?under|which implements|provisions? of this)\s+$/i;
+const NAMES_ITSELF_OR_PAST = /\b(?:elections? (?:made )?under|filed under|is applying|which implements|provisions? of this|and not(?: under)?)\s+$/i;
 /** "(or § 1.2T, as applicable)": the older text is offered beside the current one. */
 const WHERE_IT_FITS = /^[^.;]{0,40}?\bas (?:applicable|appropriate)\b/;
 /** The paragraph sends the reader to a dated edition. */
@@ -154,7 +154,7 @@ export function findDeadReferences(text: string, here: { title: number; part: st
 	const out: DeadReference[] = [];
 	if (EXAMPLE_PASSAGE.test(text) || OLD_EDITION.test(text)) return out;
 	/** Named elsewhere in the paragraph as an older text: "§ 1.2T as contained in TD 9564". */
-	const olderText = new Set([...text.matchAll(new RegExp(`(${SECTION_NUMBER})\\s*,?\\s+as (?:contained|published|in effect)`, "g"))].map((m) => m[1].replace(/(?:\([^()]*\))+$/, "")));
+	const olderText = new Set([...text.matchAll(new RegExp(`(${SECTION_NUMBER})\\s*,?\\s+(?:as (?:contained|published|in effect)|\\(revised as of)`, "g"))].map((m) => m[1].replace(/(?:\([^()]*\))+$/, "")));
 	const reprint = (ref: DeadReference) => here.type === "APPENDIX" && ref.title === here.title && ref.part === here.part;
 	const add = (ref: DeadReference) => { if (!reprint(ref) && !olderText.has(ref.text.replace(/(?:\([^()]*\))+$/, "")) && !out.some((o) => o.target === ref.target)) out.push(ref); };
 	const sentences = splitSentences(text);
@@ -188,6 +188,8 @@ export function findDeadReferences(text: string, here: { title: number; part: st
 					const intended = `${here.part}${section.slice(part.length)}`;
 					if (oneDigitApart(part, here.part) && index.sections.get(title)?.get(here.part)?.get(intended.toLowerCase())) continue;
 				}
+				if (here.type === "APPENDIX" && !m[1] && part !== here.part && !index.sections.get(title)?.has(part)) continue;
+				if (/\bexcept(?: for)?\s+$/.test(text.slice(0, m.index)) && groups.some((g) => lookup(index, title, g[0].text).state === "live")) continue;
 				if (offersLive(index, title, m[2], text, m.index, end)) continue;
 				if (state === "missing" || state === "reserved") {
 					add({ target: `${title} CFR ${section}`, title, part, section, state, text: written, offset: m.index + m[0].indexOf(m[2]) + at });
@@ -207,7 +209,7 @@ export function findDeadReferences(text: string, here: { title: number; part: st
 		if (!known) continue;
 		const groups = listItems(m[2], PART_NUMBER);
 		// A long list of parts sets the reach of a rule that still works through the others.
-		if (groups.length >= 4) continue;
+		if (groups.length >= 4 || /\bthis part or\s+$/.test(text.slice(0, m.index))) continue;
 		for (const group of groups) {
 			const named = group.flatMap((n) => {
 				const written = clean(n.text);

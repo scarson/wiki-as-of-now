@@ -43,6 +43,13 @@ describe("references that are not listed", () => {
 		"under 26 CFR 1.401(k)-1(a)(2) or 26 CFR 1.61-1",
 		"under 41 CFR 301-10.1 and 41 CFR part 301-10",
 		"under former § 52.99",
+		"See § 52.99T(f) (revised as of April 1, 2009). A taxpayer may elect to apply § 52.99T.",
+		"securities, as defined in § 52.99(d)(2) as of April 15, 1992, may be considered",
+		"Reduction of term of agreements filed under §§ 52.98(c)(3) or 52.99(g)(2)(i).",
+		"certifies that the group is applying § 52.99T to all transactions",
+		"shall be subject to all regulations except §§ 52.21, 52.99, and 60.1, unless told otherwise",
+		"shall be made in accordance with this section and not 40 CFR 52.99.",
+		"eligible for benefits under this part or part 77 of this chapter is entitled to care",
 		"subject to 40 CFR part 52 and 77 CFR part 1400", // the second number is a title
 		"will be governed by 40 CFR part 60 and 77 U.S.C. 3711",
 		"disclosed under § 52.21(b) (or § 52.99T(b), as applicable) of the plan",
@@ -94,6 +101,11 @@ describe("references that are not listed", () => {
 
 	test("environmental-review rules cited by bare number belong to title 40", () => {
 		expect(dead("These are termed exclusions in the NEPA regulations; see § 1508.4.", 26, "1")).toEqual([]);
+	});
+
+	test("an appendix may reprint a part that is gone, with its own section numbers", () => {
+		expect(findDeadReferences("except as provided in §§ 77.4 and 77.5, the record is private", { title: 40, part: "52", type: "APPENDIX" }, index)).toEqual([]);
+		expect(findDeadReferences("as provided in 40 CFR 77.4", { title: 40, part: "52", type: "APPENDIX" }, index)).toHaveLength(1);
 	});
 
 	test("a range that is wholly gone is one finding, named as a range", () => {
