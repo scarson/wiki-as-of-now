@@ -17,11 +17,14 @@ export function AbuseReportForm({ issueTrackerUrl }: { issueTrackerUrl: string }
   const [claimKey, setClaimKey] = useState("");
   const [status, setStatus] = useState<"idle" | "sending" | "done" | "error">("idle");
   const [message, setMessage] = useState("");
+  const [claimKeyInvalid, setClaimKeyInvalid] = useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     const key = claimKey.trim();
-    if (key.length > 0 && !HEX64.test(key)) {
+    const invalid = key.length > 0 && !HEX64.test(key);
+    setClaimKeyInvalid(invalid);
+    if (invalid) {
       setStatus("error");
       setMessage("Claim key, if given, must be 64-character lowercase hex.");
       return;
@@ -53,7 +56,7 @@ export function AbuseReportForm({ issueTrackerUrl }: { issueTrackerUrl: string }
       <p className="text-sm text-dust-gray">
         Flag a suspected compliance violation. This records a category only — no free text is stored. For
         details, please open an issue on the{" "}
-        <a href={issueTrackerUrl} className="text-iron-gall underline-offset-2 hover:underline">
+        <a href={issueTrackerUrl} className="text-iron-gall underline underline-offset-2">
           public issue tracker
         </a>
         .
@@ -78,6 +81,8 @@ export function AbuseReportForm({ issueTrackerUrl }: { issueTrackerUrl: string }
           type="text"
           value={claimKey}
           onChange={(e) => setClaimKey(e.target.value)}
+          aria-invalid={claimKeyInvalid}
+          aria-describedby={claimKeyInvalid ? "abuse-report-message" : undefined}
           placeholder="e.g. 3f9a…"
           className="mt-1 block w-full rounded-md border border-hairline-gray bg-transparent px-3 py-2 font-mono text-xs text-body-gray outline-none"
         />
@@ -91,6 +96,7 @@ export function AbuseReportForm({ issueTrackerUrl }: { issueTrackerUrl: string }
       </button>
       {message && (
         <p
+          id="abuse-report-message"
           role={status === "error" ? "alert" : "status"}
           className="text-sm text-dust-gray"
         >

@@ -139,6 +139,41 @@ describe("batch enqueue gating (real Miniflare D1)", () => {
     expect(sent).toHaveLength(0);
   });
 
+  it("a send that fails is reported for its own claim, and the claims around it keep their results", async () => {
+    const db = d1Executor(testEnv.DB);
+    await seedUser(db, "u_partial");
+    const ids = [await seedCandidate(db, 6201, 8201, "easy_win"), await seedCandidate(db, 6202, 8202, "easy_win"), await seedCandidate(db, 6203, 8203, "easy_win")];
+    const send = vi.fn(async (m: ResearchMessage) => { if (m.pageId === 6202) throw new Error("queue unavailable"); });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const result = await gateEnqueueCandidatesForResearch({
+      env: {}, db, authContext: { kind: "authenticated", userId: "u_partial" }, candidateIds: ids, now: NOW, queue: { send },
+      quotaConfig: { perUserDailyCap: 10, globalDailyCap: 50 },
+    });
+    expect(result).toEqual({
+      outcome: "processed",
+      results: [
+        { candidateId: ids[0], outcome: "enqueued" },
+        { candidateId: ids[1], outcome: "failed" },
+        { candidateId: ids[2], outcome: "enqueued" },
+      ],
+    });
+    expect(warn.mock.calls).toEqual([["research.enqueue.failed", { candidateId: ids[1], reason: "Error" }]]);
+    warn.mockRestore();
+  });
+
+  it("rejects when every claim fails, so an outage is not reported as a processed batch", async () => {
+    const db = d1Executor(testEnv.DB);
+    await seedUser(db, "u_outage");
+    const id = await seedCandidate(db, 6204, 8204, "easy_win");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await expect(gateEnqueueCandidatesForResearch({
+      env: {}, db, authContext: { kind: "authenticated", userId: "u_outage" }, candidateIds: [id], now: NOW,
+      queue: { send: async () => { throw new Error("queue unavailable"); } },
+      quotaConfig: { perUserDailyCap: 10, globalDailyCap: 50 },
+    })).rejects.toThrow("queue unavailable");
+    warn.mockRestore();
+  });
+
   it("mixed batch: only the eligible + in-budget id is enqueued, carrying the enqueuer's userId", async () => {
     const db = d1Executor(testEnv.DB);
     await seedUser(db, "u_mix");

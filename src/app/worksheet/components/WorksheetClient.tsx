@@ -33,8 +33,9 @@ export function WorksheetClient({ view, accessedDate }: WorksheetClientProps) {
     <div className="space-y-6">
       <section className="space-y-4">
         <h2 className="font-serif text-lg text-ink-white">Evidence</h2>
-        {view.cards.map((card) => (
-          <div key={card.url}>
+        {/* Keyed by position: one page can supply two quotes, so a URL does not identify a card. */}
+        {view.cards.map((card, i) => (
+          <div key={i}>
             <EvidenceCard card={card} />
             <SourceOpenGate
               claimKey={view.claimKey}

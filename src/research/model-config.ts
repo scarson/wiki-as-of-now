@@ -41,4 +41,6 @@ export const MODEL_CONFIG = {
   maxTriagePages: 12,
   /** `count` sent to Brave per query — fewer results per call keeps the candidate funnel tight. */
   braveCount: 5,
+  /** Abort budget for one search call, body included. Guards against a hang holding the queue consumer. */
+  searchTimeoutMs: 10_000,
 } as const;

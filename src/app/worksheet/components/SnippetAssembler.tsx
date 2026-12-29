@@ -122,6 +122,9 @@ export function SnippetAssembler({
       >
         {copyState === "copied" ? "Copied" : copyState === "failed" ? "Copy failed — try again" : "Copy sentence + citation"}
       </button>
+      <span role="status" className="sr-only">
+        {copyState === "copied" ? "Copied" : copyState === "failed" ? "Copy failed" : ""}
+      </span>
     </section>
   );
 }

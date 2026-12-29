@@ -2,7 +2,7 @@
 // ABOUTME: Responsible access (descriptive UA, maxlag); response is untrusted data. Sequential by design (G14).
 // v1 reads only the first page of up to 100 members per category (no cmcontinue pagination — a bounded-list
 // decision; deeper pagination is a deferred enhancement, not a v1 requirement).
-import { DEFAULT_USER_AGENT, WikimediaUnavailableError, WikimediaResponseError } from "./wikimedia";
+import { DEFAULT_USER_AGENT, WikimediaUnavailableError, WikimediaResponseError, httpStatusError } from "./wikimedia";
 import type { FetchLike } from "./wikimedia";
 
 export interface CategoryMember {
@@ -41,14 +41,22 @@ export async function fetchCategoryMembers(
   } catch {
     throw new WikimediaResponseError(`categorymembers non-JSON body (HTTP ${res.status})`);
   }
-  if (body.error?.code === "maxlag") {
+  if (body?.error?.code === "maxlag") {
     throw new WikimediaUnavailableError(`maxlag: ${body.error.info ?? ""}`.trim());
   }
-  if (body.error) {
+  if (body?.error) {
     throw new WikimediaResponseError(`categorymembers API error: ${body.error.code ?? "unknown"}`);
   }
-  const members = body.query?.categorymembers ?? [];
-  return members
-    .filter((m) => m.ns === 0 && typeof m.pageid === "number" && typeof m.title === "string")
-    .map((m) => ({ pageId: m.pageid as number, title: m.title as string }));
+  if (!res.ok) throw httpStatusError("categorymembers", res.status);
+  const members = body?.query?.categorymembers;
+  if (!Array.isArray(members)) throw new WikimediaResponseError("categorymembers response has no members array");
+  const articles: CategoryMember[] = [];
+  for (const m of members) {
+    if (!Number.isInteger(m?.ns) || typeof m.pageid !== "number" || !Number.isSafeInteger(m.pageid) ||
+        m.pageid <= 0 || typeof m.title !== "string" || !m.title.trim()) {
+      throw new WikimediaResponseError("invalid category member");
+    }
+    if (m.ns === 0) articles.push({ pageId: m.pageid, title: m.title });
+  }
+  return articles;
 }

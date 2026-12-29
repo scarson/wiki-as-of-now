@@ -85,7 +85,13 @@ export default function SeedListPage() {
         )}
       </header>
 
-      {status === "loading" && <p className="text-sm text-dust-gray">Loading seed list…</p>}
+      <p role="status" className={status === "loading" ? "text-sm text-dust-gray" : "sr-only"}>
+        {status === "loading"
+          ? "Loading seed list…"
+          : status === "done" && data
+            ? `Seed list loaded: ${data.entries.length} article${data.entries.length === 1 ? "" : "s"}.`
+            : ""}
+      </p>
 
       {status === "error" && (
         <p
@@ -109,7 +115,7 @@ export default function SeedListPage() {
                 <span className="w-8 shrink-0 text-right font-mono text-sm text-dust-gray">{e.rank}</span>
                 <Link
                   href={`/queue/capture?target=${encodeURIComponent(e.articleTitle)}`}
-                  className="flex-1 text-sm text-iron-gall underline-offset-2 hover:underline"
+                  className="min-w-0 flex-1 text-sm text-iron-gall underline-offset-2 hover:underline"
                 >
                   {e.articleTitle}
                 </Link>

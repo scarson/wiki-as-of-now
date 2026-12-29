@@ -55,4 +55,21 @@ describe("markers + years", () => {
     expect(findExpectationMarkers("The launch is scheduled for early 2020")).toContain("scheduled for"); // present tense
     expect(findExpectationMarkers("rescheduled for a later slot")).toEqual([]); // 'scheduled for' inside 'rescheduled for'
   });
+  it("detects 'planned for' without false-matching a word boundary", () => {
+    expect(findExpectationMarkers("The first flight is planned for 2024")).toContain("planned for"); // present tense
+    expect(findExpectationMarkers("Its opening was planned for late 2020")).toContain("planned for"); // past tense
+    expect(findExpectationMarkers("unplanned for the most part")).toEqual([]); // 'planned for' inside 'unplanned for'
+  });
+  it("detects 'expected in' without false-matching a word boundary", () => {
+    expect(findExpectationMarkers("Its introduction is expected in 2017")).toContain("expected in"); // present tense
+    expect(findExpectationMarkers("Initial capability was expected in 2013")).toContain("expected in"); // past tense
+    expect(findExpectationMarkers("a result unexpected in the trade")).toEqual([]); // 'expected in' inside 'unexpected in'
+  });
+  it("detects present-tense intention verbs but not their past or plural forms", () => {
+    expect(findExpectationMarkers("The company expects to deliver units into early 2025")).toContain("expects to");
+    expect(findExpectationMarkers("The Navy intends to field the weapon by 2025")).toContain("intends to");
+    expect(findExpectationMarkers("The agency hopes to begin in 2016")).toContain("hopes to");
+    expect(findExpectationMarkers("The hull was intended to replace steel")).toEqual([]); // purpose, not a schedule
+    expect(findExpectationMarkers("dashing hopes today")).toEqual([]); // 'hopes to' inside 'hopes today'
+  });
 });

@@ -23,12 +23,22 @@ export const MARKER_STRENGTH: Record<string, number> = {
   "aims to": 1,
   "anticipated": 1,
   "to be completed by": 2,
+  "planned for": 2,
+  "expected in": 2,
+  "expects to": 2,
+  "intends to": 1,
+  "hopes to": 1,
   "will": 1,
 };
 
 /** Escapes regex-special characters in a literal phrase so it can be embedded in a RegExp. */
 function escapeRegex(phrase: string): string {
   return phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** The detector's match rule for one lexicon phrase: case-insensitive and anchored on word boundaries. */
+export function markerPattern(phrase: string): RegExp {
+  return new RegExp(`\\b${escapeRegex(phrase)}\\b`, "i");
 }
 
 /**
@@ -42,8 +52,7 @@ function escapeRegex(phrase: string): string {
 export function findExpectationMarkers(text: string): string[] {
   const matched: string[] = [];
   for (const phrase of Object.keys(MARKER_STRENGTH)) {
-    const pattern = new RegExp(`\\b${escapeRegex(phrase)}\\b`, "i");
-    if (pattern.test(text)) {
+    if (markerPattern(phrase).test(text)) {
       matched.push(phrase);
     }
   }

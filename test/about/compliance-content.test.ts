@@ -9,7 +9,11 @@ describe("aboutContent", () => {
     const c = aboutContent();
     // These are the public commitments; they must appear verbatim from the contract's §5.
     expect(c.willNeverDo).toContain("Generate or rewrite article prose for pasting.");
-    expect(c.willNeverDo).toContain("Auto-submit edits to Wikipedia.");
+    expect(c.willNeverDo).toContain(
+      "Submit an edit or take any other logged action on Wikipedia, whether automatically, on the user's behalf, or through an AI agent.",
+    );
+    const contract = readFileSync(c.complianceContractPath, "utf8").replace(/\s+/g, " ");
+    for (const commitment of c.willNeverDo) expect(contract).toContain(commitment.replace(/\)?\.$/, ""));
     // Contract §5 wording: "a citation that the human has not verified against the real source."
     expect(c.willNeverDo.some((x) => /citation that the human has not verified/i.test(x))).toBe(true);
     expect(c.willNeverDo.length).toBeGreaterThanOrEqual(8);
@@ -43,7 +47,7 @@ describe("aboutContent", () => {
     expect(c.abuseReportUrl).toMatch(/^https:\/\//);
   });
 
-  it("links the Wikipedia LLM guideline the guardrails exist to comply with (the contract's cited core guideline)", () => {
+  it("links the Wikipedia LLM policy the guardrails exist to comply with (the contract's cited core policy)", () => {
     const c = aboutContent();
     expect(c.wikipediaPolicyUrl).toBe(
       "https://en.wikipedia.org/wiki/Wikipedia:Writing_articles_with_large_language_models",

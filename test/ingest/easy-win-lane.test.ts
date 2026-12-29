@@ -9,6 +9,8 @@ import { makeAuditLog } from "../../src/db/audit-log";
 import type { FetchLike } from "../../src/ingest/wikimedia";
 import { freshTestExecutor } from "../helpers/db";
 import { GATE_VERSION } from "../../src/safelane/eligibility";
+import { evaluatePersistedEligibility } from "../../src/safelane/persisted-eligibility";
+import { selectResearchSeeds } from "../../src/queue/seed";
 import type { SqlExecutor } from "../../src/db/client";
 
 const PAGE_ID = 60758751;
@@ -84,6 +86,48 @@ async function laneAuditRows(exec: SqlExecutor) {
 }
 
 describe("getEasyWinLane", () => {
+  it("considers a page once if a concurrent lookup changes its eligibility", async () => {
+    const exec = freshTestExecutor();
+    await seedEasyWin(exec);
+    const [lane] = await Promise.all([
+      getEasyWinLane(exec, { fetchFn: seedFetch, now: NOW }),
+      exec.prepare(`UPDATE eligibility_verdicts SET eligibility = 'human_only', reasons_json = '["metadata_unavailable"]'`).run(),
+    ]);
+    expect(lane.items.map(item => item.pageId)).toEqual([PAGE_ID]);
+  });
+
+  it("requires live revalidation of gate 1.0.0 approvals before manual or scheduled research", async () => {
+    const exec = freshTestExecutor();
+    await seedEasyWin(exec);
+    await exec.prepare("UPDATE eligibility_verdicts SET gate_version = '1.0.0'").run();
+    await exec.prepare("UPDATE stale_candidates SET detector_version = '1.0.0', sentence_text = 'superseded claim'").run();
+    const eligibility = () => evaluatePersistedEligibility(exec, PAGE_ID, REVISION_ID);
+    const seeds = () => selectResearchSeeds(exec, { gateVersion: GATE_VERSION, limit: 1, now: NOW.toISOString() });
+    expect((await eligibility()).eligibility).toBe("human_only");
+    expect(await seeds()).toEqual([]);
+    await exec.prepare(readFileSync("migrations/0014_recheck_eligibility.sql", "utf8")).run();
+    expect((await eligibility()).eligibility).toBe("human_only");
+    expect(await seeds()).toEqual([]);
+    const lane = await getEasyWinLane(exec, { fetchFn: seedFetch, now: NOW });
+    expect(lane.items.map(item => item.pageId)).toEqual([PAGE_ID]);
+    expect((await eligibility()).eligibility).toBe("easy_win");
+    const selected = await seeds();
+    expect(selected).toHaveLength(1);
+    expect(selected[0].input.claimText).not.toBe("superseded claim");
+  });
+
+  it("skips a page whose candidates all disappear on detector revalidation", async () => {
+    const exec = freshTestExecutor();
+    await seedEasyWin(exec);
+    await exec.prepare("UPDATE stale_candidates SET detector_version = '1.0.0'").run();
+    const fetchFn = singleFetch(envelope({ pageId: PAGE_ID, title: "Artemis program",
+      revisionId: REVISION_ID, content: "The mission ended in 2021." }));
+    const lane = await getEasyWinLane(exec, { fetchFn, now: NOW });
+    expect(lane.summary.skipped).toEqual([{ pageId: PAGE_ID, outcome: "no_candidates" }]);
+    expect(lane.items).toEqual([]);
+    expect(await selectResearchSeeds(exec, { gateVersion: GATE_VERSION, limit: 1, now: NOW.toISOString() })).toEqual([]);
+  });
+
   it("surfaces a page whose re-fetch is still easy-win at the same revision", async () => {
     const exec = freshTestExecutor();
     await seedEasyWin(exec);
@@ -173,6 +217,54 @@ describe("getEasyWinLane", () => {
     expect((audits[0].payload as { reasons: string[] }).reasons).toContain("metadata_unavailable");
   });
 
+  describe("recovery from an indeterminate category probe", () => {
+    const page = { pageId: PAGE_ID, title: "Artemis program", revisionId: REVISION_ID };
+    const warned = singleFetch(envelope({ ...page, warningsCategories: true }));
+
+    it("re-checks the page on the next read and surfaces it once the full gate passes; research stays closed until then", async () => {
+      const exec = freshTestExecutor();
+      await seedEasyWin(exec);
+
+      await getEasyWinLane(exec, { fetchFn: warned, now: NOW });
+      // MUST-NOT-WEAKEN: while the probe is unconfirmed the stored verdict is closed to the enqueue gate.
+      expect(await evaluatePersistedEligibility(exec, PAGE_ID, REVISION_ID)).toEqual({
+        eligibility: "human_only",
+        reasons: ["metadata_unavailable"],
+      });
+
+      const recovered = await getEasyWinLane(exec, { fetchFn: seedFetch, now: NOW });
+      expect(recovered.items.map(i => i.pageId)).toEqual([PAGE_ID]);
+      expect(await evaluatePersistedEligibility(exec, PAGE_ID, REVISION_ID)).toEqual({ eligibility: "easy_win", reasons: [] });
+    });
+
+    it("stays excluded, and is not re-checked again, when the re-check finds a real exclusion", async () => {
+      const exec = freshTestExecutor();
+      await seedEasyWin(exec);
+      await getEasyWinLane(exec, { fetchFn: warned, now: NOW });
+
+      const blp = singleFetch(envelope({ ...page, categories: [{ ns: 14, title: "Category:Living people" }] }));
+      const recheck = await getEasyWinLane(exec, { fetchFn: blp, now: NOW });
+      expect(recheck.items).toEqual([]);
+      expect(recheck.summary.skipped).toEqual([{ pageId: PAGE_ID, outcome: "demoted" }]);
+
+      const after = await getEasyWinLane(exec, { fetchFn: seedFetch, now: NOW });
+      expect(after.summary.considered).toBe(0);
+    });
+
+    it("gives confirmed easy-win pages the lane slots first", async () => {
+      const exec = freshTestExecutor();
+      await seedEasyWin(exec);
+      await getEasyWinLane(exec, { fetchFn: warned, now: NOW });
+      const sibling = { pageId: PAGE_ID + 100, title: "Europa Clipper", revisionId: REVISION_ID + 100 };
+      const siblingFetch = singleFetch(envelope(sibling));
+      await lookupAndPersist(exec, sibling.title, { fetchFn: siblingFetch, asOfYear: AS_OF, now: NOW });
+
+      const result = await getEasyWinLane(exec, { fetchFn: siblingFetch, now: NOW, maxPages: 1 });
+      expect(result.items.map(i => i.pageId)).toEqual([sibling.pageId]);
+      expect(result.summary.deferred).toBe(1);
+    });
+  });
+
   it("EXCLUDES a page whose re-fetch resolves to a DIFFERENT pageid (identity mismatch)", async () => {
     const exec = freshTestExecutor();
     await seedEasyWin(exec);
@@ -194,6 +286,30 @@ describe("getEasyWinLane", () => {
     expect(audits).toHaveLength(1);
     expect(audits[0].payload).toMatchObject({ pageId: PAGE_ID, outcome: "demoted" });
     expect((audits[0].payload as { reasons: string[] }).reasons).toContain("identity_mismatch");
+  });
+
+  it("prunes the verdict on an identity mismatch, so the page frees its lane slot and stays closed to research", async () => {
+    const exec = freshTestExecutor();
+    await seedEasyWin(exec);
+    let fetches = 0;
+    const reboundFetch: FetchLike = async () => {
+      fetches += 1;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => envelope({ pageId: PAGE_ID + 1, title: "Artemis program", revisionId: REVISION_ID + 7 }),
+      };
+    };
+
+    await getEasyWinLane(exec, { fetchFn: reboundFetch, now: NOW });
+    const second = await getEasyWinLane(exec, { fetchFn: reboundFetch, now: NOW });
+
+    expect(fetches).toBe(1);
+    expect(second.summary).toEqual({ considered: 0, surfaced: 0, deferred: 0, skipped: [] });
+    expect(await evaluatePersistedEligibility(exec, PAGE_ID, REVISION_ID)).toEqual({
+      eligibility: "human_only",
+      reasons: ["no_verdict"],
+    });
   });
 
   it("EXCLUDES a page whose re-fetch is a newer revision (revision drift), prunes the stale verdict, leaves articles.revision_id unchanged", async () => {
@@ -461,10 +577,21 @@ describe("getEasyWinLane", () => {
     const exec = freshTestExecutor();
     await seedEasyWin(exec);
 
-    const unexpectedError = new TypeError("boom — unexpected network failure");
-    const throwingFetch: FetchLike = async () => { throw unexpectedError; };
+    // A blank stored title is a data bug, not a fetch failure.
+    await exec.prepare("UPDATE articles SET title = ' ' WHERE page_id = ?").bind(PAGE_ID).run();
 
-    await expect(getEasyWinLane(exec, { fetchFn: throwingFetch, now: NOW })).rejects.toBe(unexpectedError);
+    await expect(getEasyWinLane(exec, { fetchFn: seedFetch, now: NOW })).rejects.toThrow("title must be a non-empty string");
+  });
+
+  it("skips a page whose request fails at the network, keeping its verdict", async () => {
+    const exec = freshTestExecutor();
+    await seedEasyWin(exec);
+    const droppedConnection: FetchLike = async () => { throw new TypeError("fetch failed"); };
+
+    const result = await getEasyWinLane(exec, { fetchFn: droppedConnection, now: NOW });
+
+    expect(result.summary.skipped).toEqual([{ pageId: PAGE_ID, outcome: "fetch_unavailable" }]);
+    expect(await selectEasyWinPageIds(exec, GATE_VERSION)).toContain(PAGE_ID);
   });
 
   // Gap (easy-win-lane.ts line 125): options.now ?? new Date() — the default clock path.

@@ -3,10 +3,11 @@
 import { findExpectationMarkers, extractYears, MARKER_STRENGTH } from "./markers";
 import { governedYears } from "./governs";
 import { scoreClaim } from "./score";
+import { unresolvedClauses } from "./suppress";
 import type { ParsedArticle, StaleCandidate } from "../domain/types";
 
 /** Semantic version of the deterministic detector algorithm. */
-export const DETECTOR_VERSION = "1.0.0";
+export const DETECTOR_VERSION = "1.1.0";
 
 /**
  * Code-point ceiling for each neighbor sentence included in surroundingText. The passage is
@@ -46,14 +47,15 @@ export function detectStaleClaims(
     const section = article.sections[sectionIndex];
 
     for (let sentenceIndex = 0; sentenceIndex < section.sentences.length; sentenceIndex++) {
-      const text = section.sentences[sentenceIndex].text;
+      const sentenceText = section.sentences[sentenceIndex].text;
+      const { text, revised } = unresolvedClauses(sentenceText, asOfYear);
 
       // Step 1: require at least one expectation marker.
-      const markers = findExpectationMarkers(text);
+      const markers = revised ? [revised.marker] : findExpectationMarkers(text);
       if (markers.length === 0) continue;
 
       // Step 2: year gate — keep only past years.
-      const pastYears = extractYears(text).filter(y => y < asOfYear);
+      const pastYears = revised ? [revised.year] : extractYears(text).filter(y => y < asOfYear);
       if (pastYears.length === 0) continue;
 
       // Step 3: choose the strongest marker (first on ties) and the earliest GOVERNED past year.
@@ -97,10 +99,10 @@ export function detectStaleClaims(
       const surroundingText =
         prev === undefined && next === undefined
           ? null
-          : [prev, text, next].filter((s): s is string => s !== undefined).join(" ");
+          : [prev, sentenceText, next].filter((s): s is string => s !== undefined).join(" ");
 
       candidates.push({
-        sentenceText: text,
+        sentenceText,
         sectionHeading: section.heading,
         year: chosenYear,
         marker: chosenMarker,

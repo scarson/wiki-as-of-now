@@ -41,7 +41,7 @@ describe("selectResearchProvider", () => {
   });
   it("applies circular-source exclusion to the selected search backend — a Wikipedia hit never reaches fetch (WP:CIRCULAR)", async () => {
     const fetched: string[] = [];
-    const recordingFetch = async (url: string) => { fetched.push(url); return { ok: false as const, reason: "network_error" as const }; };
+    const recordingFetch = async (url: string) => { fetched.push(url); return { ok: false as const, reason: "http_error" as const }; };
     let call = 0;
     const ai = { run: async () => { call += 1; return { response: call === 1 ? JSON.stringify({ queries: ["q"] }) : JSON.stringify({ proposals: [] }) }; } };
     const searchOverride: SearchProvider = {

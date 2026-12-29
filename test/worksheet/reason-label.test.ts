@@ -14,6 +14,7 @@ describe("reasonLabel", () => {
     expect(reasonLabel("recently_edited")).toBe("edited very recently");
     expect(reasonLabel("metadata_unavailable")).toBe("metadata could not be confirmed");
     expect(reasonLabel("blp_wikitext")).toBe("living-person category in source");
+    expect(reasonLabel("no_verdict")).toBe("eligibility has not been checked for this revision");
   });
 
   it("falls back to the raw code for an unrecognized reason (never blank)", () => {

@@ -4,6 +4,7 @@ import { describe, it, expect } from "vitest";
 import { freshTestExecutor } from "../helpers/db";
 import {
   upsertSeedList,
+  saveSeedList,
   replaceSeedListEntries,
   getSeedListWithEntries,
 } from "../../src/db/seed-lists";
@@ -18,6 +19,18 @@ const LIST = {
 };
 
 describe("seed-lists data layer", () => {
+  it("reads a consistent header and entries while another request refreshes the list", async () => {
+    const db = freshTestExecutor();
+    const entry = { topic: LIST.topic, rank: 1, pageId: 100, articleTitle: "Alpha", pageviewCount: 9 };
+    await saveSeedList(db, { ...LIST, entryCount: 1 }, [entry]);
+    const [read] = await Promise.all([
+      getSeedListWithEntries(db, LIST.topic),
+      saveSeedList(db, LIST, [entry, { ...entry, rank: 2, pageId: 200, articleTitle: "Beta" }]),
+    ]);
+    if (read.state !== "found") throw new Error("missing list");
+    expect(read.entries).toHaveLength(read.list.entryCount);
+  });
+
   it("upsert + replace entries round-trips, ordered by rank", async () => {
     const db = freshTestExecutor();
     await upsertSeedList(db, LIST);

@@ -5,6 +5,7 @@ import { d1Executor } from "@/db/client";
 import { getOrRefreshSeedList } from "@/ingest/seed-topics";
 import { fetchCategoryMembers } from "@/ingest/category-members";
 import { fetchPageviewCount } from "@/ingest/pageviews";
+import { chargeFetchBudget, FetchBudgetExceededError } from "@/app/api/fetch-budget";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +17,7 @@ function json(body: unknown, status: number): Response {
 }
 
 export async function GET(
-  _req: Request,
+  request: Request,
   { params }: { params: Promise<{ topic: string }> }
 ): Promise<Response> {
   const { topic } = await params;
@@ -25,7 +26,12 @@ export async function GET(
   try {
     const read = await getOrRefreshSeedList(db, topic, {
       now: new Date(),
-      fetchCategoryMembers: (cat) => fetchCategoryMembers(cat),
+      // Charged here, not per request: only a refresh reaches Wikimedia, and it starts with these fetches.
+      // Over budget, the refresh fails like any other and the stored list is served.
+      fetchCategoryMembers: async (cat) => {
+        if (!(await chargeFetchBudget(request, "seed-list"))) throw new FetchBudgetExceededError();
+        return fetchCategoryMembers(cat);
+      },
       fetchPageviewCount: (title, w) => fetchPageviewCount(title, w),
     });
     if (read.state === "not_found") return json({ error: "Unknown topic" }, 404);

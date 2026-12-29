@@ -3,15 +3,16 @@
 import type { ArticleMetadata, EligibilityDecision } from "../domain/types";
 import { scanWikitextSignals } from "./wikitext-signals";
 
-export const GATE_VERSION = "1.0.0";
+export const GATE_VERSION = "1.1.0";
 export const FRESHNESS_WINDOW_MS = 15 * 60 * 1000; // 15 minutes — category-lag backstop (spec §7)
 
 const FLOOR_ORDER = ["metadata_unavailable", "non_mainspace", "blp_category", "recently_edited"] as const;
 
 /**
  * Deterministic eligibility verdict. `now` is injected (the gate is clock-free); the freshness
- * check parses the injected revision timestamp. `gateVersion` is recorded by callers in the audit
- * log, not used by the verdict itself.
+ * check parses the injected revision timestamp, and a timestamp it cannot parse is unavailable
+ * metadata, never an old revision. `gateVersion` is recorded by callers in the audit log, not
+ * used by the verdict itself.
  */
 export function evaluateEligibility(
   meta: ArticleMetadata,
@@ -22,9 +23,9 @@ export function evaluateEligibility(
   if (meta.blpProbe === "unknown") floor.add("metadata_unavailable");
   if (meta.namespace !== 0) floor.add("non_mainspace");
   if (meta.blpProbe === "present") floor.add("blp_category");
-  if (now.getTime() - new Date(meta.revisionTimestamp).getTime() < FRESHNESS_WINDOW_MS) {
-    floor.add("recently_edited");
-  }
+  const revisionAgeMs = now.getTime() - Date.parse(meta.revisionTimestamp);
+  if (Number.isNaN(revisionAgeMs)) floor.add("metadata_unavailable");
+  if (revisionAgeMs < FRESHNESS_WINDOW_MS) floor.add("recently_edited");
 
   const advisory = scanWikitextSignals(meta.wikitext); // sorted, deduped advisory codes
   // Canonical order: floor codes in FLOOR_ORDER, then blp_wikitext, then sorted dispute_template:*

@@ -27,7 +27,7 @@ const sourceSerif = Source_Serif_4({
 });
 
 export const metadata: Metadata = {
-	title: "WikiAsOfNow",
+	title: { default: "WikiAsOfNow", template: "%s · WikiAsOfNow" },
 	description: "Find stale time-bound claims in Wikipedia articles with a deterministic detector.",
 };
 
@@ -46,8 +46,8 @@ export default function RootLayout({
 					{/* Global nav — the only cross-page entry point into the easy-win lane, About, and Privacy.
 					    Iron-gall links per the Two Lanes Rule; the global :focus-visible ring (globals.css)
 					    makes every link keyboard-reachable. The auth chip reflects real sign-in state. */}
-					<nav className="border-b border-hairline-gray bg-shelf-gray">
-						<div className="mx-auto flex max-w-3xl items-baseline gap-6 px-6 py-3">
+					<nav aria-label="Site" className="border-b border-hairline-gray bg-shelf-gray">
+						<div className="mx-auto flex max-w-3xl flex-wrap items-baseline gap-x-6 gap-y-1 px-6 py-3">
 							<Link href="/" className="font-serif text-sm font-medium text-ink-white underline-offset-2 hover:underline">
 								WikiAsOfNow
 							</Link>

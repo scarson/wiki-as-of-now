@@ -1,18 +1,23 @@
 // ABOUTME: Show-your-work view — renders a research pack's selected evidence, dropped dispositions, and query log (G6/G7).
 // ABOUTME: Thin glue: resolves D1, calls getSurfaceablePack + toTransparencyView, renders in the dark archival system.
+import type { Metadata } from "next";
 import Link from "next/link";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { d1Executor } from "@/db/client";
 import { getSurfaceablePack } from "@/db/research-packs";
 import { toTransparencyView } from "@/transparency/surface-pack";
+import { isWebAddress } from "@/app/web-address";
 import { EvidenceCard } from "@/app/worksheet/components/EvidenceCard";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = { title: "How this was researched" };
 
 /** Calm, archival degradation panel — a degraded read is a "recompute it" note, never a red alarm. */
 function Notice({ children }: { children: React.ReactNode }) {
   return (
     <main className="mx-auto max-w-3xl px-6 py-12">
+      <h1 className="mb-4 font-serif text-2xl font-medium tracking-tight text-ink-white">How this was researched</h1>
       <p className="rounded-md border border-hairline-gray bg-shelf-gray px-4 py-3 text-sm text-dust-gray">{children}</p>
       <Footer />
     </main>
@@ -74,8 +79,8 @@ export default async function TransparencyPage({
           <p className="text-sm text-dust-gray">No evidence was surfaced for this claim.</p>
         ) : (
           <ul className="space-y-4">
-            {view.selected.map((c) => (
-              <li key={c.url}>
+            {view.selected.map((c, i) => (
+              <li key={i}>
                 <EvidenceCard card={c} />
               </li>
             ))}
@@ -93,19 +98,23 @@ export default async function TransparencyPage({
           <p className="text-sm text-dust-gray">No candidates were dropped.</p>
         ) : (
           <ul className="space-y-2">
-            {view.dropped.map((d) => (
+            {view.dropped.map((d, i) => (
               <li
-                key={d.url}
+                key={i}
                 className="rounded-md border border-hairline-gray bg-shelf-gray px-4 py-3 text-sm"
               >
-                <a
-                  href={d.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-mono text-xs text-iron-gall underline underline-offset-2 break-all"
-                >
-                  {d.url}
-                </a>
+                {isWebAddress(d.url) ? (
+                  <a
+                    href={d.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-mono text-xs text-iron-gall underline underline-offset-2 break-all"
+                  >
+                    {d.url}
+                  </a>
+                ) : (
+                  <span className="font-mono text-xs text-body-gray break-all">{d.url}</span>
+                )}
                 <p className="mt-1 text-dust-gray">{d.reasonLabel}</p>
               </li>
             ))}
@@ -123,8 +132,8 @@ export default async function TransparencyPage({
           <p className="text-sm text-dust-gray">No search queries were recorded.</p>
         ) : (
           <ul className="space-y-1 font-mono text-xs text-body-gray">
-            {view.queries.map((q) => (
-              <li key={q} className="rounded bg-shelf-gray px-3 py-2">
+            {view.queries.map((q, i) => (
+              <li key={i} className="rounded bg-shelf-gray px-3 py-2">
                 {q}
               </li>
             ))}

@@ -30,8 +30,8 @@ This document serves three audiences. Start here, then go directly to the sectio
 | 2 | [Detector (deterministic stale-claim detection)](#section-2-detector-deterministic-stale-claim-detection) | `src/detector/*` — markers, suppression, scoring, orchestration, fixtures | DET-1 – DET-3 | §2.C |
 | 3 | [Safe-lane / untrusted-content scanning](#section-3-safe-lane--untrusted-content-scanning) | `src/safelane/*` — wikitext signal scans running on attacker-controllable article content | SAFE-1 | §3.C |
 | 4 | [Deploy / CI (wrangler, GitHub Actions, OpenNext)](#section-4-deploy--ci-wrangler-github-actions-opennext) | `wrangler.jsonc`, `workers/research/wrangler.jsonc`, `.github/workflows/*`, OpenNext build | CI-1 – CI-4 | §4.C |
-| 5 | [Research enqueue gating & metered spend](#section-5-research-enqueue-gating--metered-spend) | every path onto the metered/G11 research lane; per-user + global quota | GATE-1 – GATE-2 | §5.C |
-| 6 | [Workers AI model integration](#section-6-workers-ai-model-integration) | `src/research/ai-client.ts`, model-config, anything calling `env.AI.run()` | AI-1 – AI-2 | §6.C |
+| 5 | [Research enqueue gating & metered spend](#section-5-research-enqueue-gating--metered-spend) | every path onto the metered/G11 research lane; per-user + global quota | GATE-1 – GATE-4 | §5.C |
+| 6 | [Workers AI model integration](#section-6-workers-ai-model-integration) | `src/research/ai-client.ts`, model-config, anything calling `env.AI.run()` | AI-1 – AI-3 | §6.C |
 | — | [Orchestration](#orchestration) | Parallel subagent dispatch and output persistence | ORCH-1 – ORCH-3 | §Orchestration.C |
 | A | [Historical Changelog](#appendix-a-historical-changelog) | Provenance, validation dates, review process meta-observations | — | — |
 | B | [Unified Summary Table](#appendix-b-unified-summary-table) | All pitfalls at a glance, with severity and status | — | — |
@@ -64,7 +64,7 @@ This document serves three audiences. Start here, then go directly to the sectio
 
 **Why It Matters:** Tests run on better-sqlite3 (testing-pitfalls §8); D1 only runs in deployed Workers. A seam shaped by the lenient local engine passes every test and then throws or mis-binds the moment it touches real D1 — exactly the divergence the local↔D1 parity discipline exists to prevent, but at the API-shape level rather than the FK level.
 
-**The Fix:** Shape the port by the **stricter** engine. The port is async and binds uniformly: `prepare(sql).bind(...params).run()` / `.all<T>()` (run/all take no args). The D1 adapter delegates to D1's `bind` and **unwraps `all().results`** to a plain array; the better-sqlite3 adapter captures params in `bind()` and applies them at `run`/`all`, returning resolved Promises. Do **not** surface `lastInsertRowid`/`changes` on the port unless a caller needs it — the two engines report it differently (better-sqlite3 `lastInsertRowid` vs D1 `meta.last_row_id`), so adding it later (shaped, again, by both) is cheaper than carrying a wrong abstraction. Likewise, the port has no transaction/batch primitive yet; a multi-statement replace (delete-then-insert) is sequential and idempotent-on-re-run rather than atomic — if atomicity becomes required, add D1 `batch()` behind the port, don't special-case better-sqlite3 transactions.
+**The Fix:** Shape the port by the **stricter** engine. The port is async and binds uniformly: `prepare(sql).bind(...params).run()` / `.all<T>()` (run/all take no args). The D1 adapter delegates to D1's `bind` and **unwraps `all().results`** to a plain array; the better-sqlite3 adapter captures params in `bind()` and applies them at `run`/`all`, returning resolved Promises. Do **not** surface `lastInsertRowid`/`changes` on the port unless a caller needs it — the two engines report it differently (better-sqlite3 `lastInsertRowid` vs D1 `meta.last_row_id`), so adding it later (shaped, again, by both) is cheaper than carrying a wrong abstraction. The port's `batch(statements)` is atomic on both engines (D1 `batch()`, a better-sqlite3 transaction). Use it for any multi-statement write whose halves must not be seen apart, such as replacing a set of rows: requests overlap in production, and sequential statements let one reader see a half-written set or two writers store it twice. It returns no rows, so read what you need first.
 
 **The Lesson:** When one interface abstracts two implementations, design it against the **least forgiving** contract, not the one your tests happen to run on. The lenient engine will pass anything; only the strict engine's requirements (D1's mandatory `bind`, its result envelope, its distinct metadata field names) tell you the true shape of the seam.
 
@@ -125,9 +125,9 @@ This document serves three audiences. Start here, then go directly to the sectio
 - **Inline-year requirement.** A claim with no 4-digit year *in the same sentence* is never flagged (e.g. SBX-1's "the first such vessel is scheduled to be based in Adak Island" — famously stale, but no inline year). The detector cannot resolve cross-sentence/relative dates deterministically.
 - **Earliest-past-year selection + dateline (`detect.ts` Step 3 × `suppress.ts` Rule 1).** `detect.ts` anchors each candidate to the *earliest* past year. For "In 2015, … was expected to deliver in 2020." the chosen year is the dateline (2015), so Rule 1 suppresses the whole sentence and the 2020 forward target is missed. Switching to "prefer the later target year" would re-flag a large set of genuinely-ambiguous historical-announcement sentences (the gold negatives), *lowering* precision — so the earliest-year choice is the precision-favoring one. Do not "fix" it without re-running the precision gate.
 - **`By <year>` deadline ambiguity.** "By 2025, the fleet will reach full strength." (a forward deadline, stale once past) is suppressed by the same dateline rule that correctly suppresses "By May 2022, the Navy shifted its plans…". Distinguishing them needs verb-tense analysis; precision-over-recall keeps `By` in the frame and accepts the deadline-recall loss.
-- **Mid-sentence attribution (now handled by Rule 4 for the clear cases).** Historical narration where a reporting/event verb is dated *mid*-sentence ("The Indian Army first announced plans to acquire 145 M777s … **in January 2010**.", "Reuters **reported on 1 June 2022** that … plans to sell…", "**released** a draft solicitation **on June 22, 2018** …") is suppressed by `suppress.ts` Rule 4: a past reporting/event verb (`announced|reported|stated|…|awarded|ordered|signed|published|…`) followed, within the same clause, by an `on/in <date>` whose year is the claim's anchor year. **Keep the verb list to event/reporting verbs only** — never forward-action verbs (deliver, field, build, complete, launch), which are often the claim itself ("will be **completed in 2024**"), and require the verb to *precede* the date, so a directly-asserted forward target is never read as a dateline. The remaining residuals — date-*then*-verb ("**in February 2025** it announced…"), `by <year>` deadlines, and non-reporting verbs — are the rising-risk long tail, left unlabeled in the gold set rather than mislabeled.
+- **Mid-sentence attribution (now handled by Rule 4 for the clear cases).** Historical narration where a reporting/event verb is dated *mid*-sentence ("The Indian Army first announced plans to acquire 145 M777s … **in January 2010**.", "Reuters **reported on 1 June 2022** that … plans to sell…", "**released** a draft solicitation **on June 22, 2018** …") is suppressed by `suppress.ts` Rule 4: a past reporting/event verb (`announced|reported|stated|…|awarded|ordered|signed|published|…`) followed, within the same clause, by an `on/in <date>` whose year is the claim's anchor year. **Keep the verb list to event/reporting verbs only** — never forward-action verbs (deliver, field, build, complete, launch), which are often the claim itself ("will be **completed in 2024**"), and require the verb to *precede* the date, so a directly-asserted forward target is never read as a dateline. The reverse order, date-*then*-verb ("**in February 2025** it announced…"), is handled in `governs.ts` by dropping only that year, so a later target still anchors the claim. The remaining residuals — `by <year>` deadlines and non-reporting verbs — are the rising-risk long tail, left unlabeled in the gold set rather than mislabeled.
 
-- **Cross-sentence resolution is a residual FALSE POSITIVE (not a recall gap).** `suppress.ts` Rule 3 only sees resolution cues *within the same sentence*. When a forward claim is resolved/scrapped by the NEXT sentence — e.g. "The Fehmarn Belt bridge was originally expected to be completed by 2018. **However, in late 2010 … an immersed tunnel would instead** present fewer construction risks…" — the detector flags the first sentence (marker + inline year) as stale, but it is not (the plan was abandoned). Surfaced by the recall work, which correctly labels these not-stale; the precision gold has one such entry (fehmarn) labeled `stale:false` to document the class. Catching it would need cross-sentence context, which the sentence-level detector lacks — same root as the other DET-2 gaps (no notion of which year/claim is live). Left as a documented residual FP, caught downstream by the human-verification gate.
+- **Cross-sentence resolution is a residual FALSE POSITIVE (not a recall gap).** `suppress.ts` Rules 3 and 5 only see resolution cues *within the same sentence*. When a forward claim is resolved/scrapped by the NEXT sentence — e.g. "The Fehmarn Belt bridge was originally expected to be completed by 2018. **However, in late 2010 … an immersed tunnel would instead** present fewer construction risks…" — the detector flags the first sentence (marker + inline year) as stale, but it is not (the plan was abandoned). Surfaced by the recall work, which correctly labels these not-stale; the precision gold has one such entry (fehmarn) labeled `stale:false` to document the class. Catching it would need cross-sentence context, which the sentence-level detector lacks — same root as the other DET-2 gaps (no notion of which year/claim is live). Left as a documented residual FP, caught downstream by the human-verification gate.
 
 **The Lesson:** When a design bias (precision over recall) creates deliberate blind spots, enumerate them next to the code and in the plan's Discoveries. A recall gap that is written down is a design decision; the same gap undocumented is a latent bug report waiting to waste a future session.
 
@@ -163,6 +163,9 @@ The working fix is NOT whole-sentence suppression but a **year-eligibility filte
 - [ ] **Gold set built from real detector output, not idealized sentences** — run the detector on the fixtures and label what it actually flags (DET-1)
 - [ ] **Accepted recall gaps are documented in the plan + here, not silently present** — inline-year requirement, earliest-year/dateline interaction, `By`-deadline, mid-sentence attribution (DET-2)
 - [ ] **Mid-sentence attribution (Rule 4) uses event/reporting verbs ONLY, verb-before-date** — never forward-action verbs (deliver/build/complete/launch), or "will be completed in 2024" gets wrongly suppressed (DET-2)
+- [ ] **A fired suppression rule vetoes the claim** — never weigh it against `temporalRisk`, which is the claim's age and has no upper bound (DET-1)
+- [ ] **A rule change is judged on every fixture flag it adds or drops, not on the gold metrics** — gold precision stayed at 0.970 while only 52% of all flags were true; see [the 2026-12-22 error analysis of all fixture flags](../design/2026-12-22-detector-error-analysis.md) (DET-1)
+- [ ] **Look-back from a year reads a bounded window** — a crafted sentence can hold thousands of years, so searching all preceding text is quadratic (SAFE-1, untrusted-input scans must be linear)
 - [ ] **Incidental historical years are NOT "fixed" with a range/verb rule** — those traps over-suppress real positives ("From 2015 to 2022 … will be manufactured") or break forward claims; leave the FP unlabeled, don't game precision (DET-3)
 
 ---
@@ -181,7 +184,7 @@ The working fix is NOT whole-sentence suppression but a **year-eligibility filte
 
 **Why It Matters:** The scanner runs on attacker-controllable wikitext. The easy-win lane calls it at fan-out scale (many articles per Worker invocation). A superlinear scan converts an article-shaped HTTP request into a Cloudflare Worker CPU-DoS — no auth bypass required, cheaply amplified on the public instance. The safe-lane gate has the same exposure; it checks every article before allowing it into the research queue.
 
-**The Fix:** Make each **failing** match-start O(1) by requiring the **first captured character** to exclude the opening/closing delimiters and common separators. For a `{{template|…}}` scan: require the first body char to be `[^{}|\n]`; for a `[[link|…]]` scan: `[^[\]|\n]`. With this in place, delimiter spam (`{{{{{{{{…}}}}}}}}`) is rejected at position 0 of the potential body — no body scan occurs. Verify linearity with a **pathological-input perf test**: construct a multi-MB string of pure delimiter spam, run `scanWikitextSignals` on it, and assert the result is `[]` within a tight time bound (see `test/safelane/wikitext-signals.test.ts`).
+**The Fix:** Make each **failing** match-start O(1) by requiring the **first captured character** to exclude the opening/closing delimiters and common separators. For a `{{template|…}}` scan: require the first body char to be `[^{}|\n]`; for a `[[link|…]]` scan: `[^[\]|\n]`. With this in place, delimiter spam (`{{{{{{{{…}}}}}}}}`) is rejected at position 0 of the potential body — no body scan occurs. **That rule alone is not enough:** an optional whitespace run before the body (`\s*`) and an opener that is never closed (`<!--`, `<nowiki>`) are also rescanned from every start. Exclude the delimiter from the whole captured class, trim afterwards, and find closers with a forward search that is never repeated once it fails (`src/safelane/wikitext-segments.ts`). Verify linearity with a **pathological-input perf test**: construct a multi-MB string of pure delimiter spam, run `scanWikitextSignals` on it, and assert the result is `[]` within a tight time bound (see `test/safelane/wikitext-signals.test.ts`).
 
 **The Lesson:** When a regex runs over untrusted input, reason about **match-start count × per-start work**, not just per-match length. A bounded body group caps per-match cost but does nothing to limit start count. Cap the **number of viable starts** by constraining the first character of the match body so delimiter spam is rejected O(1) per position. Prove linearity with a pathological-input perf test asserting a tight time bound — don't rely on casual benchmarking or visual inspection of the regex. See `docs/pitfalls/testing-pitfalls.md` §1 (pristine output) for the perf-test discipline.
 
@@ -190,6 +193,8 @@ The working fix is NOT whole-sentence suppression but a **year-eligibility filte
 ### Review Checklist
 
 - [ ] **Every regex that scans article wikitext is provably linear in input length** — reason about match-start count × per-start work, not just per-match length; delimiter spam (`{{{{…}}}}`, `[[[[…]]]]`) must be rejected O(1) per position (SAFE-1)
+- [ ] **Unclosed openers and long whitespace runs are covered**, not only delimiter spam. Test how time grows as input doubles (`test/helpers/growth.ts`), which stays reliable on a busy machine (SAFE-1)
+- [ ] **A parsing library is untrusted-input code too** — bound what reaches it, such as nesting depth, because its own scans may not be linear (SAFE-1)
 - [ ] **A pathological-input perf test asserts `[]` within a tight time bound** — multi-MB delimiter spam run through the scanner; absence of this test leaves linearity unproven (SAFE-1)
 - [ ] **The first character of every captured body group excludes the relevant delimiters and separators** — e.g. `[^{}|\n]` for `{{…}}`, `[^[\]|\n]` for `[[…]]`; a body starting with a delimiter means the regex must scan the full bounded window before rejecting (SAFE-1)
 
@@ -229,7 +234,7 @@ The working fix is NOT whole-sentence suppression but a **year-eligibility filte
 
 ### CI-3: `remote: true` Bindings Open a Login-Gated Proxy in Credential-Free Contexts (Test Pool + `next build`)
 
-**The Flaw:** Workers AI has no local emulation, so both wrangler configs mark the `ai` binding `remote: true`. That flag is right for `wrangler dev`/deploy, but two contexts that must run credential-free *also* read it and open a wrangler remote-proxy session that requires a logged-in Cloudflare account: (1) `@cloudflare/vitest-pool-workers` at pool start, so `pnpm test:workers` tries remote mode; and (2) `initOpenNextCloudflareForDev()`, which `next.config.ts` called unconditionally — so it ran during `next build` (not just `next dev`) and opened the same proxy via `getPlatformProxy`. Both failed in CI with `You must be logged in to use wrangler dev in remote mode`, but passed locally because the dev was logged in.
+**The Flaw:** Workers AI has no local emulation, so both wrangler configs mark the `ai` binding `remote: true`. That flag is right for `wrangler dev`/deploy, but two contexts that must run credential-free *also* read it and open a wrangler remote-proxy session that requires a logged-in Cloudflare account: (1) `@cloudflare/vitest-plugin` at pool start, so `pnpm test:workers` tries remote mode; and (2) `initOpenNextCloudflareForDev()`, which `next.config.ts` called unconditionally — so it ran during `next build` (not just `next dev`) and opened the same proxy via `getPlatformProxy`. Both failed in CI with `You must be logged in to use wrangler dev in remote mode`, but passed locally because the dev was logged in.
 
 **Why It Matters:** The failure is invisible to whoever authored it — their machine is authenticated — and surfaces only in CI, a fresh clone, or a teammate's checkout. It also masquerades as two unrelated problems: identical error message, two different fix sites (vitest config vs. next.config).
 
@@ -287,9 +292,47 @@ The working fix is NOT whole-sentence suppression but a **year-eligibility filte
 
 **Why It Matters:** "Write-once ledger committed atomically with the pack" gives idempotency (no double-charge for the *same* claim), NOT a daily-count bound. The advisory pre-check is racy by construction. Together these made the documented per-user budget guarantee false.
 
-**The Fix:** Thread the enqueuer's real `userId` end-to-end (gate → `ResearchMessage` → `commitTerminal` → `quota_ledger`, seeding that user in the same atomic batch). Enforce the cap at the **sequential consumer's commit** (`handleResearchMessage`): count committed packs for the pack's UTC day (per-user + global) and if at/over cap, do not insert — ACK with a codes-only `quota_exceeded` audit (drop, don't retry-loop). The consumer is sequential (CC-16), so count-then-insert there is race-free; the pre-check stays as advisory fast-fail UX.
+**The Fix:** Thread the enqueuer's real `userId` end-to-end (gate → `ResearchMessage` → `commitTerminal` → `quota_ledger`, seeding that user in the same atomic batch). Enforce the cap at the **sequential consumer's commit** (`handleResearchMessage`): count committed packs for the pack's UTC day (per-user + global) and if at/over cap, do not insert — ACK with a codes-only `quota_exceeded` audit (drop, don't retry-loop). The consumer is sequential **only because `max_concurrency` is 1** (GATE-3), so count-then-insert there is race-free; the pre-check stays as advisory fast-fail UX. A cap checked only at commit bounds stored packs, not spend: check it **before** the metered call as well, and keep the commit-time check as the authority.
 
 **The Lesson:** A cap is only as strong as its most-serialized enforcement point. Don't claim a hard bound from a pre-check that reads state written after the action it gates. Enforce at the single serialized writer (here, the sequential queue consumer), and make sure the identity the cap is keyed to actually travels to that writer — a metered unit charged to the wrong user is an uncapped user.
+
+---
+
+### GATE-3: A Queue Consumer Is Concurrent Unless `max_concurrency` Is 1, and `retry()` Spends `max_retries`
+
+**The Flaw:** Two Cloudflare Queues defaults contradicted what the code and its comments asserted. (1) The consumer was called "sequential", but only `max_batch_size: 1` was set. That bounds one invocation; with `max_concurrency` unset the platform runs up to its maximum number of invocations at once. (2) The kill switch paused work by calling `message.retry()` on every delivery. An explicit retry counts against `max_retries`, so paused messages reached the dead-letter queue, which has no consumer here, in under a second.
+
+**Why It Matters:** Overlapping consumers all read the same committed count before any of them inserts, so the daily cap (GATE-2) is overrun, per-host politeness (G14) is lost, and a redelivered message is researched twice. The kill switch, the control used during an incident, silently discarded work users had been told was queued. Unit tests cannot see either: they drive the handler directly.
+
+**The Fix:** Set `max_concurrency: 1` in every consumer block and assert it in `test/config/wrangler-config.test.ts`. To pause, send a delayed copy of the message back to the queue and ack the original (`holdMessages` in `src/queue/research-jobs.ts`).
+
+**The Lesson:** When correctness rests on a platform setting, put the assertion in a config test, not in a comment. Read what a disposition call costs: "retry" means "count one more failure", not "later".
+
+---
+
+### GATE-4: Never Store a Transient Failure as a Terminal, Write-Once Result
+
+**The Flaw:** Research packs are write-once, and an empty result is a terminal `no_proposals` pack. Failures that said nothing about the evidence took that path: every candidate page timing out, a connection dropped mid-page, and a filter that discarded every query all ended as "no evidence found".
+
+**Why It Matters:** The stored pack blocks real research for that claim and revision for good, and the worksheet tells the editor that nothing was found when nothing was read.
+
+**The Fix:** Return a typed failure where the fault occurs, and map "nothing could be read" to `ProviderUnavailableError`, which stores nothing and is retried. Check every fetch on the path: a page is fetched again for the quote check, and that second fetch can fail on its own. Keep lasting failures (an HTTP 404, a redirect, an unsupported type) terminal, and bound the retries (GATE-5).
+
+**The Lesson:** Before writing a permanent "none", ask whether the code looked and found nothing, or never looked.
+
+---
+
+### GATE-5: A Retry Must Be Bounded, Counted and Unable to Block Other Work
+
+**The Flaw:** The first fix for GATE-4 made an unreachable claim retryable and stored nothing. Nothing else then knew the run had happened: the caps count ledger rows, which are written only with a pack, and the seeder orders by page, so the same claims were picked first at every tick.
+
+**Why It Matters:** In a simulation with ten unreachable claims at the front, no other claim was ever researched, while each day paid for 120 model calls and 720 searches that no cap could see.
+
+**The Fix:** Each run gets a `research_failures` row before it spends anything, and the batch that stores its pack removes the row, so a run that is cut off midway still counts. Rows have their own daily budget, per user and in total. Failed claims are seeded last and drop out after a set number of failures, which expire after `FAILURE_WINDOW_DAYS`. Redelivery waits (`RETRY_DELAY_SECONDS`) so a short outage does not use up every attempt at once.
+
+**Mistakes made on the way:** counting only in a `catch` missed runs that were killed; one shared budget let a single user stop everyone; and a count that never expired let a one-day provider outage retire healthy claims for good.
+
+**The Lesson:** Whenever a path changes from "store and stop" to "retry", ask what bounds the total, which counter sees the cost, and what waits behind it.
 
 ---
 
@@ -300,6 +343,9 @@ The working fix is NOT whole-sentence suppression but a **year-eligibility filte
 - [ ] **G11 lives in ONE shared helper** used by every gate, never a divergent copy (GATE-1)
 - [ ] **The metered cap is enforced at the sequential consumer's commit**, not only by the advisory producer-side pre-check (GATE-2)
 - [ ] **The enqueuer's real `userId` travels on `ResearchMessage` to the ledger row** — a hardcoded/wrong owner makes the per-user cap unenforceable; a coupled test must drive the real commit as a non-admin user and assert the per-user cap trips (GATE-2)
+- [ ] **The cap is also checked before the metered call**, and a test asserts how many times that call ran, not only how many rows were stored (GATE-2)
+- [ ] **Every queue consumer block sets `max_concurrency: 1`**, pinned by the config test; pausing never uses `retry()` (GATE-3)
+- [ ] **No transient failure can end as a stored terminal result** (GATE-4)
 
 ---
 
@@ -333,6 +379,18 @@ The working fix is NOT whole-sentence suppression but a **year-eligibility filte
 
 ---
 
+### AI-3: `fetch` Follows Redirects Unless Told Not To — Guards on the Requested URL Then Check the Wrong Page
+
+**The Flaw:** `fetchSourceText` rejected any 3xx status, but passed no `redirect` option, so the platform followed the redirect and the check only ever saw the final 200. Every test handed it a fake 3xx response and passed.
+
+**Why It Matters:** The scheme, SSRF, per-host and circular-source checks all run on the URL that was requested. A redirect to Wikipedia produced a verified evidence card that named a different site.
+
+**The Fix:** Pass `redirect: "manual"`. The design says `"error"`, but workerd rejects that value with a `TypeError`. `test/workers/source-fetch.test.ts` proves the behaviour with workerd's own `fetch` against `upstreamFixture` in `vitest.workers.config.mts`.
+
+**The Lesson:** An injected transport returns what the design assumes, not what the platform does. Any guard that depends on a platform default needs one test against the real platform implementation.
+
+---
+
 ### Review Checklist
 
 - [ ] **Chat models are called via `messages`, never raw `prompt`** — prompt mode skips the chat template and an instruction-tuned model free-continues the text (AI-1)
@@ -340,6 +398,7 @@ The working fix is NOT whole-sentence suppression but a **year-eligibility filte
 - [ ] **`maxTokens` budgets for reasoning burn on thinking models** — content starved to null with `finish_reason: length` is the symptom (AI-1)
 - [ ] **Any new/changed model id was probed live (raw envelope inspected) before deploy, and the observed envelope is a committed test fixture** (AI-1)
 - [ ] **No detached global `fetch` (or other platform global) is stored and invoked through a property** — wrap in a lambda or detach to a local before calling; receiver-contract tests pin the seams (AI-2)
+- [ ] **Every fetch whose URL was checked passes `redirect: "manual"`**, or re-checks each hop (AI-3)
 
 ---
 
@@ -395,6 +454,15 @@ Pitfalls that arise when a session dispatches parallel subagents and consolidate
 <!-- - Added PREFIX-N (<title>) — <what and why> -->
 <!-- - Updated PREFIX-M — <what changed> -->
 
+## 2026-12-22 — Full-codebase bug hunt (`docs/bug-hunts/2026-12-22-full-codebase-*.md`)
+- Added GATE-5 (retries must be bounded, counted and unable to block other work).
+- Added GATE-3 (queue concurrency and retry accounting), GATE-4 (transient failures stored as terminal results) and AI-3 (redirects followed by default).
+- Updated SAFE-1: unclosed openers, whitespace runs and third-party parsers need the same care as delimiter spam.
+- Updated GATE-2: the cap is also checked before the metered call, and "sequential" depends on GATE-3.
+
+## 2026-12-22 — Detector error analysis over all fixture flags
+- Updated DET-2 (named recall gaps) — the date-then-verb residual is handled by dropping the statement's year; Rule 5 (reported setback) added. Added three detector checklist items: a fired rule is a veto, judge rules on every changed fixture flag, and bound the look-back from a year. Source: [the error analysis](../design/2026-12-22-detector-error-analysis.md).
+
 ## 2026-07-18 — Claim-referent-context slice (migration 0010)
 - Added DB-3 (`ALTER TABLE ADD COLUMN` forces a specific splice in `schema.sql`) — the byte-parity test compares `sqlite_master` stored DDL, and SQLite splices `, col TYPE)` before the closing paren; the "pretty" formatting instinct fails parity. Discovered adding `stale_candidates.surrounding_text` ([PR #53](https://github.com/scarson/wiki-as-of-now/pull/53)).
 
@@ -443,6 +511,11 @@ Pitfalls that arise when a session dispatches parallel subagents and consolidate
 | CI-1 | GitHub Actions Rejects the `secrets` Context in ANY `if:` — Guard on env-Mapped Values Instead | HIGH | VALIDATED | Deploy / CI |
 | AI-1 | Validate the LIVE Model's Envelope, Input Mode, and Reasoning Budget — Fixtures Can't | HIGH | VALIDATED | Workers AI model integration |
 | AI-2 | Never Pass a Detached Global `fetch` — workerd Validates the Receiver | HIGH | VALIDATED | Workers AI model integration |
+| AI-3 | `fetch` Follows Redirects Unless Told Not To | HIGH | VALIDATED | Workers AI model integration |
+| GATE-1 | EVERY enqueue path onto the metered lane must go through the composed gate | CRITICAL | VALIDATED | Research enqueue gating & metered spend |
+| GATE-2 | Bound metered spend at the sequential consumer's commit | HIGH | VALIDATED | Research enqueue gating & metered spend |
+| GATE-3 | A Queue Consumer Is Concurrent Unless `max_concurrency` Is 1, and `retry()` Spends `max_retries` | HIGH | VALIDATED | Research enqueue gating & metered spend |
+| GATE-4 | Never Store a Transient Failure as a Terminal, Write-Once Result | HIGH | VALIDATED | Research enqueue gating & metered spend |
 | CI-2 | The OpenNext Build Shells Out to `pnpm build`; `--env=""` Silences the Multi-Env Dry-Run Warning | LOW | VALIDATED | Deploy / CI |
 | CI-3 | `remote: true` Bindings Open a Login-Gated Proxy in Credential-Free Contexts | MEDIUM | VALIDATED | Deploy / CI |
 | CI-4 | The Deployed Worker Bundle Has No Filesystem Outside the App Tree | HIGH | VALIDATED | Deploy / CI |

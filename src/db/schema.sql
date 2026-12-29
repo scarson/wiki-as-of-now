@@ -1,4 +1,4 @@
--- WikiAsOfNow cumulative schema: audit_log, articles, stale_candidates, eligibility_verdicts, research_packs, users, quota_ledger, seed_lists, seed_list_entries.
+-- WikiAsOfNow cumulative schema: audit_log, articles, stale_candidates, eligibility_verdicts, research_packs, users, quota_ledger, seed_lists, seed_list_entries, research_failures.
 -- Equivalent to applying every migrations/NNNN_*.sql in sorted order; the parity test enforces byte-identity.
 CREATE TABLE audit_log (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -25,6 +25,7 @@ CREATE TABLE stale_candidates (
   detector_version TEXT NOT NULL,
   source_revision_id INTEGER NOT NULL
 , surrounding_text TEXT);
+CREATE INDEX stale_candidates_page_id ON stale_candidates (page_id);
 CREATE TABLE eligibility_verdicts (
   page_id      INTEGER NOT NULL REFERENCES articles(page_id),
   revision_id  INTEGER NOT NULL,
@@ -68,6 +69,7 @@ CREATE TABLE quota_ledger (
   brave_query_count  INTEGER NOT NULL,   -- Brave queries issued producing this pack (observability)
   PRIMARY KEY (claim_key, source_revision_id)
 ) WITHOUT ROWID;
+CREATE INDEX quota_ledger_day_user ON quota_ledger (substr(evaluated_at, 1, 10), user_id);
 CREATE TABLE seed_lists (
   topic        TEXT    NOT NULL,   -- topic slug: 'military-procurement' | 'infrastructure-megaprojects'
   title        TEXT    NOT NULL,   -- human-readable topic name
@@ -85,3 +87,16 @@ CREATE TABLE seed_list_entries (
   pageview_count INTEGER NOT NULL,   -- summed views over the window (the ranking key snapshot)
   PRIMARY KEY (topic, rank)
 ) WITHOUT ROWID;
+CREATE TABLE research_failures (
+  id                 INTEGER PRIMARY KEY,
+  claim_key          TEXT    NOT NULL,   -- same identity as research_packs.claim_key
+  source_revision_id INTEGER NOT NULL,
+  utc_day            TEXT    NOT NULL,   -- YYYY-MM-DD
+  user_id            TEXT,               -- who the run is charged to; no foreign key: a run can precede the user row. NULL = detached by account deletion
+  page_id            INTEGER NOT NULL,   -- no foreign key: a run can fail because the page row is missing
+  section_heading    TEXT    NOT NULL,
+  sentence_text      TEXT    NOT NULL,
+  year               INTEGER NOT NULL
+);
+CREATE INDEX research_failures_day_user ON research_failures (utc_day, user_id);
+CREATE INDEX research_failures_page ON research_failures (page_id, source_revision_id);

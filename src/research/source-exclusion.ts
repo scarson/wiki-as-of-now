@@ -19,6 +19,7 @@ export const CIRCULAR_SOURCE_DOMAINS: readonly string[] = [
   "wikidata.org", // user-generated, largely Wikipedia-derived structured data
   "dbpedia.org", // structured extraction OF Wikipedia
   "wikiwand.com", // verbatim Wikipedia mirror/reader
+  "handwiki.org", // about 80% imported from Wikipedia, per its own About page
 ];
 
 /**

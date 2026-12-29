@@ -43,6 +43,13 @@ describe("fetchCategoryMembers", () => {
     expect(members).toEqual([]);
   });
 
+  it("rejects incomplete responses so they cannot replace a stored list", async () => {
+    const { WikimediaResponseError } = await import("../../src/ingest/wikimedia");
+    for (const body of [{}, null, { query: { categorymembers: [{ ns: 0, title: "A" }] } }]) {
+      await expect(fetchCategoryMembers("Category:X", { fetchFn: stubFetch(body) })).rejects.toBeInstanceOf(WikimediaResponseError);
+    }
+  });
+
   it("a maxlag error maps to WikimediaUnavailableError", async () => {
     const { WikimediaUnavailableError } = await import("../../src/ingest/wikimedia");
     await expect(
@@ -59,6 +66,21 @@ describe("fetchCategoryMembers", () => {
         fetchFn: stubFetch({ error: { code: "badparam", info: "nope" } }),
       })
     ).rejects.toBeInstanceOf(WikimediaResponseError);
+  });
+
+  it("a throttled or failing upstream with a JSON body is raised, never read as an empty category", async () => {
+    const { WikimediaResponseError, WikimediaUnavailableError } = await import("../../src/ingest/wikimedia");
+    for (const [status, expected] of [
+      [429, WikimediaUnavailableError],
+      [503, WikimediaUnavailableError],
+      [403, WikimediaResponseError],
+    ] as const) {
+      const err = await fetchCategoryMembers("Category:X", {
+        fetchFn: stubFetch({ message: "error" }, status, false),
+      }).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(expected);
+      expect((err as Error).message).toBe(`categorymembers returned HTTP ${status}`);
+    }
   });
 
   it("a non-JSON body maps to WikimediaResponseError", async () => {

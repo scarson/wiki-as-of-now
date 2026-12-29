@@ -476,6 +476,40 @@ describe("researchClaim pipeline", () => {
   });
 
   // -------------------------------------------------------------------------
+  // A page that was readable for the provider can fail when it is fetched again for the quote check.
+  // -------------------------------------------------------------------------
+  describe("a temporary failure while checking quotes", () => {
+    const proposals = [
+      { url: "https://busy.example.com/", proposedQuote: "confirmed on 3 May 2024", advisorySupport: true },
+      { url: "https://other.example.org/", proposedQuote: "the event happened in 2023", advisorySupport: true },
+    ];
+    const run = (busy: SourceFetchResult, otherText: string) =>
+      researchClaim(CLAIM, {
+        provider: fakeProvider(proposals),
+        fetchSource: async (url) => (url.includes("busy") ? busy : { ok: true, text: trusted(otherText) }),
+        now: NOW,
+      });
+
+    it.each<[string, SourceFetchResult]>([
+      ["HTTP 429", { ok: false, reason: "http_error", status: 429 }],
+      ["HTTP 503", { ok: false, reason: "http_error", status: 503 }],
+      ["a timeout", { ok: false, reason: "timeout" }],
+    ])("is provider_unavailable when no quote was verified: %s", async (_name, busy) => {
+      expect(await run(busy, "unrelated text")).toEqual({ status: "provider_unavailable" });
+    });
+
+    it("keeps the result when another quote was verified", async () => {
+      const outcome = await run({ ok: false, reason: "http_error", status: 429 }, "the event happened in 2023 there");
+      expect(outcome).toMatchObject({ status: "proposals_present", cards: [{ url: "https://other.example.org/" }] });
+    });
+
+    it("keeps the result when the failure is lasting", async () => {
+      const outcome = await run({ ok: false, reason: "http_error", status: 404 }, "unrelated text");
+      expect(outcome).toMatchObject({ status: "proposals_present", cards: [] });
+    });
+  });
+
+  // -------------------------------------------------------------------------
   // Test 9: repeatability (determinism)
   // -------------------------------------------------------------------------
   it("returns deep-equal output when called twice with the same input and stubs", async () => {

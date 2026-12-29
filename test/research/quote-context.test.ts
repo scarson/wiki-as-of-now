@@ -117,3 +117,29 @@ describe("sliceQuoteContext", () => {
   // Note: armDeterminismTraps() traps fetch/Date.now/Math.random only — NOT performance.now — so this
   // timing assertion is safe. Do NOT remove the perf test thinking the trap will break it.
 });
+
+describe("sliceQuoteContext — sides far longer than the cap", () => {
+  // Reference implementation: the documented rule applied to every code point of the side.
+  const trailing = (s: string) => {
+    const kept = [...s].slice(-CONTEXT_SIDE_CAP);
+    return kept.slice(kept.indexOf(" ") + 1).join("");
+  };
+  const leading = (s: string) => {
+    const kept = [...s].slice(0, CONTEXT_SIDE_CAP);
+    return kept.slice(0, kept.lastIndexOf(" ")).join("");
+  };
+
+  it.each([
+    ["BMP text", "alpha beta "],
+    ["astral text", "\u{1D49C}\u{1D49E} \u{1D49F} "],
+    ["mixed widths", "a\u{1F600}b c\u{1F680} "],
+  ])("matches the per-code-point rule for %s and never splits a surrogate pair", (_name, unit) => {
+    const before = unit.repeat(400);
+    const after = " " + unit.repeat(400).trimEnd();
+    const quote = "The bridge opened in 2021.";
+    const ctx = sliceQuoteContext(src(before + quote + after), quote);
+    expect(ctx).toEqual({ contextBefore: trailing(before), contextAfter: leading(after) });
+    expect(ctx.contextBefore?.isWellFormed()).toBe(true);
+    expect(ctx.contextAfter?.isWellFormed()).toBe(true);
+  });
+});

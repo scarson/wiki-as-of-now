@@ -156,6 +156,15 @@ describe("fetchArticle", () => {
     await expect(fetchArticle("Artemis program", { fetchFn })).rejects.toBeInstanceOf(WikimediaResponseError);
   });
 
+  it("classifies a JSON null response by HTTP status without breaking the lane", async () => {
+    for (const status of [200, 429]) {
+      const { fetchFn } = stubFetch(null, { ok: status === 200, status });
+      await expect(fetchArticle("Anything", { fetchFn })).rejects.toBeInstanceOf(
+        status === 429 ? WikimediaUnavailableError : WikimediaResponseError
+      );
+    }
+  });
+
   it("throws WikimediaResponseError when the revision carries no content", async () => {
     const { fetchFn } = stubFetch(okBody({ revisions: [{ revid: 1, parentid: 0, slots: { main: {} } }] }));
     await expect(fetchArticle("Artemis program", { fetchFn })).rejects.toBeInstanceOf(WikimediaResponseError);
@@ -200,14 +209,38 @@ describe("fetchArticle", () => {
     expect(err.message).toMatch(/no pages/i);
   });
 
-  // Gap 1 — line 200 else path: !res.ok with a non-503 status (e.g. 429 rate-limit) whose JSON
-  // body carries no error key → WikimediaResponseError mentioning the HTTP status code.
-  it("throws WikimediaResponseError on a non-503 non-ok response (e.g. 429) with no error body", async () => {
-    // body.error is absent, res.ok=false, res.status=429 → the else-branch of the 503 guard fires
-    const { fetchFn } = stubFetch({ query: { pages: [] } }, { ok: false, status: 429 });
+  // Gap 1: !res.ok with a status a retry will not cure (e.g. 403) whose JSON body carries no
+  // error key → WikimediaResponseError mentioning the HTTP status code.
+  it("throws WikimediaResponseError on a non-retryable non-ok response (e.g. 403) with no error body", async () => {
+    const { fetchFn } = stubFetch({ query: { pages: [] } }, { ok: false, status: 403 });
     const err = await fetchArticle("Artemis program", { fetchFn }).catch(e => e);
     expect(err).toBeInstanceOf(WikimediaResponseError);
-    expect(err.message).toMatch(/429/);
+    expect(err.message).toMatch(/403/);
+  });
+
+  it.each([429, 500, 502])("throws the retryable WikimediaUnavailableError on %d, with a JSON or an HTML body", async (status) => {
+    // Wikimedia's edge rate-limits per client address and answers 429 with an HTML page.
+    const json = stubFetch({}, { ok: false, status });
+    await expect(fetchArticle("Anything", { fetchFn: json.fetchFn })).rejects.toBeInstanceOf(WikimediaUnavailableError);
+    const html = stubFetch(null, { ok: false, status, throwJson: true });
+    await expect(fetchArticle("Anything", { fetchFn: html.fetchFn })).rejects.toBeInstanceOf(WikimediaUnavailableError);
+  });
+
+  it("treats 429 and 503 as retryable when the body carries an API error too", async () => {
+    for (const status of [429, 503]) {
+      const { fetchFn } = stubFetch({ error: { code: "ratelimited", info: "slow down" } }, { ok: false, status });
+      await expect(fetchArticle("Anything", { fetchFn })).rejects.toBeInstanceOf(WikimediaUnavailableError);
+    }
+  });
+
+  it("throws the retryable WikimediaUnavailableError when the connection drops while the body is read", async () => {
+    const fetchFn = async () => ({ ok: true, status: 200, json: async () => { throw new TypeError("terminated"); } });
+    await expect(fetchArticle("Anything", { fetchFn })).rejects.toBeInstanceOf(WikimediaUnavailableError);
+  });
+
+  it("throws the retryable WikimediaUnavailableError when the request itself fails", async () => {
+    const fetchFn = async () => { throw new TypeError("fetch failed"); };
+    await expect(fetchArticle("Anything", { fetchFn })).rejects.toBeInstanceOf(WikimediaUnavailableError);
   });
 
   // Additional coverage — maxlag error with no `info` field: `body.error.info ?? ""` branch.
@@ -224,8 +257,7 @@ describe("fetchArticle", () => {
   // Additional coverage — API error with no `code` field: `body.error.code ?? "unknown"` branch.
   it("throws WikimediaResponseError on an API error with no code field (code ?? 'unknown' branch)", async () => {
     const { fetchFn } = stubFetch(
-      { error: { info: "something went wrong" } }, // no `code` key
-      { ok: false, status: 500 }
+      { error: { info: "something went wrong" } } // no `code` key
     );
     const err = await fetchArticle("Artemis program", { fetchFn }).catch(e => e);
     expect(err).toBeInstanceOf(WikimediaResponseError);

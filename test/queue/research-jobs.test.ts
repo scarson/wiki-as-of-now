@@ -383,6 +383,28 @@ describe("handleResearchMessage — unexpected error containment", () => {
     expect(payload.reason).toBe("malformed_message");
   });
 
+  it("rejects an incomplete claim or invalid key before recording a run or logging content", async () => {
+    const exec = freshTestExecutor();
+    const audit = makeAuditLog(exec);
+    const packStore = makeResearchPackStore(exec);
+    const researchClaim = vi.fn();
+    const valid = { claimKey: "a".repeat(64), pageId: PAGE_ID, sourceRevisionId: SOURCE_REVISION_ID, input: makeInput() };
+    for (const message of [
+      { ...valid, input: {} },
+      { ...valid, input: { ...valid.input, year: null } },
+      { ...valid, input: { ...valid.input, sectionHeading: null } },
+      { ...valid, input: { ...valid.input, sourceRevisionId: 7 } },
+      { ...valid, claimKey: "untrusted text" },
+    ]) {
+      await handleResearchMessage(message as ResearchMessage, { audit, packStore, researchClaim, now: FIXED_NOW, quotaConfig: TEST_QUOTA });
+    }
+    expect(researchClaim).not.toHaveBeenCalled();
+    expect(await exec.prepare("SELECT id FROM research_failures").all()).toEqual([]);
+    const rows = await audit.read();
+    expect(rows).toHaveLength(5);
+    expect(rows[4].payload).toEqual({ claimKey: "malformed", reason: "malformed_message" });
+  });
+
   it("malformed message (empty claimKey) → handler RESOLVES (ack) + research.failed with malformed_message", async () => {
     allowConsole();
     const exec = freshTestExecutor();
@@ -654,6 +676,8 @@ describe("handleResearchMessage — concurrent double-write", () => {
 // ---------------------------------------------------------------------------
 
 describe("PackStore.commitTerminal", () => {
+  const RUN_ID = 1;
+
   it("happy path: persists both the pack and exactly one audit row using the real executor", async () => {
     const exec = freshTestExecutor();
     await upsertArticle(exec, {
@@ -689,7 +713,7 @@ describe("PackStore.commitTerminal", () => {
     };
 
     const store = makeResearchPackStore(exec);
-    await store.commitTerminal(pack, auditEntry, { neurons: 0, braveQueryCount: 0 }, "u_admin");
+    await store.commitTerminal(pack, auditEntry, { neurons: 0, braveQueryCount: 0 }, "u_admin", RUN_ID);
 
     // Pack must be persisted
     const packResult = await getPack(exec, claimKey, SOURCE_REVISION_ID);
@@ -743,7 +767,7 @@ describe("PackStore.commitTerminal", () => {
     const store = makeResearchPackStore(exec);
 
     // commitTerminal must reject (FK error)
-    await expect(store.commitTerminal(pack, auditEntry, { neurons: 0, braveQueryCount: 0 }, "u_admin")).rejects.toThrow(/FOREIGN KEY/i);
+    await expect(store.commitTerminal(pack, auditEntry, { neurons: 0, braveQueryCount: 0 }, "u_admin", RUN_ID)).rejects.toThrow(/FOREIGN KEY/i);
 
     // Pack must NOT be persisted (rolled back)
     expect(await packExists(exec, claimKey, SOURCE_REVISION_ID)).toBe(false);
@@ -757,7 +781,7 @@ describe("PackStore.commitTerminal", () => {
     expect(ledger[0].n).toBe(0);
   });
 
-  it("composition proof: commitTerminal issues exactly one batch([userStmt, packStmt, ledgerStmt, auditStmt]) — not independent .run() calls", async () => {
+  it("composition proof: commitTerminal issues exactly one batch([userStmt, packStmt, ledgerStmt, auditStmt, runStmt]) — not independent .run() calls", async () => {
     // Wrap a real executor in a thin spy that counts batch calls and statement count.
     const realExec = freshTestExecutor();
     await upsertArticle(realExec, {
@@ -837,11 +861,11 @@ describe("PackStore.commitTerminal", () => {
     };
 
     const store = makeResearchPackStore(spyExec);
-    await store.commitTerminal(pack, auditEntry, { neurons: 0, braveQueryCount: 0 }, "u_admin");
+    await store.commitTerminal(pack, auditEntry, { neurons: 0, braveQueryCount: 0 }, "u_admin", RUN_ID);
 
-    // batch must be called exactly once with exactly 4 statements (admin upsert, pack, quota ledger, audit)
+    // batch must be called exactly once with exactly 5 statements (admin upsert, pack, quota ledger, audit, run removal)
     expect(batchCallCount).toBe(1);
-    expect(batchStatementCount).toBe(4);
+    expect(batchStatementCount).toBe(5);
 
     // commitTerminal must NOT have issued independent .run() calls for the terminal path
     expect(prepareRunCount).toBe(0);
@@ -1101,5 +1125,32 @@ describe("enqueueResearch", () => {
     await enqueueResearch(queue, { pageId: PAGE_ID, sourceRevisionId: SOURCE_REVISION_ID, input });
 
     expect(sent[0].claimKey).toMatch(/^[0-9a-f]{64}$/);
+  });
+});
+
+describe("enqueueResearchBatch — sizes are measured in bytes", () => {
+  const cjkMessage = (chars: number): ResearchMessage => ({
+    claimKey: "a".repeat(64),
+    pageId: PAGE_ID,
+    sourceRevisionId: SOURCE_REVISION_ID,
+    input: makeInput({ claimText: "\u6a4b".repeat(chars) }), // 3 UTF-8 bytes per character
+  });
+
+  it("skips a message under the character limit but over the byte limit", async () => {
+    const sendBatch = vi.fn().mockResolvedValue(undefined);
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await enqueueResearchBatch({ sendBatch }, [cjkMessage(60_000)]);
+    expect(sendBatch).not.toHaveBeenCalled();
+    expect(warnSpy).toHaveBeenCalledWith("research.batch.message_skipped", {
+      claimKey: "a".repeat(64),
+      reason: "oversized_message_skipped",
+    });
+    warnSpy.mockRestore();
+  });
+
+  it("splits a chunk by bytes, not characters", async () => {
+    const sendBatch = vi.fn().mockResolvedValue(undefined);
+    await enqueueResearchBatch({ sendBatch }, [cjkMessage(30_000), cjkMessage(30_000), cjkMessage(30_000)]);
+    expect(sendBatch.mock.calls.map((c) => c[0].length)).toEqual([2, 1]);
   });
 });
