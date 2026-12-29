@@ -403,6 +403,7 @@ describe("what the first final check showed was missing", () => {
 		["If structural changes will be undertaken, a recipient shall develop, within six months of July 11, 1988, a transition plan setting forth the steps necessary.", "deadline"],
 		["For engines type certificated after January 1, 2023 and prior to May 24, 2024, compliance with this part must be demonstrated no later than August 22, 2024.", "deadline"],
 		["For Federal program changes that occur between November 8, 1984 and June 30, 1987, the State program must be modified by July 1, 1989.", "deadline"],
+		["(B) Accident years 1988 through 1991. For the 1988, 1989, 1990, and 1991 accident years unpaid losses must be discounted using composite factors.", "period"],
 		["The abbreviated report must be submitted by September 30, 2011.", "deadline"],
 		["Claims for certified nursery stock must be received by August 7, 2006.", "deadline"],
 		["The toxicity study required under paragraph (c)(2) of this section shall be completed and a final report submitted to EPA by January 27, 1991.", "deadline"],

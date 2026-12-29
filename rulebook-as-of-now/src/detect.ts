@@ -268,6 +268,7 @@ function classifyShape(d: DateMention, all: DateMention[], body: string, enclosi
 	if (RULE_BEFORE.test(before) && (FOR_A_CLASS.test(after) || CLASS_FIRST.test(before)) && rulesAfter(after)) return "window";
 	const yearly = (o: DateMention) => /year$|^season$/.test(o.kind);
 	if (yearly(d) && closes(after) && all.every(yearly) && !EXCEPTION.test(before) && !/\bfirst\b/.test(before) && !DATES_A_THING.test((ACTS_IN_YEAR.exec(before)?.[1] ?? "made").replace(/^\s+be \w+ed\b/, ""))) return "period";
+	if (year && /^For the $/.test(before) && /^ (?:accident|plan|tax|taxable|policy|benefit) years?\b/.test(after) && rulesAfter(after)) return "period";
 	if (year && (FEES_IN_YEAR.test(before) || (FOR_THE_YEAR.test(before) && /^, \d/.test(after)))) return "period";
 	if (SPARED_BEFORE.test(before) || (ONLY_INCURRED.test(before) && /^\s*[.,;]/.test(after)) || (NONE_BEFORE.test(before) && closes(after)) || (REMAINS_THROUGH.test(before) && /^,? (?:from|to)\b/.test(after))) return "window";
 	if (spanStart && (LEVIES_FROM.test(opening) || ((PAPERS_MADE.test(opening) || DURING_FROM.test(opening)) && rulesAfter(after)))) return "window";
