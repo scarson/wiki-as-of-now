@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
 import type { Revision } from "./extract";
 
+export type PagedRevision = Revision & { pageId: number };
 export interface RevisionStub { id: number; timestamp: string }
 type Json = Record<string, unknown>;
 export type FetchLike = (url: string, init: { headers: Record<string, string> }) => Promise<Response>;
@@ -17,7 +18,7 @@ const MAX_TRIES = 10;
 const MAX_WAIT_S = 60;
 
 interface RawRevision { revid: number; timestamp: string; slots?: { main?: { content?: string } } }
-interface RawPage { title?: string; missing?: boolean; revisions?: RawRevision[] }
+interface RawPage { pageid?: number; title?: string; missing?: boolean; revisions?: RawRevision[] }
 
 export class MediaWiki {
   requests = 0;
@@ -93,20 +94,20 @@ export class MediaWiki {
   }
 
   /** The newest text of many articles, keyed by the title that was asked for. */
-  async newest(titles: string[]): Promise<Map<string, Revision>> {
-    const out = new Map<string, Revision>();
+  async newest(titles: string[]): Promise<Map<string, PagedRevision>> {
+    const out = new Map<string, PagedRevision>();
     for (let i = 0; i < titles.length; i += TITLES_PER_REQUEST) {
       const asked = titles.slice(i, i + TITLES_PER_REQUEST);
       const renamed = new Map<string, string>();
       let more: Record<string, string> = {};
-      const byTitle = new Map<string, Revision>();
+      const byTitle = new Map<string, PagedRevision>();
       do {
         const body = await this.call({ action: "query", prop: "revisions", redirects: "1", titles: asked.join("|"), rvprop: "ids|timestamp|content", rvslots: "main", ...more });
         const q = (body.query ?? {}) as { pages?: RawPage[]; normalized?: Rename[]; redirects?: Rename[] };
         for (const r of [...(q.normalized ?? []), ...(q.redirects ?? [])]) renamed.set(r.from, r.to);
         for (const p of q.pages ?? []) {
           const r = p.revisions?.[0], text = r?.slots?.main?.content;
-          if (p.title && r && text !== undefined) byTitle.set(p.title, { id: r.revid, timestamp: r.timestamp, wikitext: text });
+          if (p.title && r && text !== undefined) byTitle.set(p.title, { pageId: p.pageid ?? 0, id: r.revid, timestamp: r.timestamp, wikitext: text });
         }
         more = (body.continue as Record<string, string> | undefined) ?? {};
       } while (Object.keys(more).length > 0);
@@ -138,6 +139,13 @@ export class MediaWiki {
 interface Rename { from: string; to: string }
 
 class Fatal extends Error {}
+
+/** About when a page was created, from its id, using `table` rows of [page id, YYYY-MM] in id order. */
+export function createdAbout(pageId: number, table: [number, string][]): string {
+  let month = table[0][1];
+  for (const [id, m] of table) if (id <= pageId) month = m;
+  return month;
+}
 
 /** The first revision of every quarter up to `until` (YYYY-MM), plus the very first, capped by thinning evenly. */
 export function sampleRevisions(all: RevisionStub[], until: string | null, cap = 60): RevisionStub[] {

@@ -155,7 +155,8 @@ export function extractText(article: ParsedArticle, timestamp: string): Statemen
         }
       }
       const done = OPENED.exec(text);
-      if (done && !forward) {
+      const neighbour = done && /\b(?:which|that|whose|who)\s+(?:\w+\s+)?$/i.test(text.slice(0, done.index));
+      if (done && !forward && !neighbour) {
         const d = governingDate(text, done.index);
         if (d && d.month <= now) out.push({ type: "opened", month: d.month, precision: d.precision, quote: text, where: "text", lead: inLead, via: "phrase" });
       }

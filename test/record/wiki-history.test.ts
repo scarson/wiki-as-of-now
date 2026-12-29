@@ -42,6 +42,10 @@ describe("buildProject", () => {
     const text = box("opened = 26 March 2008") + "'''Harbour Arena''' is a stadium.\n\n== History ==\nIt was completed in 1932 and used as a parade ground.";
     expect(buildProject("Harbour Arena", [rev(9, "2020-01-01", text)])).toMatchObject({ outcome: "opened", outcome_date: "2008-03" });
   });
+  it("does not take a neighbour's opening as its own", () => {
+    const text = "'''Harbour Arena''' is a stadium. The arena is south of Grand Hall, which opened in 2014.";
+    expect(buildProject("Harbour Arena", [rev(9, "2020-01-01", text)]).outcome).toBe("unfinished");
+  });
   it("records a cancellation", () => {
     const p = buildProject("Harbour Arena", [...history.slice(0, 2), rev(5, "2018-01-01", "'''Harbour Arena''' was a proposed stadium. It was cancelled in May 2017.")]);
     expect(p).toMatchObject({ outcome: "cancelled", outcome_date: "2017-05", first_promise: "2017-06" });
