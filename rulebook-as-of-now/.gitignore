@@ -6,3 +6,6 @@ data/work/
 site/dated.json
 site/references.json
 data/existence.jsonl
+codex-read/data/
+codex-read/out/
+codex-read/rubric.md

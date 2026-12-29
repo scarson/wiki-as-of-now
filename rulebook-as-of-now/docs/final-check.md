@@ -179,3 +179,7 @@ Run 2026-12-29. Evidence: `data/reader-trial/read.jsonl`. Both marks met.
 - **Still short of half.** The original target was more than half of visible removals.
 - **The second reader added almost nothing.** It turned down 1 of 253 marks. In a full read its effort is better spent on a random check.
 - **What a full read would mean.** At 169 per 1,000, about 6,300 new entries (roughly 5,400 to 7,200), more than the 4,770 dated entries now listed. About 300 readers at 125 paragraphs each.
+
+## The full read, by Codex
+
+Planned 2026-12-29, before any of it was run. Sam asked for the full read to run on Codex instead. `codex-read/README.md` has the steps, models and pass marks. A different maker's model reads, so the trial is repeated first on the same 1,500 paragraphs: rules and marks together must again find at least 40 of the 111 past removals. A stronger model then checks a random 600 marks and is told to argue that each is still in force. At least 95% must be upheld, and it must turn down at least 80% of 40 passages already known to be live, so that a checker who agrees with everything is caught. If either fails, the entries are not used.
