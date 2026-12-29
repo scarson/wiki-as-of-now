@@ -168,3 +168,14 @@ Written 2026-12-29, before any reader saw a passage. Sam agreed to a trial of AI
 - **Accuracy.** 1,000 paragraphs drawn at random from the current Code. **Pass mark: both final reviewers agree on at least 95% of accepted entries.** Because all of these are the same kind of model, the builder also reads a random 40 accepted entries.
 - **Catch rate.** The 111 visible removals from checks three and four, hidden among 437 ordinary paragraphs from the same old copies. The rules as they stand list 29 (26%), after learning from check three's misses; frozen, they listed 25. **Pass mark: rules and accepted entries together have at least 40 (36%).** Of the 82 the rules miss, 37 have a paragraph in the reading pool, so the most this could reach is 66 (59%).
 - A full read goes ahead only if both marks are met, and only after Sam has seen the real size of it.
+
+## What the reader trial found
+
+Run 2026-12-29. Evidence: `data/reader-trial/read.jsonl`. Both marks met.
+
+- **Accuracy.** Of 1,000 random unlisted paragraphs the first reader marked 169, the second reader accepted all 169, and both final reviewers agreed on 168 (99%).
+- **That figure flatters.** The reviewers are the same model as the reader and see its reason, and the readers had called many of these marks borderline. The builder read 40 of the 169: 39 hold up under the rubric, three of them only just (38 CFR 3.400(j)(3), 42 CFR 425.609(b)(2)(i)(A), 45 CFR 1357.50(d)(4)(ii)). One does not: 26 CFR 54.4975-11(a)(10) sets a 1977 deadline, but plans that met it keep their status today.
+- **Catch rate.** Rules and accepted entries together have 48 of 111 visible removals (43%), against 29 (26%) for the rules as they stand. By years: 25 of 67 and 23 of 44. Readers marked a paragraph from 23 of the 43 removals they were shown.
+- **Still short of half.** The original target was more than half of visible removals.
+- **The second reader added almost nothing.** It turned down 1 of 253 marks. In a full read its effort is better spent on a random check.
+- **What a full read would mean.** At 169 per 1,000, about 6,300 new entries (roughly 5,400 to 7,200), more than the 4,770 dated entries now listed. About 300 readers at 125 paragraphs each.
