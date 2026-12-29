@@ -43,7 +43,7 @@ const OPENING = /^(?:\([^)\s]{1,5}\)\s*)*(?:Note:\s+)?(?:[A-Z][^.]{0,80}\.\s+)?/
 const CONTINUES =
 	/\b(?:thereafter|each (?:subsequent|succeeding|following|year)|every (?:year|\w+ years)|(?:and|or) (?:for )?(?:any |each |all )?(?:subsequent|succeeding|later|future|following)|annually|and beyond|(?<!\bon )and after|(?<!\bon )or after|unless|or (?:until )?(?:a|such|any) (?:later|other|earlier)|whichever (?:\w+ ){0,3}(?:later|last|latest)|the later of|extended|further extends?|or later|whenever|or,? until|on an annual basis|for the first year,? and|and subsequently)\b|\bevery (?:[\w-]+ ){1,4}after\b|, or (?:January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2} of\b/i;
 
-const OPENS_UNTIL = /^(?:until|through|prior to|before)\s/i;
+const OPENS_UNTIL = /^(?:until|through|prior to|before|by|no later than|on or before)\s|^[^,;]{0,120}\b(?:must|shall|will), by\s/i;
 /** An "unless" about weekends, or about the work done while the window was open, does not move the end. */
 function keepsGoing(sentence: string, body: string): boolean {
 	let text = sentence.replace(/\bunless (?:that|the|it)\b(?: (?:day|date))? (?:is|falls on) an? (?=(?:Federal |legal )*(?:holiday|weekend|Saturday|Sunday))/gi, "");
@@ -100,7 +100,7 @@ const KEEPS_PROVIDING = /\bprovide\b(?![^;]*\b(?:notice|notification|documentati
 const BY_SENDING = new RegExp(`\\bby (?:filing|sending|submitting|mailing|notifying)\\b[^;]{0,120}?\\b${BY}$`, "i");
 
 const AGENCY = "(?:the (?:\\w+ ){0,3}(?:secretary|commission|administrator|department|agency|board|director|commissioner|corporation|bureau|service|office|council|under secretary|assistant secretary)|we|[A-Z]{2,6}|the [A-Z]{2,6})";
-const PROMISE = new RegExp(`(?:^|[,.]\\s+|\\)\\s*)(${AGENCY})\\s+(?:will|shall|expects? to|plans? to|intends? to|is scheduled to|anticipates?)\\s+(?:\\w+ )?(?:publish|issue|review|evaluate|conduct|complete|report|propose|determine|develop|establish|initiate|begin|submit|prepare|reexamine|reevaluate|consider|promulgate|announce)\\b[^;]{0,200}?\\b(?:${BY}|in |during )$`, "i");
+const PROMISE = new RegExp(`(?:^|[,.]\\s+|\\)\\s*)(${AGENCY})\\s+(?:will|shall|expects? to|plans? to|intends? to|is scheduled to|anticipates?)\\s+(?:\\w+ )?(?:publish|issue|review|record|evaluate|conduct|complete|report|propose|determine|develop|establish|initiate|begin|submit|prepare|reexamine|reevaluate|consider|promulgate|announce)\\b[^;]{0,200}?\\b(?:${BY}|in |during )$`, "i");
 
 /** A class of things fixed by when they came into being; the rule about them can still be live. */
 const COHORT = /\b(?!(?:need|used|required|permitted|allowed|authorized)\b)(?<!\b(?:be|been|is|are|being)\s+(?:\w+\s+){0,2})(?:\w+ed|built|made|sold|held|begun|paid|existing|in effect|in existence|in operation|in service|on hand|born|known|begin|began|beginning|ending|commenc\w+|entered into|written|laid|taken|given)\b(?:(?!\b(?:must|shall|should|will|may)\b)[^,;]){0,40}$/i;
@@ -150,8 +150,8 @@ const YEARS_BEFORE = new RegExp(`^[^;]{0,170}\\b(?:taxable|plan|fiscal|cost repo
 /** "For performance year 2020," */
 const OPENS_YEAR = new RegExp(`^${LEAD_IN}For (?:[\\w()-]+ ){0,6}?(?:taxable|tax|plan|performance|payment|program|award|crop|reporting|cost reporting|school|contract|rate) (?:years?|periods?)\\s+$`, "i");
 /** The first date of a span closed on both sides: "after April 30, 1999, and before May 1, 2009". */
-const SPAN_FROM = /\b(?:after|on or after|on and after|from|between|commencing(?: on)?|during the period(?: from| beginning(?: on)?)?|the period(?: from| beginning(?: on)?)?)\s+$/i;
-const SPAN_TO = new RegExp(`^,?\\s*(?:and|but)?,?\\s*(?:${BEFORE}|no later than|not later than|to|and|ending(?: on)?|and ending(?: on)?)\\s+$`, "i");
+const SPAN_FROM = /\b(?:after|on or after|on and after|from|between|commencing(?: on)?|during the period(?: from| beginning(?: on)?)?|the period(?: from| beginning(?: on)?)?|during the (?:calendar )?quarter beginning(?: on)?)\s+$/i;
+const SPAN_TO = new RegExp(`^,?\\s*(?:and|but)?,?\\s*(?:${BEFORE}|no later than|not later than|to|and|ending(?: on)?|and ending(?: on)?|and until|and through)\\s+$`, "i");
 /** "This section applies to …", "Paragraphs (g)(1) through (4) apply …" */
 const SELF_APPLIES = new RegExp(`^(?:The (?:provisions|rules|terms) of )?(?:This|These|Paragraphs?)\\s+[^.;]{0,120}?\\b(?:appl(?:y|ies)|(?:is|are|shall be) (?:effective|applicable))\\b([^.;]{0,200})$`, "i");
 const SELF_LAPSES = /\b(?:this|these)\s+(?:\w+\s+)?(?:section|paragraph|subpart|part|provisions?)\b[^.;]{0,60}\b(?:will|shall) no longer (?:be in effect|apply|be effective)(?: as of| after| on(?: or after)?| beginning)?\s+$/i;
@@ -186,7 +186,7 @@ const SELF_COVERS = /^(?:This|These)\s+[^.;]{0,60}?\bappl(?:y|ies)(?: only)? (?:
 /** "the reporting period is any continuous 90-day period within CY 2019" */
 const REPORTING_PERIOD_IS = /\b(?:reporting|performance) period is\b[^;]{0,80}\b(?:within|in|during)\s+$/i;
 /** "is not required to … until D", "does not apply to … until D": the relief is over. */
-const RELIEF_UNTIL = /\b(?:(?:does|do) not (?:have|need) to|need not|(?:is|are) not (?:required|subject)|may (?:delay|continue to)|(?:does|do) not apply(?= to\b| until\s+$))\b[^.;]{0,220}\b(?:until|through|no later than)\s+$/i;
+const RELIEF_UNTIL = /\b(?:(?:does|do) not (?:have|need) to|need not|(?:shall|will) not apply(?= to\b)|(?:is|are) not (?:required|subject)|may (?:delay|continue to)|(?:does|do) not apply(?= to\b| until\s+$))\b[^.;]{0,220}\b(?:until|through|no later than)\s+$/i;
 const RELIEF_CLOSES = /^\s*(?:[.;]|$)|^\s+(?:to|for)\s[^.;]{0,160}(?:[.;]|$)/;
 /** "Except for transportation by aircraft and until D, …", "If you started before X, then until D, you must …" */
 const UNTIL_WITHIN = /^(?:Except (?:for|as|when)|If)\b[^.;]{0,140}?(?:,| and),?\s+(?:then,?\s+)?until\s+$/i;
@@ -203,6 +203,33 @@ const SEEKS_BETWEEN = /^Each \w+ (?:that|who) (?:submits?|files?) [^;,]{0,120}\b
 const WHEN_BEFORE = /^When \w+ing\b[^;,]{0,120}\b(?:prior to|before)\s+$/;
 /** "Phased-in net worth requirements for 2010 and 2011—" */
 const HEADS_YEARS = /^[A-Z][^.;:]{0,60}\b(?:requirements?|rules?|rates?|limits?|procedures?|provisions?|schedules?) for\s+$/;
+/** "On or before D, for each existing source, you must …": the rule for the time before a change. */
+const RULE_BEFORE = /^(?:On or before|Before|Prior to)\s+$/;
+const FOR_A_CLASS = /^,\s+(?:for (?:each|any|all|affected|existing)|if you)\b/;
+/** "… may exclude the measures in 2015." */
+const ACTS_IN_YEAR = /\b(?:must|shall|may|will)\b([^;]*)\b(?:in|for|during)(?: the (?:control period|\w+ year) (?:in|for))? (?:(?:program|plan|performance|payment|crop|calendar|fiscal) year )?$/;
+const DATES_A_THING = /\b(?!(?:need|proposed|required|permitted|specified|described|listed|provided)\b)(?:\w+ed|built|made|born|held|price|index|rates?|data|costs?|amounts?|levels?|values?|based|base|begin\w*|commence\w*|start\w*|first|evidence|proof|was|as if|between|after|before|since|which|that were)\b[^,]*$/i;
+/** "the following fees apply in 2020" */
+const FEES_IN_YEAR = /\bthe following (?:\w+ ){1,3}apply (?:in|for|during)\s+$/i;
+/** "will not be held out of compliance … prior to D" */
+const SPARED_BEFORE = /\b(?:shall|will) not be (?:held|considered|deemed) (?:to be )?(?:out of compliance|in violation|noncompliant)\b[^;]{0,120}\b(?:prior to|before|until)\s+$/i;
+/** "will levy assessments from D1 through D2" */
+const LEVIES_FROM = /\b(?:must|shall|will|may) (?:levy|collect|pay|charge|assess|make payments)\b[^;,]{0,80}\b(?:from|between)\s+$/i;
+/** "markers shall be placed before D", "You must shut down no later than D" */
+const DONE_BEFORE = new RegExp(`\\b(?:must|shall) (?:be (?:placed(?: in service)?|made accessible|installed)|shut down) ${BY}$`, "i");
+const PROVIDED_FILED = new RegExp(`\\bprovided that (?:the|such|an?) (?:application|request|claim|election|petition|notice) is (?:submitted|filed|received|made) ${BY}$`, "i");
+/** "available only for expenditures incurred on or before D" */
+const ONLY_INCURRED = /\bavailable only for (?:\w+ ){1,3}(?:incurred|made|furnished) (?:on or before|before|prior to|through)\s+$/i;
+/** "For the year 2006, 23 percent of …" */
+const FOR_THE_YEAR = /^For the year $/;
+/** "For claims made on or after D1, but before D2, the maximum penalty …" */
+const PAPERS_MADE = /^For (?:claims|statements|notices|requests)\b[^;,]{0,60}\b(?:made|filed|submitted|received|assessed)\s+(?:on or after|after|from|between)\s+$/;
+/** "No field office will close before D" */
+const NONE_BEFORE = /^No\b(?![^;]*\b(?:that|which|who|unless|until|\w+ed)\b)[^;,]{0,80}\b(?:will|shall|may) \w+ before\s+$/;
+/** "During the period from D1, through D2, a manufacturer may …" */
+const DURING_FROM = /^During the (?:period|(?:calendar )?quarter|months?) (?:from|beginning(?: on)?)\s+$/;
+/** "shall remain segregated through D, from …" */
+const REMAINS_THROUGH = /\b(?:shall|will) remain (?:\w+ ){1,3}(?:through|until)\s+$/i;
 const HAVE_UNTIL = /\bha(?:s|ve) until\s+$/i;
 /** "Completion of the first exercise must occur on or before D", "Contracts may be entered into not later than D" */
 const HAPPENS_BY = new RegExp(`\\bmust (?:occur|take place|be (?:completed|made|finished)) ${BY}$|\\bmay be (?:entered into|made|submitted|filed|requested) (?:no|not) later than\\s+$`, "i");
@@ -227,6 +254,14 @@ function classifyShape(d: DateMention, all: DateMention[], body: string, enclosi
 	if (spanStart && ACT_BETWEEN.test(body.slice(0, spanStart.startOffset)) && /^\s*[.,;]/.test(after)) return "deadline";
 	if (IMPERATIVE_BY.test(before) && closes(after)) return "deadline";
 	if (year && CONTROL_YEARS.test(before) && rulesAfter(after)) return "period";
+	const opening = body.slice(0, spanStart?.startOffset ?? 0);
+	if (RULE_BEFORE.test(before) && FOR_A_CLASS.test(after) && rulesAfter(after)) return "window";
+	const yearly = (o: DateMention) => /year$|^season$/.test(o.kind);
+	if (yearly(d) && closes(after) && all.every(yearly) && !EXCEPTION.test(before) && !/\bfirst\b/.test(before) && !DATES_A_THING.test((ACTS_IN_YEAR.exec(before)?.[1] ?? "made").replace(/^\s+be \w+ed\b/, ""))) return "period";
+	if (year && (FEES_IN_YEAR.test(before) || (FOR_THE_YEAR.test(before) && /^, \d/.test(after)))) return "period";
+	if (SPARED_BEFORE.test(before) || (ONLY_INCURRED.test(before) && /^\s*[.,;]/.test(after)) || (NONE_BEFORE.test(before) && closes(after)) || (REMAINS_THROUGH.test(before) && /^,? (?:from|to)\b/.test(after))) return "window";
+	if (spanStart && (LEVIES_FROM.test(opening) || ((PAPERS_MADE.test(opening) || DURING_FROM.test(opening)) && rulesAfter(after)))) return "window";
+	if ((DONE_BEFORE.test(before) || PROVIDED_FILED.test(before)) && closes(after)) return "deadline";
 	if (SEEKS_BETWEEN.test(body.slice(0, spanStart?.startOffset ?? 0)) && /^,?\s+(?:must|shall)\b/.test(after)) return "window";
 	if (WHEN_BEFORE.test(before) && rulesAfter(after)) return "window";
 	if (/\bmay\b[^.;]*\bonly (?:in|for|during) (?:the )?$/.test(before) && /^ model years?\b/.test(after) && all.every((o) => o.kind === "year")) return "period";
@@ -377,7 +412,9 @@ function classifyDate(body: string, d: DateMention, all: DateMention[], enclosin
 	if (closes(after) && !EXCEPTION.test(before) && (SELF_STOPS.test(before) || PROVISION_EXPIRES.test(before) || PAPERS_EXPIRE.test(before))) return "self-expiry";
 	if (inParentheses(body, d) || /^[^;]{0,200}?\b(?:after|beginning|since)\s+(?:that date|such date)\b/i.test(after) || new RegExp(`\\b(?:after|beginning(?: on)?|on and after)\\s+${escape(d.text)}`, "i").test(after)) return null;
 	if (closes(after) && endsPaidPeriod(body, d, all)) return "window";
-	const confined = CONDITION_LIST.test(enclosing) ? null : classifyConfined(body, d, all, before, after, enclosing);
+	// Inside a list of conditions, only a sentence with its own time and its own rule is read by itself.
+	const own = /^(?:For|During)\b(?! applications)/.test(body) && /^,/.test(after) && rulesAfter(after);
+	const confined = CONDITION_LIST.test(enclosing) && !own ? null : classifyConfined(body, d, all, before, after, enclosing);
 	if (confined) return confined;
 	if (NOT_UNTIL.test(before) || PAST_EVENT.test(before)) return null;
 	if (SELF_ENDS.test(before)) return "self-expiry";

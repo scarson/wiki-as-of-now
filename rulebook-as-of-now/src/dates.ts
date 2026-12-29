@@ -63,6 +63,7 @@ const PATTERNS: { kind: DateKind; re: RegExp; group?: number; resolve: Resolve }
 	{ kind: "year", re: new RegExp(`\\b(?:performance|payment|taxable|tax|reporting)\\s+years?\\s+(${YEAR_LIST})\\b`, "gi"), group: 1, resolve: (m) => calendar([m[1]] as unknown as RegExpExecArray) },
 	// These years need not start in January, so the last one may run into the next.
 	{ kind: "year", re: new RegExp(`\\b(?:plan|policy|program|school|award|crop|contract|coverage|benefit)\\s+years?\\s+(${YEAR_LIST})\\b`, "gi"), group: 1, resolve: (m) => overYears(m[1], (y) => iso(y, 1, 1), (y) => iso(y + 1, 12, 31)) },
+	{ kind: "year", re: new RegExp(`\\bfor the years?\\s+(${YEAR_LIST})\\b`, "gi"), group: 1, resolve: (m) => calendar([m[1]] as unknown as RegExpExecArray) },
 	{ kind: "year", re: new RegExp(`\\bonly (?:in|for|during) (?:the )?(${YEAR_LIST}) model years?\\b`, "gi"), group: 1, resolve: (m) => calendar([m[1]] as unknown as RegExpExecArray) },
 	{ kind: "year", re: new RegExp(`\\b(?:in|for|during)\\s+((?:19|20)\\d\\d(?:,\\s+(?:19|20)\\d\\d)*,?\\s+(?:and|or)\\s+(?:19|20)\\d\\d)\\b`, "gi"), group: 1, resolve: (m) => calendar([m[1]] as unknown as RegExpExecArray) },
 	{
