@@ -161,14 +161,20 @@ export function makeResearchPackStore(db: SqlExecutor): PackStore {
 // Message validation
 // ---------------------------------------------------------------------------
 
-function isValidMessage(msg: unknown): msg is ResearchMessage {
+export function isValidMessage(msg: unknown): msg is ResearchMessage {
   if (msg === null || typeof msg !== "object") return false;
   const m = msg as Record<string, unknown>;
-  if (typeof m.claimKey !== "string" || m.claimKey.length === 0) return false;
+  if (typeof m.claimKey !== "string" || !HEX64_PATTERN.test(m.claimKey)) return false;
   if (typeof m.pageId !== "number" || !Number.isFinite(m.pageId)) return false;
   if (typeof m.sourceRevisionId !== "number" || !Number.isFinite(m.sourceRevisionId)) return false;
   if (m.input === null || typeof m.input !== "object") return false;
-  return true;
+  const input = m.input as Record<string, unknown>;
+  return typeof input.claimText === "string" && input.claimText.trim().length > 0 &&
+    typeof input.sectionHeading === "string" && Number.isSafeInteger(input.year) &&
+    input.sourceRevisionId === m.sourceRevisionId &&
+    (input.articleTitle === undefined || typeof input.articleTitle === "string") &&
+    (input.surroundingText === undefined || typeof input.surroundingText === "string") &&
+    (m.userId === undefined || typeof m.userId === "string");
 }
 
 // ---------------------------------------------------------------------------

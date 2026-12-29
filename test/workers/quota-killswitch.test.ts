@@ -5,6 +5,8 @@ import worker from "../../workers/research/index";
 import { testEnv } from "./test-env";
 import { d1Executor } from "../../src/db/client";
 import { upsertArticle } from "../../src/db/articles";
+import { upsertVerdict } from "../../src/db/eligibility-verdicts";
+import { GATE_VERSION } from "../../src/safelane/eligibility";
 import { computeClaimKey, getPack } from "../../src/db/research-packs";
 import { KILL_SWITCH_HOLD_SECONDS, type ResearchMessage } from "../../src/queue/research-jobs";
 
@@ -27,6 +29,7 @@ describe("consumer — quota ledger + kill-switch on real Miniflare D1", () => {
   it("a committed pack also writes exactly one quota_ledger row, atomically (admin user self-seeded)", async () => {
     const db = d1Executor(testEnv.DB);
     await upsertArticle(db, { pageId: PAGE_ID, title: "T", revisionId: REV_ID, fetchedAt: "2026-06-13T00:00:00.000Z" });
+    await upsertVerdict(db, { pageId: PAGE_ID, revisionId: REV_ID, gateVersion: GATE_VERSION, eligibility: "easy_win", reasons: [], evaluatedAt: new Date().toISOString() });
     const claimKey = await computeClaimKey(PAGE_ID, SECTION, SENTENCE, YEAR);
     const body: ResearchMessage = { claimKey, pageId: PAGE_ID, sourceRevisionId: REV_ID, input: { claimText: SENTENCE, sectionHeading: SECTION, year: YEAR, sourceRevisionId: REV_ID } };
     const { batch, message } = makeBatch(body);

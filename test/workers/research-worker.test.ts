@@ -33,9 +33,33 @@ function makeBatch(body: ResearchMessage) {
 const ctx = { waitUntil: () => {}, passThroughOnException: () => {} } as unknown as ExecutionContext;
 
 describe("research worker — queue handler on real Miniflare D1", () => {
+  it.each(["obsolete", "demoted", "superseded"])("drops delayed work before counting a run when approval is %s", async (state) => {
+    const db = d1Executor(testEnv.DB);
+    const pageId = 4321;
+    const now = new Date().toISOString();
+    await upsertArticle(db, { pageId, title: "Test", revisionId: state === "superseded" ? REV_ID + 1 : REV_ID, fetchedAt: now });
+    await upsertVerdict(db, {
+      pageId, revisionId: REV_ID, gateVersion: state === "obsolete" ? "1.0.0" : GATE_VERSION,
+      eligibility: state === "demoted" ? "human_only" : "easy_win", reasons: [], evaluatedAt: now,
+    });
+    const claimKey = await computeClaimKey(pageId, SECTION, SENTENCE, YEAR);
+    const { batch, message } = makeBatch({
+      pageId, sourceRevisionId: REV_ID, claimKey,
+      input: { claimText: SENTENCE, sectionHeading: SECTION, year: YEAR, sourceRevisionId: REV_ID },
+    });
+    await worker.queue(batch as unknown as MessageBatch<ResearchMessage>, workerEnv, ctx);
+    expect(message.ack).toHaveBeenCalledOnce();
+    expect((await getPack(db, claimKey, REV_ID)).state).toBe("not_found");
+    expect(await db.prepare("SELECT id FROM research_failures WHERE claim_key = ?").bind(claimKey).all()).toEqual([]);
+    expect(await makeAuditLog(db).read()).toContainEqual(expect.objectContaining({
+      eventType: "research.ineligible", payload: { claimKey, gateVersion: GATE_VERSION },
+    }));
+  });
+
   it("happy-path delivery: a seeded claim is consumed → stub no_proposals pack + completion audit land atomically in real D1", async () => {
     const db = d1Executor(testEnv.DB);
     await upsertArticle(db, { pageId: PAGE_ID, title: "Test Article", revisionId: REV_ID, fetchedAt: new Date().toISOString() });
+    await upsertVerdict(db, { pageId: PAGE_ID, revisionId: REV_ID, gateVersion: GATE_VERSION, eligibility: "easy_win", reasons: [], evaluatedAt: new Date().toISOString() });
 
     const claimKey = await computeClaimKey(PAGE_ID, SECTION, SENTENCE, YEAR);
     const body: ResearchMessage = {
@@ -68,14 +92,14 @@ describe("research worker — queue handler on real Miniflare D1", () => {
 });
 
 describe("research worker — genuine failure maps to retry() on real D1 (no production seam)", () => {
-  it("a claim whose pageId has no parent article: commitTerminal FK fails inside the atomic batch → message retried, nothing persisted", async () => {
-    // Induce a GENUINE failure with real components (an orphan-FK pack insert), NOT a contrived
+  it("a claim whose pageId has no parent article: the message is retried before research, nothing persisted", async () => {
+    // Induce a GENUINE failure with real components (an absent parent article), NOT a contrived
     // production test-seam. The real DLQ *routing* after max_retries is exercised by the Node-pool
     // faithful-fake (process-batch.test.ts) + manual `wrangler` verification; end-to-end
     // redelivery-to-DLQ after max_retries is a named test residual — see
     // docs/plans/2026-06-07-research-queue-transport-plan.md §Discoveries.
     const db = d1Executor(testEnv.DB);
-    const ORPHAN_PAGE_ID = 999999; // deliberately NOT inserted into articles → FK violation on the pack insert
+    const ORPHAN_PAGE_ID = 999999; // deliberately absent from articles
     const claimKey = await computeClaimKey(ORPHAN_PAGE_ID, SECTION, SENTENCE, YEAR);
     const body: ResearchMessage = {
       claimKey,
@@ -88,7 +112,7 @@ describe("research worker — genuine failure maps to retry() on real D1 (no pro
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     await worker.queue(batch as unknown as MessageBatch<ResearchMessage>, workerEnv, ctx);
 
-    // The genuine FK failure → retry() (transient signal), never ack().
+    // The missing parent → retry() (transient signal), never ack().
     expect(message.retry).toHaveBeenCalledTimes(1);
     expect(message.ack).not.toHaveBeenCalled();
     // A codes-only retry warn fired (no claim text leaked).

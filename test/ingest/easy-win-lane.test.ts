@@ -10,6 +10,7 @@ import type { FetchLike } from "../../src/ingest/wikimedia";
 import { freshTestExecutor } from "../helpers/db";
 import { GATE_VERSION } from "../../src/safelane/eligibility";
 import { evaluatePersistedEligibility } from "../../src/safelane/persisted-eligibility";
+import { selectResearchSeeds } from "../../src/queue/seed";
 import type { SqlExecutor } from "../../src/db/client";
 
 const PAGE_ID = 60758751;
@@ -85,6 +86,23 @@ async function laneAuditRows(exec: SqlExecutor) {
 }
 
 describe("getEasyWinLane", () => {
+  it("requires live revalidation of gate 1.0.0 approvals before manual or scheduled research", async () => {
+    const exec = freshTestExecutor();
+    await seedEasyWin(exec);
+    await exec.prepare("UPDATE eligibility_verdicts SET gate_version = '1.0.0'").run();
+    const eligibility = () => evaluatePersistedEligibility(exec, PAGE_ID, REVISION_ID);
+    const seeds = () => selectResearchSeeds(exec, { gateVersion: GATE_VERSION, limit: 1, now: NOW.toISOString() });
+    expect((await eligibility()).eligibility).toBe("human_only");
+    expect(await seeds()).toEqual([]);
+    await exec.prepare(readFileSync("migrations/0014_recheck_eligibility.sql", "utf8")).run();
+    expect((await eligibility()).eligibility).toBe("human_only");
+    expect(await seeds()).toEqual([]);
+    const lane = await getEasyWinLane(exec, { fetchFn: seedFetch, now: NOW });
+    expect(lane.items.map(item => item.pageId)).toEqual([PAGE_ID]);
+    expect((await eligibility()).eligibility).toBe("easy_win");
+    expect(await seeds()).toHaveLength(1);
+  });
+
   it("surfaces a page whose re-fetch is still easy-win at the same revision", async () => {
     const exec = freshTestExecutor();
     await seedEasyWin(exec);

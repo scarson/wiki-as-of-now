@@ -5,6 +5,8 @@ import worker from "../../workers/research/index";
 import { testEnv } from "./test-env";
 import { d1Executor } from "../../src/db/client";
 import { upsertArticle } from "../../src/db/articles";
+import { upsertVerdict } from "../../src/db/eligibility-verdicts";
+import { GATE_VERSION } from "../../src/safelane/eligibility";
 import { computeClaimKey, getPack } from "../../src/db/research-packs";
 import { makeAuditLog } from "../../src/db/audit-log";
 import type { ResearchMessage } from "../../src/queue/research-jobs";
@@ -31,6 +33,7 @@ describe("consumer count-at-commit cap on real Miniflare D1 (Fix 3)", () => {
     for (let i = 0; i < CAP + 1; i++) {
       const pageId = PAGE_BASE + i;
       await upsertArticle(db, { pageId, title: "T", revisionId: REV, fetchedAt: "2026-06-13T00:00:00.000Z" });
+      await upsertVerdict(db, { pageId, revisionId: REV, gateVersion: GATE_VERSION, eligibility: "easy_win", reasons: [], evaluatedAt: new Date().toISOString() });
       const input = { claimText: `Distinct claim ${i} will open by 2024.`, sectionHeading: "Status", year: 2024, sourceRevisionId: REV };
       const claimKey = await computeClaimKey(pageId, input.sectionHeading, input.claimText, input.year);
       msgs.push({ claimKey, pageId, sourceRevisionId: REV, input, userId: USER });

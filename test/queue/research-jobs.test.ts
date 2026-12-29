@@ -383,6 +383,28 @@ describe("handleResearchMessage — unexpected error containment", () => {
     expect(payload.reason).toBe("malformed_message");
   });
 
+  it("rejects an incomplete claim or invalid key before recording a run or logging content", async () => {
+    const exec = freshTestExecutor();
+    const audit = makeAuditLog(exec);
+    const packStore = makeResearchPackStore(exec);
+    const researchClaim = vi.fn();
+    const valid = { claimKey: "a".repeat(64), pageId: PAGE_ID, sourceRevisionId: SOURCE_REVISION_ID, input: makeInput() };
+    for (const message of [
+      { ...valid, input: {} },
+      { ...valid, input: { ...valid.input, year: null } },
+      { ...valid, input: { ...valid.input, sectionHeading: null } },
+      { ...valid, input: { ...valid.input, sourceRevisionId: 7 } },
+      { ...valid, claimKey: "untrusted text" },
+    ]) {
+      await handleResearchMessage(message as ResearchMessage, { audit, packStore, researchClaim, now: FIXED_NOW, quotaConfig: TEST_QUOTA });
+    }
+    expect(researchClaim).not.toHaveBeenCalled();
+    expect(await exec.prepare("SELECT id FROM research_failures").all()).toEqual([]);
+    const rows = await audit.read();
+    expect(rows).toHaveLength(5);
+    expect(rows[4].payload).toEqual({ claimKey: "malformed", reason: "malformed_message" });
+  });
+
   it("malformed message (empty claimKey) → handler RESOLVES (ack) + research.failed with malformed_message", async () => {
     allowConsole();
     const exec = freshTestExecutor();

@@ -3,9 +3,13 @@
 
 import { d1Executor } from "../../src/db/client";
 import { makeAuditLog } from "../../src/db/audit-log";
+import { getArticleByPageId } from "../../src/db/articles";
+import { evaluatePersistedEligibility } from "../../src/safelane/persisted-eligibility";
 import { selectResearchSeeds } from "../../src/queue/seed";
 import {
   enqueueResearchBatch,
+  handleResearchMessage,
+  isValidMessage,
   holdMessages,
   makeResearchPackStore,
   SEED_BATCH_LIMIT,
@@ -109,6 +113,23 @@ export default {
       await holdMessages(env.RESEARCH_QUEUE, batch.messages);
       return;
     }
-    await processBatch(batch, makeDeps(env));
+    const db = d1Executor(env.DB);
+    await processBatch(batch, makeDeps(env), async (msg, deps) => {
+      // A pause or retry can outlive an approval. Recheck the current revision and gate
+      // before spending. Malformed deliveries go to the consumer's codes-only rejection.
+      if (isValidMessage(msg)) {
+        const article = await getArticleByPageId(db, msg.pageId);
+        if (!article) throw new Error("missing research article");
+        const decision = await evaluatePersistedEligibility(db, msg.pageId, msg.sourceRevisionId);
+        if (article.revisionId !== msg.sourceRevisionId || decision.eligibility !== "easy_win") {
+          await deps.audit.append({
+            actor: "system", eventType: "research.ineligible",
+            payload: { claimKey: msg.claimKey, gateVersion: GATE_VERSION },
+          });
+          return;
+        }
+      }
+      await handleResearchMessage(msg, deps);
+    });
   },
 } satisfies ExportedHandler<ResearchWorkerEnv, ResearchMessage>;
