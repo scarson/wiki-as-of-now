@@ -194,6 +194,8 @@ const EACH_YEAR_THROUGH = /^By [A-Z][a-z]+ \d{1,2} of each year from (?:19|20)\d
 const IMPERATIVE_BY = /^(?:Submit|File|Send|Mail|Notify|Register|Report)\b(?![^;]*\b(?:for|each|every|annual\w*|if)\b)[^;]{0,160}\b(?:by|no later than|not later than|on or before)\s+$/;
 /** "For the control period in 2017, 2018, or 2019, the Administrator will …" */
 const CONTROL_YEARS = /^For (?:the |each )?(?:\w+ )?periods? (?:in|during)\s+$/;
+/** "will consider the application to be timely filed if it is received on or before D" */
+const TIMELY_IF = new RegExp(`\\btimely(?: filed)? if (?:it is |they are )?(?:received|postmarked|filed)\\b[^;]{0,60}?\\b${BY}$`, "i");
 const HAVE_UNTIL = /\bha(?:s|ve) until\s+$/i;
 /** "Completion of the first exercise must occur on or before D", "Contracts may be entered into not later than D" */
 const HAPPENS_BY = new RegExp(`\\bmust (?:occur|take place|be (?:completed|made|finished)) ${BY}$|\\bmay be (?:entered into|made|submitted|filed|requested) (?:no|not) later than\\s+$`, "i");
@@ -218,7 +220,7 @@ function classifyShape(d: DateMention, all: DateMention[], body: string, enclosi
 	if (spanStart && ACT_BETWEEN.test(body.slice(0, spanStart.startOffset)) && /^\s*[.,;]/.test(after)) return "deadline";
 	if (IMPERATIVE_BY.test(before) && closes(after)) return "deadline";
 	if (year && CONTROL_YEARS.test(before) && rulesAfter(after)) return "period";
-	if (HAVE_UNTIL.test(before) || (HAPPENS_BY.test(before) && closes(after))) return "deadline";
+	if (HAVE_UNTIL.test(before) || TIMELY_IF.test(before) || (HAPPENS_BY.test(before) && closes(after))) return "deadline";
 	if (body.length < 160 && closes(after) && COUNTED_FROM.test(before) && !MODAL.test(before) && OPENS_SCHEDULE.test(enclosing)) return "deadline";
 	if (IN_PROCESS.test(before) && /\bshall\b/.test(after)) return "window";
 	if (MAY_UNTIL.test(before) && /^,?\s+[a-z]/.test(after)) return "window";
@@ -326,16 +328,29 @@ function closesWindow(before: string, after: string): boolean {
 
 /** "by October 1, 1984, or within 90 days of having imports": the second half of the deadline never closes. */
 function hasLivingHalf(after: string): boolean {
-	const wait = /^[^.;]{0,160}?\b(?:or|and),?\s+(?:[^.;,]{0,80},\s+)?(?:within |at least )?(?:\d+|one|two|three|six|thirty|sixty|ninety) (?:calendar |business |working )?(?:day|month|year)s? (?:after|of|before|prior to|from|following)\s+(\w+)/i.exec(after);
+	const wait = /^(?:[^.;]{0,160}?\b(?:or|and),?\s+(?:[^.;,]{0,140},\s+(?:(?:19|20)\d\d,\s+)?)?|,\s+)(?:within |at least )?(?:\d+|one|two|three|six|thirty|sixty|ninety) (?:calendar |business |working )?(?:day|month|year)s? (?:after|of|before|prior to|from|following)\s+(\w+)/i.exec(after);
 	return wait !== null && !new RegExp(`^${MONTH}$`).test(wait[1]);
 }
 
 /** The date is the reason or the aim of the duty, not its end. */
 const GIVES_REASON = /\b(?:because|to ensure that|infeasible)\b[^;]*$/i;
 
+/** "at least 30 days prior to starting, or in the case of any program in place before D1, not later than D": the first half stays live. */
+const LIVING_FIRST_HALF = /\b(?:within|at least) (?:\d+|\w+) (?:calendar |business |working )?(?:day|month)s? (?:after|of|before|prior to|from|following) (?:the |its |an? )?[a-z][^;]*,\s+or\b[^;]*$/;
+/** The date is when a lasting duty begins, or part of what a document was found to show. */
+const STARTS_LASTING_DUTY = /\b(?:must|shall) (?:\w+ly )?comply with\b(?![^;]*\b(?:submit|file|notify)\b)|\bto be operational\b|\bdemonstrates? that\b/;
+/** "until D1, or under § 141.853 beginning D2" */
+const OPENS_NEXT_RULE = new RegExp(`^,?\\s+(?:and|or)\\b(?:[^.;]|\\.(?=\\d)){0,80}\\b(?:beginning|starting|effective)(?: on)?\\s+${MONTH}\\s`);
+/** The date sorts past facts for a decision still to be made. */
+const SORTS_PAST = /\bwill consider the (?:level|amount|extent|nature)\b|\b(?:was|were) not required to\b|\bnet operating loss(?:es)?\b|^More than [\w.]+ percent of\b|\bcalendar quarter covering\b|\bbased on an? cost reporting\b/;
+
 function classify(body: string, d: DateMention, all: DateMention[], enclosing: string): FindingKind | null {
 	const kind = classifyDate(body, d, all, enclosing);
-	if ((kind === "deadline" || kind === "promise") && (hasLivingHalf(body.slice(d.endOffset)) || GIVES_REASON.test(body.slice(0, d.startOffset)))) return null;
+	const before = body.slice(0, d.startOffset);
+	const after = body.slice(d.endOffset);
+	if ((kind === "deadline" || kind === "promise") && (hasLivingHalf(after) || LIVING_FIRST_HALF.test(before) || GIVES_REASON.test(before) || STARTS_LASTING_DUTY.test(before) || /\betc\.?$/.test(after))) return null;
+	if (kind !== "self-expiry" && SORTS_PAST.test(before)) return null;
+	if ((kind === "window" || kind === "period") && (OPENS_NEXT_RULE.test(after) || /\bis (?:not )?(?:approved|disapproved)\.$/.test(after))) return null;
 	return kind;
 }
 
@@ -375,7 +390,7 @@ function classifyDate(body: string, d: DateMention, all: DateMention[], enclosin
 
 function isPeriodHeading(sentence: string, d: DateMention): boolean {
 	const title = sentence.replace(DESIGNATORS, "");
-	return title.length < 200 && sentence.slice(d.endOffset) === "." && !MODAL.test(title) && !NOT_A_HEADING.test(title) && (PERIOD_HEADING.test(sentence.slice(0, d.startOffset)) || /^(?:Prior to|Before|Through|Until)\s+$/.test(sentence.slice(0, d.startOffset).replace(DESIGNATORS, "")));
+	return title.length < 200 && sentence.slice(d.endOffset) === "." && !MODAL.test(title) && !/\b(?:was|were)\b/.test(title) && !NOT_A_HEADING.test(title) && (PERIOD_HEADING.test(sentence.slice(0, d.startOffset)) || /^(?:Prior to|Before|Through|Until)\s+$/.test(sentence.slice(0, d.startOffset).replace(DESIGNATORS, "")));
 }
 
 function later(day: string, n: number, unit: string): string {

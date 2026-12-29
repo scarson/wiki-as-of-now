@@ -34,6 +34,13 @@ const LAST_IN_LIST = /\b(?:and|or)\s+any\s+$/;
 /** What was built or bought with the money stays bound after the program ends. */
 /** The ended body is only where something came from. */
 const TAKEN_FROM = /\b(?:acquired|purchased|obtained|transferred|assumed) (?:by|from) (?:the )?$/i;
+/** Named beside others: "FHA, FmHA or VA", "the United States, a NAFTA country, or a WTO member". */
+const NAMED_BEFORE = /(?:[A-Z][\w.]*|\))(?: [a-z]+)?,\s+(?:the |an? )?$/;
+const NAMED_AFTER = /^(?: country)?(?:,(?:\s+[\w\s]{2,50},){0,3})?\s+(?:or|and)\s+(?:the |an? )?[A-Z]/;
+/** One instance of a wider class. */
+const INSTANCE = /\bsuch as (?:the )?$/i;
+/** A document's title, or a unit of another department that shares the name. */
+const OTHER_THING = /^(?:\s+(?:Instructions?|Circulars?|Handbook)\b|['’]s\b[^.;]{0,60}\bCircular\b|\s+of the Department\b)/;
 const OUTLASTS = /\bsubsequent transfer|\bperiod during which the property\b/i;
 const MODAL = /\b(?:must|shall|may|will|should|is authorized|are authorized|is required|are required)\b/;
 const OFFICER = "(?:(?:[A-Z][\\w.]+|of|the|and|for),?\\s+){0,7}";
@@ -63,7 +70,8 @@ export function endedMatcher(table: Ended[]): (text: string, asOf: string) => En
 				const after = s.text.slice(hit.index + hit[0].length);
 				/** The same words without the law's own citations: "(78 Stat. 197, as amended), 16 U.S.C. 779 through 779f". */
 				const next = after.replace(/^\s*\([^)]*\)/, "").replace(/^,?\s*\d+ U\.?S\.?C\.?[^,;]*(?=,)/, "");
-				if (TAKEN_FROM.test(before)) continue;
+				if (TAKEN_FROM.test(before) || INSTANCE.test(before) || OTHER_THING.test(after)) continue;
+				if (NAMED_BEFORE.test(before) && NAMED_AFTER.test(after)) continue;
 				if (before.lastIndexOf("“") > before.lastIndexOf("”") || AMENDS_ANOTHER.test(before) || AMONG_OTHERS.test(after)) continue;
 				if (row.type === "program" && (NEXT_IN_LIST.test(after) || /^,?\s+or (?:under )?the\s+[A-Z]/.test(next) || LAST_IN_LIST.test(before) || /\((?:unless|except|other than)\b[^)]*$/.test(before))) continue;
 				// One of several named bodies: the sentence still works through the others.

@@ -13,6 +13,10 @@ const find = endedMatcher([
 	row("program", "AFDC", "1997-07-01"),
 	row("program", "Job Training Partnership Act", "2000-07-01", ["JTPA"]),
 	row("program", "North American Free Trade Agreement", "2020-07-01", ["NAFTA"]),
+	row("agency", "Farmers Home Administration", "1994-10-13", ["FmHA"]),
+	row("agency", "Financial Management Service", "2012-10-07"),
+	row("agency", "Employment Standards Administration", "2009-11-08"),
+	row("program", "National SMART Grant", "2011-07-01"),
 ]);
 const names = (t: string, asOf = "2026-12-28") => find(t, asOf).map((f) => f.name);
 
@@ -25,6 +29,7 @@ describe("an ended agency or program that a passage still relies on", () => {
 		["(a) Prohibition. No person shall manufacture, transfer, or possess a semiautomatic assault weapon.", "semiautomatic assault weapon"],
 		["The State must provide Medicaid to individuals who would be eligible to receive AFDC.", "AFDC"],
 		["A NAFTA country and its exporters must keep the certificate for five years.", "North American Free Trade Agreement"],
+		["The employee may do this by filing a complaint with the Department of Labor, Employment Standards Administration, Wage and Hour Division.", "Employment Standards Administration"],
 		["The State shall operate the Job Training Partnership Act program and report each year.", "Job Training Partnership Act"],
 		["A dealer who holds a semiautomatic assault weapon shall, prior to closing the business, transfer it to a licensee.", "semiautomatic assault weapon"],
 		["Income received under the Job Training Partnership Act, including wages, shall be exempt from levy.", "Job Training Partnership Act"],
@@ -62,6 +67,13 @@ describe("mentions that do not rely on it", () => {
 		"Pursuant to section 508 of the Rehabilitation Act, as amended by the Job Training Partnership Act, all supplies must comply with the standards.",
 		"The offeror shall list foreign end products as defined in the clause entitled “Buy American Act—North American Free Trade Agreement—Israeli Trade Act.”",
 		"This appendix may be cited as the NAFTA Rules of Origin Regulations.",
+		"The Association is authorized to guarantee the timely payment of securities backed by mortgages which are insured or guaranteed by FHA, FmHA or VA.",
+		"To receive payment, an applicant granted an award under the Act must submit to the Financial Management Service of the Department the itemized statement.",
+		"(2) Evidence of a lease must be provided (lease on a site for a public facility will be in accordance with FmHA Instruction 1942-A).",
+		"The recipient may substitute evidence establishing that the person qualifies under another program having income criteria at least as restrictive, such as Job Training Partnership Act (JTPA) programs.",
+		"The institution shall restore the amount to the institution's Federal Pell Grant, ACG, National SMART Grant, TEACH Grant, FSEOG, or LEAP amount.",
+		"Prior invention may not be established under this section in any country other than the United States, a NAFTA country, or a WTO member country.",
+		"Financial Institution means a lender which may be a bank, or other issuer regulated by the Federal Deposit Insurance Corporation, the Office of Thrift Supervision, the Credit Union Administration, or the Comptroller of the Currency.",
 		"For purposes of this part, the payment will be described as the “AFDC payment.”",
 		"Point of entry may include reception through a center established pursuant to the Job Training Partnership Act, or through any other method.",
 		"A good of an AFDC or TANF country may be marked by means of a tag.",
