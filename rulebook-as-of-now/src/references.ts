@@ -60,7 +60,8 @@ export function buildIndex(sections: Iterable<SectionRef>, parts: Iterable<PartR
 
 /** A hyphenated tail belongs to the number ("1.401(a)(9)-4", "301-10.1") unless it starts another full number ("20.1-20.9"). */
 const SECTION_NUMBER = "\\d+[a-zA-Z]{0,2}(?:-\\d+)?\\.\\d\\w*(?:\\([a-zA-Z0-9]{1,5}\\))*(?:[-–]\\d+[A-Za-z]{0,2}(?![\\w]*\\.\\d))*(?:\\([a-zA-Z0-9]{1,5}\\))*";
-const PART_NUMBER = "\\d+[a-zA-Z]{0,2}(?:-\\d+)*";
+/** Not the title number of a further citation: "part 180 and 2 CFR part 1400". */
+const PART_NUMBER = "\\d+(?!\\d|\\s+(?:CFR|U\\.?\\s?S\\.?))[a-zA-Z]{0,2}(?:-\\d+)*";
 const LIST = (item: string) => `${item}(?:(?:\\s*,\\s*(?:and\\s+|or\\s+)?|\\s+(?:and|or|through|to)\\s+|\\s*[-–—]\\s*)(?:§+\\s*)?${item})*`;
 
 const CITED_SECTIONS = new RegExp(`(?:\\b(\\d{1,2})\\s+CFR\\s+(?:§+\\s*)?|§+\\s*)(${LIST(SECTION_NUMBER)})`, "g");
@@ -71,8 +72,17 @@ const HISTORIC_BEFORE = /\b(?:former(?:ly)?|previous(?:ly)?|then|superseded|old|
 const HISTORIC_AFTER = /^[^.;]{0,60}?\b(?:as (?:in effect|it existed|they existed|revised|amended|contained|published|promulgated|codified)|(?:then )?in effect (?:on|as of|prior|before|immediately)|(?:as )?then in effect|(?:contained|published) in|(?:edition|ed\.)|revised as of|(?:was|were|has been|have been|is|are) (?:removed|redesignated|rescinded|revoked|withdrawn|superseded)|removed|redesignated|(?:19|20)\d\d\))/i;
 const FOREIGN_AFTER = /^\s*(?:\([^)]*\)\s*)*,?\s*of\s+(?!this\b|the? ?(?:part|chapter|subpart|title)\b|title\s+\d|part\s+\d|\d+\s+CFR)/i;
 
+/** The sentence uses the number to name a past choice, a source or itself. */
+const NAMES_ITSELF_OR_PAST = /\b(?:elections? (?:made )?under|which implements|provisions? of this)\s+$/i;
+/** "(or § 1.2T, as applicable)": the older text is offered beside the current one. */
+const WHERE_IT_FITS = /^[^.;]{0,40}?\bas (?:applicable|appropriate)\b/;
+/** The paragraph sends the reader to a dated edition. */
+const OLD_EDITION = /\bas contained in \d+ CFR\b[^.;]{0,40}\brevised as of\b/;
+/** The environmental-review rules in title 40 are often cited by bare number from other titles. */
+const NEPA = /\bNEPA\b|\bCouncil on Environmental Quality\b/;
+
 /** Record-keeping, source notes, reproduced captions and worked cases mention a number without sending the reader there. */
-const MENTION_ONLY = /\bPaperwork Reduction Act\b|\bOMB (?:control|approval|\d{4}-\d{4})|\bcontrol numbers?\b|\bIBR approved\b|\b\d+ FR \d+|\bInternal Revenue Code of 1939\b|^§+\s*[\d.]+\w*\s+[A-Z][^.]*\.?$|\bthe same facts\b|\[Reserved\]/;
+const MENTION_ONLY = /\bPaperwork Reduction Act\b|\bOMB (?:control|approval|\d{4}-\d{4})|\bcontrol numbers?\b|\bIBR approved\b|\b\d+ FR \d+|\bInternal Revenue Code of 1939\b|^§+\s*[\d.]+\w*\s+[A-Z][^.]*\.?$|\bthe same facts\b|\[Reserved\]|\b(?:is|are|became) effective (?:on )?[A-Z][a-z]+ \d{1,2}, \d{4}/;
 const EXAMPLE_PASSAGE = /^(?:\([^)\s]{1,5}\)\s*)*(?:Examples?|Illustrations?)\b/;
 const RANGE_JOIN = /^\s*(?:through|to|[-–—])\s*(?:§+\s*)?$/;
 
@@ -87,6 +97,9 @@ function listItems(list: string, item: string): { text: string; index: number }[
 	}
 	return groups;
 }
+
+/** True when the two numbers have the same length and differ in one digit. */
+const oneDigitApart = (a: string, b: string) => a.length === b.length && [...a].filter((c, i) => c !== b[i]).length === 1;
 
 const tail = (section: string) => Number(/\.(\d+)/.exec(section)?.[1] ?? NaN);
 
@@ -127,10 +140,19 @@ function lookup(index: RulebookIndex, title: number, raw: string): { state: "liv
 	return { state: "missing", section, part };
 }
 
+/** "under § 170.314 or § 170.315": the sentence still works through the section that is there. */
+function offersLive(index: RulebookIndex, title: number, list: string, text: string, start: number, end: number): boolean {
+	const live = (n: string) => lookup(index, title, n).state === "live";
+	if (/\bor\b/.test(list) && [...list.matchAll(new RegExp(SECTION_NUMBER, "g"))].some((n) => live(n[0]))) return true;
+	const next = new RegExp(`^\\s+or\\s+§+\\s*(${SECTION_NUMBER})`).exec(text.slice(end));
+	const previous = new RegExp(`(${SECTION_NUMBER})\\s+or\\s+$`).exec(text.slice(0, start));
+	return (next !== null && live(next[1])) || (previous !== null && live(previous[1]));
+}
+
 /** Lists references in `text` whose target is missing from, or reserved in, the indexed rulebook. */
 export function findDeadReferences(text: string, here: { title: number; part: string; type?: Section["type"] }, index: RulebookIndex): DeadReference[] {
 	const out: DeadReference[] = [];
-	if (EXAMPLE_PASSAGE.test(text)) return out;
+	if (EXAMPLE_PASSAGE.test(text) || OLD_EDITION.test(text)) return out;
 	/** Named elsewhere in the paragraph as an older text: "§ 1.2T as contained in TD 9564". */
 	const olderText = new Set([...text.matchAll(new RegExp(`(${SECTION_NUMBER})\\s*,?\\s+as (?:contained|published|in effect)`, "g"))].map((m) => m[1].replace(/(?:\([^()]*\))+$/, "")));
 	const reprint = (ref: DeadReference) => here.type === "APPENDIX" && ref.title === here.title && ref.part === here.part;
@@ -141,7 +163,7 @@ export function findDeadReferences(text: string, here: { title: number; part: st
 		return s !== undefined && MENTION_ONLY.test(s.text);
 	};
 	const historic = (from: number, to: number) =>
-		HISTORIC_BEFORE.test(text.slice(0, from)) || HISTORIC_AFTER.test(text.slice(to)) || /^\s*\((?:19|20)\d\d\)/.test(text.slice(to));
+		HISTORIC_BEFORE.test(text.slice(0, from)) || NAMES_ITSELF_OR_PAST.test(text.slice(0, from)) || WHERE_IT_FITS.test(text.slice(to)) || HISTORIC_AFTER.test(text.slice(to)) || /^\s*\((?:19|20)\d\d\)/.test(text.slice(to));
 
 	for (const m of text.matchAll(CITED_SECTIONS)) {
 		const end = m.index + m[0].length;
@@ -160,7 +182,13 @@ export function findDeadReferences(text: string, here: { title: number; part: st
 				continue;
 			}
 			for (const { state, section, part, text: written, index: at } of found) {
-				if (part !== here.part && !m[1] && /^\s*(?:\([^)]*\)\s*)*of this part\b/.test(text.slice(end))) continue;
+				if (part !== here.part && !m[1]) {
+					if (/^\s*(?:\([^)]*\)\s*)*of this (?:sub)?part\b/.test(text.slice(end))) continue;
+					if (/^150\d$/.test(part) && title !== 40 && NEPA.test(text)) continue;
+					const intended = `${here.part}${section.slice(part.length)}`;
+					if (oneDigitApart(part, here.part) && index.sections.get(title)?.get(here.part)?.get(intended.toLowerCase())) continue;
+				}
+				if (offersLive(index, title, m[2], text, m.index, end)) continue;
 				if (state === "missing" || state === "reserved") {
 					add({ target: `${title} CFR ${section}`, title, part, section, state, text: written, offset: m.index + m[0].indexOf(m[2]) + at });
 				}

@@ -43,6 +43,16 @@ describe("references that are not listed", () => {
 		"under 26 CFR 1.401(k)-1(a)(2) or 26 CFR 1.61-1",
 		"under 41 CFR 301-10.1 and 41 CFR part 301-10",
 		"under former § 52.99",
+		"subject to 40 CFR part 52 and 77 CFR part 1400", // the second number is a title
+		"will be governed by 40 CFR part 60 and 77 U.S.C. 3711",
+		"disclosed under § 52.21(b) (or § 52.99T(b), as applicable) of the plan",
+		"§ 52.21 (or §§ 52.98A and 52.99A, as appropriate) do not apply",
+		"a subsidiary for which an election under § 52.99(i)(2) is made",
+		"The Commission may waive compliance with any provision of this § 52.99.",
+		"in accordance with § 52.21, which implements 40 CFR 52.99.",
+		"The definitions of Issue and State, and §§ 52.98 and 52.99, are effective January 1, 1997.",
+		"See paragraph (b) of this section as contained in 40 CFR part 1 revised as of April 1, 2005. The rule in § 52.99 applies.",
+		"standards in § 52.99(d)(3) or § 52.21(d)(3)", // the other choice still works
 		"§ 52.99, as in effect on January 1, 1990, governs",
 		"40 CFR 52.99 (1994)",
 		"contained in 40 CFR part 77, revised as of July 1, 1995",
@@ -76,6 +86,15 @@ describe("references that are not listed", () => {
 		"Exceptions under § 60.7 of this part must be filed.", // the text belongs to another part that it reprints
 		"10 CFR 20.5", // title 10 is not in the index at all
 	])("%s", (text) => expect(dead(text)).toEqual([]));
+
+	test("a number one digit away from a live section of the same part is a slip, not a dead end", () => {
+		expect(findDeadReferences("those identified under § 53.21(g)(7)", { title: 40, part: "52" }, index)).toEqual([]);
+		expect(dead("those identified under § 53.29(g)(7)")).toEqual(["40 CFR 53.29"]);
+	});
+
+	test("environmental-review rules cited by bare number belong to title 40", () => {
+		expect(dead("These are termed exclusions in the NEPA regulations; see § 1508.4.", 26, "1")).toEqual([]);
+	});
 
 	test("a range that is wholly gone is one finding, named as a range", () => {
 		expect(findDeadReferences("The provisions of §§ 52.90 through 52.99 apply", { title: 40, part: "52" }, index)[0]).toMatchObject({ text: "52.90 through 52.99", range: true });

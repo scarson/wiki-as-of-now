@@ -1,5 +1,6 @@
 // ABOUTME: Tests for passages that still give work to an abolished agency or set rules for an ended program.
 // ABOUTME: The table here is a small stand-in; the real one is data/ended.json, each row with an official proof.
+import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { endedMatcher, type Ended } from "../src/ended.ts";
 
@@ -25,6 +26,7 @@ describe("an ended agency or program that a passage still relies on", () => {
 		["The State must provide Medicaid to individuals who would be eligible to receive AFDC.", "AFDC"],
 		["A NAFTA country and its exporters must keep the certificate for five years.", "North American Free Trade Agreement"],
 		["The State shall operate the Job Training Partnership Act program and report each year.", "Job Training Partnership Act"],
+		["A dealer who holds a semiautomatic assault weapon shall, prior to closing the business, transfer it to a licensee.", "semiautomatic assault weapon"],
 		["Income received under the Job Training Partnership Act, including wages, shall be exempt from levy.", "Job Training Partnership Act"],
 	])("%s", (text, name) => expect(names(text)).toEqual([name]));
 
@@ -44,6 +46,7 @@ describe("mentions that do not rely on it", () => {
 		"The payment may not exceed the AFDC payment standard in effect as of July 16, 1996.",
 		"The Interstate Commerce Commission was abolished and its functions must be read as those of the Board.",
 		"The program shall follow the BICC manual.",
+		"Each State shall keep the records of AFDC payments made prior to July 1997.",
 		"Each notice shall adhere to the principle set forth in § 181.121 for NAFTA transactions or § 182.2 for USMCA transactions.",
 		"A certification must contain a description of Job Training Partnership Act, title I, programs, the Interagency Placement Program, and the Reemployment Priority List.",
 		"The employee must be given a release for referral to the State unit established under title I of the Job Training Partnership Act and potential public or private sector employers.",
@@ -71,4 +74,15 @@ describe("mentions that do not rely on it", () => {
 	test("nothing is listed before the end date", () => {
 		expect(names("The question will be submitted to the Interstate Commerce Commission.", "1995-06-01")).toEqual([]);
 	});
+});
+
+describe("the published table", () => {
+	const rows = JSON.parse(readFileSync("data/ended.json", "utf8")) as Ended[];
+	test.each(rows.map((r) => [r.name, r] as const))("%s has a day, a sentence and an official quote", (_name, r) => {
+		expect(r.ended).toMatch(/^\d{4}-\d\d-\d\d$/);
+		expect(r.what.endsWith(".")).toBe(true);
+		expect(r.quote.length).toBeGreaterThan(15);
+		expect(new URL(r.proofUrl).hostname).toMatch(/(?:govinfo|federalregister|ecfr)\.gov$/);
+	});
+	test("no name appears twice", () => expect(new Set(rows.map((r) => r.name)).size).toBe(rows.length));
 });

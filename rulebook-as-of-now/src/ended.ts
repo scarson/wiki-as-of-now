@@ -20,7 +20,7 @@ export interface EndedFinding { name: string; date: string; trigger: string; sen
 
 /** The sentence speaks of the past, of a successor, or of rules frozen at an earlier day. */
 const LOOKS_BACK =
-	/\b(?:former(?:ly)?|predecessors?|successors?|abolish\w*|transferred|redesignated|renamed|now (?:the|known)|previous(?:ly)?|was|were|had|in effect|in existence|prior to|(?:issued|published|promulgated|adopted|granted|approved|prescribed) by|issued pursuant|derived from|without regard to|shall not be|repealed|expired|terminated|no longer)\b/i;
+	/\b(?:former(?:ly)?|predecessors?|successors?|abolish\w*|transferred|redesignated|renamed|now (?:the|known)|previous(?:ly)?|was|were|had|in effect|in existence|prior to\b(?=[^.;]{0,25}\b\d{4})|(?:issued|published|promulgated|adopted|granted|approved|prescribed) by|issued pursuant|derived from|without regard to|shall not be|repealed|expired|terminated|no longer)\b/i;
 /** Gives the text or the program its title and asks nothing of anyone. */
 const NAMES_ONLY = /\b(?:may be cited as|(?:is|be) (?:described|known|referred to) as)\b/i;
 /** The name dates another law: "the Rehabilitation Act, as amended by the …". */
