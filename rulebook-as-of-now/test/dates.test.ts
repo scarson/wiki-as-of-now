@@ -17,6 +17,8 @@ test.each([
 	["fiscal years 2004, 2005, and 2006", [["fiscal years 2004, 2005, and 2006", "fiscal-year", "2006-09-30"]]],
 	["the 2008 crop year", [["2008 crop year", "season", "2009-12-31"]]],
 	["2002 through 2007 crop years", [["2002 through 2007 crop years", "season", "2008-12-31"]]],
+	["performance year 2020", [["2020", "year", "2020-12-31"]]],
+	["plan years 2014 and 2015", [["2014 and 2015", "year", "2016-12-31"]]],
 	["calendar year 2001", [["calendar year 2001", "calendar-year", "2001-12-31"]]],
 	["through 2006", [["2006", "year", "2006-12-31"]]],
 ])("%s", (text, expected) => {

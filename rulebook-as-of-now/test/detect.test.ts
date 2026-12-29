@@ -187,6 +187,65 @@ describe("error groups found by reading every listed passage from builder agenci
 	});
 });
 
+describe("rules confined to closed time", () => {
+	test.each([
+		// closed on both sides
+		["For taxable years beginning after December 31, 1999, and before January 1, 2005, the factor in Table U applies.", "window"],
+		["If the valuation date of the transferred interest is after April 30, 1999, and before May 1, 2009, the fair market value is its present value.", "window"],
+		["For claims or statements made on or after August 1, 2016, but before January 1, 2017, the maximum penalty is $10,781.", "window"],
+		["For services furnished during the period July 1, 2004 through December 31, 2009, the amount is subject to a floor.", "window"],
+		// an opening clause about things that come and go
+		["However, for taxable years beginning prior to January 1, 1986, the cost of samples may be treated as a marketing expense.", "window"],
+		["With respect to notices received prior to September 1, 1993, a payor may treat the first name as the relevant name.", "window"],
+		["For plan years beginning before January 1, 2017, the SHOP must ensure that an issuer notifies the employee.", "window"],
+		// a passage that limits itself
+		["This section applies to refunds payable on or before January 1, 1999.", "self-expiry"],
+		["Paragraphs (g)(1) through (4) of this section apply on and after May 1, 2009, and before June 1, 2023.", "self-expiry"],
+		["The terms of this section will no longer be in effect as of January 1, 1999.", "self-expiry"],
+		["For the period from November 1, 2024, through June 30, 2025, the compensation level shall be $1.17 per minute.", "window"],
+		["Notwithstanding paragraph (b)(1), a member bank may, from December 2, 2020, through December 31, 2021, make the election if it has no foreign offices.", "window"],
+		["However, until December 31, 2006, channels other than those listed may be planned and assigned in pairs.", "window"],
+		["In any royalty rate proceeding scheduled to commence prior to January 1, 2011, a participant may request other information.", "window"],
+		["Amounts that become deductible in taxable years beginning before September 23, 2014 may be attributed under the proposed regulations.", "window"],
+		["The Board will not accept any strategic plan submitted on or after November 1, 2025, and before January 1, 2026.", "window"],
+		["The Annual Assessment for the calendar year 2024 shall be in the amount of $39,050,000.", "period"],
+		["For performance year 2020, the ACO remains in the same level of the track.", "period"],
+		["For taxable years beginning in 1987, the fee is $5.", "period"],
+		// deadlines written first or in the middle
+		["The initial application must be received by NMFS or postmarked no later than February 29, 2020.", "deadline"],
+		["The completed application must be either postmarked or hand-delivered to NMFS no later than December 26, 2017.", "deadline"],
+		["Each agency must provide initial notice within 60 calendar days after September 18, 2006.", "deadline"],
+		["This plan may be submitted at any time after January 1, 2005, but no later than December 31, 2006.", "deadline"],
+		["An operator may elect to be subject to the rules by notifying the authorized officer in writing prior to August 30, 1983.", "deadline"],
+		["By December 18, 2015, Ohio shall amend its program to require a list of violations.", "deadline"],
+		["The agency shall, by August 24, 1987, evaluate its current policies and practices.", "deadline"],
+		["Within 60 days of September 29, 2000, each Federal agency shall publish in the Federal Register a notice of the programs covered.", "deadline"],
+		["The quarterly financial report for the period July 1 through September 30, 2005 must be filed on or before December 13, 2005.", "deadline"],
+		["The election to apply section 46(f) must be made before June 28, 1975, in the manner provided in paragraph (c).", "deadline"],
+		["The governing body must adopt a resolution or ordinance on or before November 1, 1983.", "deadline"],
+		["The corporation shall make this revocation by sending a written statement of revocation on or before April 8, 1980.", "deadline"],
+	])("%s", (text, kind) => {
+		expect(kinds(text).map((k) => k[0])).toEqual([kind]);
+	});
+
+	test.each([
+		"For vessels built after December 31, 1969, and before January 1, 1975, the owner must carry a fire pump.",
+		"For employees hired before January 1, 1984, the agency must withhold at the lower rate.",
+		"By January 1, 2005, each facility must comply with the standard in this section.",
+		"By July 1, 2008, each operator must have a written program and keep it current.",
+		"This section applies to buildings constructed before January 1, 1990.",
+		"For loans made before July 1, 1998, the lender must use the simple interest method.",
+		"For taxable years beginning before January 1, 2012, see § 1.45-1 as contained in 26 CFR part 1.",
+		"With respect to property placed in service before January 1, 1987, the taxpayer must continue the same method.",
+	])("not listed: %s", (text) => expect(kinds(text)).toEqual([]));
+});
+
+test("days counted from a date run out only when they are over", () => {
+	const text = "Each agency must provide initial notice within 60 calendar days after November 18, 2026.";
+	expect(detectText(text, "2026-12-28")).toEqual([]);
+	expect(detectText(text, "2027-02-01")[0]).toMatchObject({ kind: "deadline", date: "2027-01-17", dateText: "November 18, 2026", why: "The passage sets a one-time deadline within 60 days of November 18, 2026. That time has passed." });
+});
+
 describe("forms agencies later removed as obsolete", () => {
 	test.each([
 		["(b) The provisions of this section do not apply on and after May 24, 2003.", "self-expiry"],

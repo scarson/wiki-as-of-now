@@ -60,6 +60,9 @@ const PATTERNS: { kind: DateKind; re: RegExp; group?: number; resolve: Resolve }
 		const mo = monthNumber(m[1]);
 		return { start: iso(+m[2], mo, 1), end: iso(+m[2], mo, daysIn(+m[2], mo)) };
 	} },
+	{ kind: "year", re: new RegExp(`\\b(?:performance|payment|taxable|tax|reporting)\\s+years?\\s+(${YEAR_LIST})\\b`, "gi"), group: 1, resolve: (m) => calendar([m[1]] as unknown as RegExpExecArray) },
+	// These years need not start in January, so the last one may run into the next.
+	{ kind: "year", re: new RegExp(`\\b(?:plan|policy|program|school|award|crop|contract|coverage|benefit)\\s+years?\\s+(${YEAR_LIST})\\b`, "gi"), group: 1, resolve: (m) => overYears(m[1], (y) => iso(y, 1, 1), (y) => iso(y + 1, 12, 31)) },
 	{
 		kind: "year",
 		re: /\b(?:in|by|through|until|before|after|during|since|prior\s+to|(?:end|beginning|start|summer|fall|spring|winter)\s+of|early|late|mid-?)\s+((?:19|20)\d\d)\b(?!\s*(?:°|%|\/|-\d|\.\d|feet|foot|ft|GMT|UTC|hours?|hrs|Z\b|pounds|lbs?|kg|psi|hours|miles|units|tons|gallons|meters|percent|or more|or less|degrees|[Uu]\.?[Ss]\.?[Cc]))/gi,
