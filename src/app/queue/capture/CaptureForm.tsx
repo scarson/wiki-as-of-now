@@ -8,7 +8,7 @@ import { useSearchParams } from "next/navigation";
 import { StaleSentence } from "@/app/worksheet/components/StaleSentence";
 import { wikipediaArticleUrl, wikipediaSectionUrl } from "@/wikipedia/article-url";
 import { reasonLabel } from "@/worksheet/reason-label";
-import { parseWikiTarget } from "@/app/queue/parse-wiki-target";
+import { parseWikiTarget, targetErrorMessage } from "@/app/queue/parse-wiki-target";
 import { lookupAnnouncement } from "@/app/lookup-announcement";
 
 interface Candidate {
@@ -38,13 +38,14 @@ export function CaptureForm() {
   const [error, setError] = useState<string>("");
 
   const preValidation = target.trim().length > 0 ? parseWikiTarget(target) : null;
-  const clientInvalid = preValidation !== null && !preValidation.ok;
+  const problem = preValidation !== null && !preValidation.ok ? targetErrorMessage(preValidation.reason) : null;
+  const clientInvalid = problem !== null;
 
   async function capture(e: React.FormEvent) {
     e.preventDefault();
     const norm = parseWikiTarget(target);
     if (!norm.ok) {
-      setError("Paste a Wikipedia article title or a /wiki/ URL.");
+      setError(targetErrorMessage(norm.reason));
       setStatus("error");
       return;
     }
@@ -95,9 +96,7 @@ export function CaptureForm() {
 
       <div id="capture-target-problem" aria-live="polite">
         {clientInvalid && (
-          <p className="mt-2 text-xs text-dust-gray">
-            Not a Wikipedia article title or /wiki/ URL.
-          </p>
+          <p className="mt-2 text-xs text-dust-gray">{problem}</p>
         )}
       </div>
 

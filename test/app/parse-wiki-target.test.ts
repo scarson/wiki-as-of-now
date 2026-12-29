@@ -1,7 +1,7 @@
 // ABOUTME: Pure-function tests for parseWikiTarget — URL/title normalization, encoding, and rejection edges.
 // ABOUTME: Shared by the capture form (client pre-validation) and the capture route (server authority).
 import { describe, it, expect } from "vitest";
-import { parseWikiTarget } from "../../src/app/queue/parse-wiki-target";
+import { parseWikiTarget, targetErrorMessage } from "../../src/app/queue/parse-wiki-target";
 
 describe("parseWikiTarget", () => {
   it("accepts a bare title", () => {
@@ -22,12 +22,18 @@ describe("parseWikiTarget", () => {
       title: "Café Procurement",
     });
   });
-  it("accepts other-language wikipedia subdomains", () => {
-    expect(parseWikiTarget("https://de.wikipedia.org/wiki/Panzerhaubitze_2000")).toEqual({
-      ok: true,
-      title: "Panzerhaubitze 2000",
-    });
-  });
+  it.each(["en.wikipedia.org", "en.m.wikipedia.org", "www.wikipedia.org", "wikipedia.org", "EN.Wikipedia.org"])(
+    "accepts an English Wikipedia URL on %s",
+    (host) => {
+      expect(parseWikiTarget(`https://${host}/wiki/Foo`)).toEqual({ ok: true, title: "Foo" });
+    },
+  );
+  it.each(["de.wikipedia.org", "fr.m.wikipedia.org", "simple.wikipedia.org"])(
+    "refuses %s, because the same title on English Wikipedia can be another subject",
+    (host) => {
+      expect(parseWikiTarget(`https://${host}/wiki/Panzerhaubitze_2000`)).toEqual({ ok: false, reason: "not_english" });
+    },
+  );
   it("rejects a non-Wikipedia URL", () => {
     const r = parseWikiTarget("https://example.com/wiki/Foo");
     expect(r.ok).toBe(false);
@@ -41,5 +47,12 @@ describe("parseWikiTarget", () => {
   });
   it("rejects a malformed URL", () => {
     expect(parseWikiTarget("https://").ok).toBe(false);
+  });
+});
+
+describe("targetErrorMessage", () => {
+  it("says that only English Wikipedia is supported when that is why a URL was refused", () => {
+    expect(targetErrorMessage("not_english")).toMatch(/only English Wikipedia/i);
+    expect(targetErrorMessage("not_wikipedia")).toBe("Paste a Wikipedia article title or a /wiki/ URL.");
   });
 });
