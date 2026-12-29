@@ -3,7 +3,7 @@
 import { detectStaleClaims } from "../../src/detector/detect";
 import { parseArticle } from "../../src/detector/parse";
 import type { ParsedArticle } from "../../src/domain/types";
-import { findDates, type FoundDate, type Precision } from "./dates";
+import { findDates, monthNumber, type FoundDate, type Precision } from "./dates";
 
 export interface Revision {
   id: number;
@@ -43,7 +43,7 @@ const IN_USE = /\b(?:(?:was|were) (?:officially |formally |finally )?(?:opened|i
 /** A sentence about one part of a project is not a promise about the whole. */
 const PART_OF_PROJECT =
   /\b(?:phase|stage|extension|expansion|renovat\w*|refurbish\w*|redevelop\w*|second|third|section|segment|unit \d|units|replacement|rebuilt|reopen\w*|re-open\w*|demoli\w*|construction (?:is|was|will|would|to) (?:begin|start|commence)\w*|begin construction|start(?:ing)? construction|groundbreaking|contract)\b/i;
-const NEGATED = /\b(?:ahead of schedule|before its scheduled|with (?:a|the) (?:new )?[^,.;]{1,60} to open|not (?:be )?(?:open|complet)|delayed from|originally|initially|previously|had been|was (?:to have|expected|scheduled|planned|due|supposed)|were (?:expected|scheduled|planned))\b/i;
+const NEGATED = /\b(?:ahead of schedule|before its scheduled|with (?:a|the) new [^,.;]{1,60} to open|(?:may|might|could) (?:be|open)|not (?:be )?(?:open|complet)|delayed from|originally|initially|previously|had been|was (?:to have|expected|scheduled|planned|due|supposed)|were (?:expected|scheduled|planned))\b/i;
 
 const SUBJECT_NOUN =
   /^(?:it|the (?:\w+ ){0,2}(?:project|line|railway|station|stadium|arena|ballpark|bridge|tunnel|tower|building|skyscraper|dam|plant|power station|facility|airport|terminal|port|hospital|museum|park|mission|spacecraft|satellite|telescope|probe|rocket|ship|vessel|aircraft|system|network|highway|motorway|road|venue|complex|farm|reactor|hotel|resort|mall|pipeline|canal|metro|tramway))\b/i;
@@ -76,8 +76,9 @@ export function plainValue(value: string): string {
     .replace(/<ref[^>]*>[^<]*(?:<(?!\/ref>)[^<]*)*<\/ref>/gi, "")
     .replace(/<!--[^>]*-->/g, "")
     .replace(/\{\{\s*(?:start|end|launch|opening|film)?[ _-]?date(?: and age| and years ago)?\s*\|([^{}]*)\}\}/gi, (_m, body: string) => {
-      const parts = body.split("|").map(p => p.trim()).filter(p => /^\d+$/.test(p)).map(Number);
-      const [y, mo, d] = parts;
+      const fields = body.split("|").map(p => p.trim()).filter(p => p && !p.includes("="));
+      if (fields.length > 0 && !/^\d+$/.test(fields[0])) return fields.join(" ");
+      const [y, mo, d] = fields.map(p => (/^\d+$/.test(p) ? Number(p) : monthNumber(p)));
       if (!y || y < 1800) return "";
       const pad = (n: number) => String(n).padStart(2, "0");
       const names = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -95,6 +96,13 @@ function isAboutSubject(sentence: string, title: string, inLead: boolean, index:
   const head = sentence.toLowerCase().slice(0, 120);
   const named = words.length > 0 && words.filter(w => head.includes(w)).length >= Math.ceil(words.length / 2);
   return named || (inLead && index === 0);
+}
+
+/** True when the words before the event end in "at Title": something at the project opened, not the project. */
+function isInsideSubject(before: string, title: string): boolean {
+  const name = title.replace(/\([^)]*\)/g, "").trim().toLowerCase();
+  const head = before.trimEnd().toLowerCase();
+  return head.endsWith(name) && /\b(?:at|in|inside|within|near)\s+(?:the\s+)?$/.test(head.slice(0, head.length - name.length));
 }
 
 /** The date closest after the event word, or closest before it when none follows. */
@@ -121,9 +129,10 @@ export function extractInfobox(rev: Revision): Statement[] {
     const months = new Set(dates.map(d => d.month));
     if (months.size !== 1) continue; // several dates means several units or stages: ambiguous
     const d = dates[0];
-    const promised = PLANNED_WORD.test(value) || PLANNED_WORD.test(f.name) || d.month > now;
-    // A year with no month cannot say whether it has passed until that year is over.
-    if (!promised && d.precision === "year" && d.year === Number(now.slice(0, 4))) continue;
+    const planned = PLANNED_WORD.test(value) || PLANNED_WORD.test(f.name);
+    const promised = planned || d.month > now;
+    // A year with no month cannot say whether the opening is past or to come until that year is over.
+    if (!planned && d.precision === "year" && d.year === Number(now.slice(0, 4))) continue;
     out.push({ type: promised ? "promise" : "opened", month: d.month, precision: d.precision, quote: f.line, where: "infobox", via: "infobox" });
   }
   return out;
@@ -158,7 +167,7 @@ export function extractText(article: ParsedArticle, timestamp: string): Statemen
       }
       const done = IN_USE.exec(text) ?? OPENED.exec(text);
       const neighbour = done && /\b(?:which|that|whose|who)\s+(?:\w+\s+)?$/i.test(text.slice(0, done.index));
-      if (done && !forward && !neighbour) {
+      if (done && !forward && !neighbour && !isInsideSubject(text.slice(0, done.index), article.title)) {
         const d = governingDate(text, done.index);
         if (d && d.month <= now) out.push({ type: "opened", month: d.month, precision: d.precision, quote: text, where: "text", lead: inLead, via: "phrase" });
       }

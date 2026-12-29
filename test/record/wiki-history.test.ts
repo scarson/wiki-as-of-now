@@ -50,6 +50,14 @@ describe("buildProject", () => {
     const text = "'''Harbour Arena''' is an airport. It was completed on 30 June 2019 and began operations on 26 September 2019.";
     expect(buildProject("Harbour Arena", [rev(9, "2022-01-01", text)]).outcome_date).toBe("2019-09");
   });
+  it("does not take the opening of a building inside the project as the project's own", () => {
+    const text = "'''Block 37''' is a development in Port City. On June 1, 2016, the 38-story Marquee at Block 37 opened at 25 Main Street.";
+    expect(buildProject("Block 37", [rev(9, "2020-01-01", text)]).outcome).toBe("unfinished");
+  });
+  it("keeps a first opening planned for the first of several parts", () => {
+    const text = "'''Harbour Line''' is a metro line. The line will be built in several steps, with the first planned to open in 2011 and the fourth planned to open in 2015.";
+    expect(buildProject("Harbour Line", [rev(1, "2009-11-18", text)]).first_promise).toBe("2011-12");
+  });
   it("records a cancellation", () => {
     const p = buildProject("Harbour Arena", [...history.slice(0, 2), rev(5, "2018-01-01", "'''Harbour Arena''' was a proposed stadium. It was cancelled in May 2017.")]);
     expect(p).toMatchObject({ outcome: "cancelled", outcome_date: "2017-05", first_promise: "2017-06" });
@@ -62,10 +70,22 @@ describe("what it must refuse", () => {
     "'''Harbour Arena''' is a stadium. A second phase is expected to open in 2018.",
     "'''Harbour Arena''' is a stadium. Construction is expected to begin in 2016.",
     "'''Harbour Arena''' is a stadium. The city expects the nearby Grand Hotel to open in 2017.",
+    "'''Harbour Arena''' is a stadium. Due to the club's stable finances, Harbour Arena may be ready in 2016.",
     "'''Harbour Arena''' is a stadium. The arena closed in 2014, with a new Port Interchange to open in late 2016.",
     "'''Harbour Arena''' is a stadium. It was finished ahead of schedule, before its scheduled 2015 completion date.",
     "'''Harbour Arena''' is a stadium. It was originally expected to open in 2013.",
   ])("%s", text => expect(promises(text)).toEqual([]));
+  it.each([
+    ["{{start date and age|November 13, 2008}}", "2008-11"], ["{{start date and age|10 February 2013}}", "2013-02"],
+    ["{{Start date and age|2011|February|23|df=y}}", "2011-02"], ["{{start date|2018|10|6}}", "2018-10"],
+  ])("reads the day in %s", (value, month) => {
+    expect(extractInfobox(rev(1, "2020-01-01", box(`opened = ${value}`)))).toMatchObject([{ type: "opened", month, precision: "day" }]);
+  });
+  it("does not call a bare year a promise or an opening while that year is still running", () => {
+    expect(extractInfobox(rev(1, "2011-11-07", box("opened = 2011")))).toEqual([]);
+    expect(extractInfobox(rev(1, "2011-11-07", box("opened = 2011 (planned)")))).toMatchObject([{ type: "promise", month: "2011-12" }]);
+    expect(extractInfobox(rev(1, "2010-11-07", box("opened = 2011")))).toMatchObject([{ type: "promise", month: "2011-12" }]);
+  });
   it("skips infobox fields holding several units' dates", () => {
     const wikitext = readFileSync("test/fixtures/vogtle_electric_generating_plant.wikitext", "utf8");
     expect(extractInfobox(rev(1, "2025-01-01", wikitext))).toEqual([]);

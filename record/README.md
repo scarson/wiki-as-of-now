@@ -26,3 +26,5 @@ Tests: `python -m pytest record` and `pnpm exec vitest run test/record`.
 - The forecast lost to the kind average in the four held-out states (47 openings) and showed no clear lead on the two held-out kinds (21 openings).
 - After the test, two data rules were added: planned dates over 40 years ahead are typing errors, and a unit code silent for five years is a different project. They do not affect the stored test result.
 - A cancellation date is the first filing that lists the project as stopped, which can be later than the decision.
+- Wikipedia records are less reliable than registry records. Three separate model reviewers read 75 complete ones against the article text: both dates were right in 61 (81%), the promise in 64 and the opening in 70. Reader fixes made afterwards have not been measured on fresh records.
+- The Wikipedia reader skips sentences such as "originally scheduled to open in 2011", so it can miss a promise older than the first one it finds.
