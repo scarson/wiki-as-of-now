@@ -90,6 +90,7 @@ describe("references that are not listed", () => {
 		"Application of § 52.99 to certain transactions. A group may apply § 52.99 (as contained in the CFR edition revised as of April 1, 1990) to its members.",
 		"For transactions before July 8, 2004, see § 52.99 of this chapter (2003-1 C.B. 564. See § 52.21(b).), as it appeared in the April 1, 2003, edition of 40 CFR part 52.",
 		"measures consistent with § 52.99 or any successor regulation",
+		"review documentation in accordance with 40 CFR part 77, “Environmental Policies and Procedures,” or successor regulation",
 		"Neither the statute governing records nor § 52.99 of this chapter apply to an informal hearing.",
 		"A taxpayer may apply § 52.99 as contained in TD 9564 to such years. In applying § 52.99(d)(3), use the edition revised April 1, 2013.",
 		"Regulations appear at 40 CFR parts 60-77.",

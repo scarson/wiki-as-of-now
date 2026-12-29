@@ -503,17 +503,6 @@
 	},
 	{
 		"type": "program",
-		"name": "SDB certification",
-		"aliases": [],
-		"ended": "2008-09-30",
-		"what": "SBA stopped performing Small Disadvantaged Business certifications as of September 30, 2008.",
-		"proofTitle": "SBA interim final rule, Small Disadvantaged Business Program (FR Doc. E8-23472)",
-		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2008-10-03/html/E8-23472.htm",
-		"quote": "SBA must cease performing SDB certifications as of September 30, 2008.",
-		"stillAlive": "Small disadvantaged business status itself continues through self-representation and the 8(a) program."
-	},
-	{
-		"type": "program",
 		"name": "Tea Importation Act of 1897",
 		"aliases": [
 			"Tea Importation Act",

@@ -63,6 +63,7 @@ const PATTERNS: { kind: DateKind; re: RegExp; group?: number; resolve: Resolve }
 	{ kind: "year", re: new RegExp(`\\b(?:performance|payment|taxable|tax|reporting)\\s+years?\\s+(${YEAR_LIST})\\b`, "gi"), group: 1, resolve: (m) => calendar([m[1]] as unknown as RegExpExecArray) },
 	// These years need not start in January, so the last one may run into the next.
 	{ kind: "year", re: new RegExp(`\\b(?:plan|policy|program|school|award|crop|contract|coverage|benefit)\\s+years?\\s+(${YEAR_LIST})\\b`, "gi"), group: 1, resolve: (m) => overYears(m[1], (y) => iso(y, 1, 1), (y) => iso(y + 1, 12, 31)) },
+	{ kind: "year", re: new RegExp(`\\b(?:in|for|during)\\s+((?:19|20)\\d\\d(?:,\\s+(?:19|20)\\d\\d)*,?\\s+(?:and|or|through)\\s+(?:19|20)\\d\\d)\\b`, "gi"), group: 1, resolve: (m) => calendar([m[1]] as unknown as RegExpExecArray) },
 	{
 		kind: "year",
 		re: /\b(?:in|by|through|until|before|after|during|since|prior\s+to|(?:end|beginning|start|summer|fall|spring|winter)\s+of|early|late|mid-?)\s+((?:19|20)\d\d)\b(?!\s*(?:°|%|\/|-\d|\.\d|feet|foot|ft|GMT|UTC|hours?|hrs|Z\b|pounds|lbs?|kg|psi|hours|miles|units|tons|gallons|meters|percent|or more|or less|degrees|[Uu]\.?[Ss]\.?[Cc]))/gi,

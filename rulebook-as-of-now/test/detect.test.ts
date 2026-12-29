@@ -323,6 +323,87 @@ test.each([
 	expect(kinds(text)).toEqual([]);
 });
 
+describe("what the first final check showed was missing", () => {
+	test.each([
+		["(j) A pilot of a turbojet aircraft that is type certificated for one pilot does not have to comply with the check requirements in paragraph (a)(1) of this section until October 31, 2012.", "window"],
+		["The operator is not required to provide data transmission capability until September 7, 2026.", "window"],
+		["The recordkeeping requirements in paragraph (d) of this section also do not apply to articles until October 31, 2024.", "window"],
+		["However, this requirement does not apply until December 27, 2004 to pipelines on which test leads were not required.", "window"],
+		["Except for transportation by aircraft and until December 31, 2020, a packaging marked in accordance with § 172.316 of this part is not required to be marked with the limited quantity marking.", "window"],
+		["If your initial startup date was on or before September 3, 2019, then until January 6, 2021, you must develop a written malfunction plan.", "window"],
+		["You may delay meeting the exhaust emission standards until 2013 for Class II engines and until 2014 for Class I engines.", "window"],
+		["Otherwise, the authority to use automatic on-board recording devices under this section ends on December 18, 2017.", "self-expiry"],
+		["Agreements entered into under this section shall expire on February 5, 1992.", "self-expiry"],
+		["These variances and permits expire on April 22, 1996.", "self-expiry"],
+		["The final free and restricted percentages for merchantable hazelnuts for the 2006-2007 marketing year shall be 8.2840 percent and 91.7160 percent, respectively.", "period"],
+		["(1) Prior to July 8, 2015. When issuing a permit to a person prior to July 8, 2015, a State must meet the requirements in § 383.71(a)(1):", "window"],
+		["For a control period before 2021, the Administrator will notify the public of the amount of allowances allocated.", "window"],
+		["By August 1 of each year from 2015 through 2020, the Administrator will record in each source's compliance account the allowances allocated.", "window"],
+		["For the application due date of August 1, 2023 only, the State may submit the assurance required in paragraph (d) of this section.", "window"],
+		["For vehicles manufactured on or after September 1, 2014, and before September 1, 2015, the number of vehicles complying with this standard must not be less than 75 percent of:", "window"],
+		["By September 30, 2007, the Administrator will record in the compliance account the allowances allocated for the units at the source.", "deadline"],
+		["Before August 28, 2019, for each existing source and for each new source for which construction commenced after May 26, 2000 and before April 9, 2018, you must maintain your written plan.", "window"],
+		["The agreement shall provide that all actions necessary to ensure accessible boarding are completed as soon as practicable, but no later than December 3, 2015.", "deadline"],
+		["The abbreviated report must be submitted by September 30, 2011.", "deadline"],
+		["Claims for certified nursery stock must be received by August 7, 2006.", "deadline"],
+		["The toxicity study required under paragraph (c)(2) of this section shall be completed and a final report submitted to EPA by January 27, 1991.", "deadline"],
+		["Submit the initial design capacity report no later than September 20, 2021.", "deadline"],
+		["Any owner subject to a schedule in this paragraph may submit to the Administrator no later than October 1, 1973, a proposed alternative compliance schedule.", "deadline"],
+		["Except as provided in paragraph (a)(2) of this section, before October 12, 1988, local education agencies shall inspect each school building that they lease.", "window"],
+		["For the control period in 2017, 2018, 2019, or 2020, the Administrator will determine the allocation for each unit.", "period"],
+		["On and after June 24, 2005, but prior to December 15, 2006, a railroad shall, at its option, comply with this section or sound the horn.", "window"],
+		["(b) Subject to S13.4, for vehicles manufactured on or after September 1, 2010 and before September 1, 2011, the number of vehicles complying with S9.1 shall be not less than 20 percent of:", "window"],
+		["Agreements entered into under this section shall expire on February 5, 1992, unless earlier superseded by an agreement.", "self-expiry"],
+		["(1) By no later than September 1, 2020, each railroad shall declare the designation of each of its existing employees by occupational category.", "deadline"],
+		["(1) Within three years of March 4, 1999, you and the other recipients in your state must sign an agreement and submit the agreement to the Secretary for approval.", "deadline"],
+		["Within two years of September 21, 1998, all torch cut rail ends in Class 4 track shall be removed; and", "deadline"],
+		["Completion of the first exercise of the plan must occur on or before January 12, 2007.", "deadline"],
+		["Firms currently using other methods have until November 5, 2004 to update their Outlines of Production.", "deadline"],
+		["Contracts may be entered into not later than September 30, 1991.", "deadline"],
+		["All collecting handlers shall, prior to August 1, 1976, register with the Egg Board by filing a registration statement.", "deadline"],
+		["Claims for trees destroyed must be received within 60 days after February 3, 2012.", "deadline"],
+		["All cases sampled shall be disposed of and reported within 95 days of March 31, 1984.", "deadline"],
+		["Each holder must submit an Application for Aircraft Re-registration, and the fee required by § 47.17, between October 1, 2010, and December 31, 2013, according to the schedule.", "deadline"],
+	])("%s", (text, kind) => {
+		expect(kinds(text).map((k) => k[0])).toEqual([kind]);
+	});
+
+	test("a schedule item takes its duty from the sentence that opens the list", () => {
+		const opens = "(c) Persons required to have a certificate shall submit their manual to the FAA for approval, in accordance with the following schedule:";
+		expect(detectText("(1) Class I airports - 6 months after June 9, 2004.", "2026-12-28", [opens])[0]).toMatchObject({ kind: "deadline", date: "2004-12-09" });
+		expect(detectText("(1) Class I airports - 6 months after June 9, 2004.", "2004-10-01", [opens])).toEqual([]);
+		expect(detectText("(1) Class I airports - 6 months after June 9, 2004.", "2026-12-28", ["(c) An airport is covered if it opened by:"])).toEqual([]);
+	});
+
+	test.each([
+		"An Initial Notification must be submitted no later than January 20, 2014 or within 120 days after the source becomes subject to the standard.",
+		"Such reports must be filed by October 1, 1984 or, if no imports require reports at the time, within 90 days of having imports for which such reports are required.",
+		"Any late claim must be submitted on or before August 19, 2002 for trees destroyed on or before August 17, 2001, and within 1 year after the destruction of the trees for trees destroyed after August 17, 2001.",
+		"The operator shall submit notification no later than May 15, 1991, or 180 days prior to commencing such discharge.",
+		"The revision of the Consumer Price Index which is most consistent with the Consumer Price Index for the calendar year 1989 shall be used.",
+		"Waste must continue to be managed in that impoundment because it was infeasible to complete the measures by April 11, 2021.",
+		"The amendment changes the first date by which operators must submit annual reports from November 1, 1998 to November 1, 1999.",
+		"If you conducted a performance test between March 31, 2011 and February 1, 2016, you may submit a request to use the results.",
+		"On or after July 1, 2011, and before July 1, 2013, the interest rate is 3.4 percent on the unpaid balance of the loan.",
+		"EPA will implement and enforce a federal plan to ensure that each unit within your state reaches compliance by December 1, 2005.",
+		"(c)(1) Prior to January 1, 1996, for all Groups of class I controlled substances, and prior to January 1, 2005, for Group VI controlled substances, no person may produce any substance.",
+		"An organization meets the requirements of this paragraph for a taxable year which begins before January 1, 1970, and ends after December 31, 1969.",
+		"The applicant shall submit documentary evidence, which includes proof of birth abroad to a citizen parent between May 24, 1934 and December 24, 1952.",
+		"The rule revisions adequately addressed the conditions of the interim approval which expires on December 1, 2001.",
+		"(b) Before 1984. Work described in paragraph (a) of this section which was done before 1984 is excluded from employment.",
+		"(a) Prior to June 30, 1906. An alien who establishes that he entered the United States prior to June 30, 1906.",
+		"The report shall cover vehicles registered by September 30, 2011.",
+		"Vessels documented by September 30, 2011 must file each year.",
+		"Submit the report for facilities built before September 20, 2021.",
+		"In 2009, 2010, and 2011 the agency found that the limits are met.",
+		"The rule does not apply until the State approves it after January 1, 2010.",
+		"This part does not apply to tanks built until January 1, 1990, and each year after.",
+		"The permit shall expire on the date shown, but not before January 1, 1996.",
+	])("not listed: %s", (text) => {
+		expect(kinds(text)).toEqual([]);
+	});
+});
+
 test("a span of named years ends with its last year", () => {
 	expect(detectText("(ii) For CY 2010 through CY 2018, the update is the Consumer Price Index.", "2026-12-28")[0]).toMatchObject({ kind: "window", dateText: "CY 2018", date: "2018-12-31" });
 	expect(kinds("For CY 2009 and for subsequent calendar years, the conversion factor is reduced by 2.0 percentage points.")).toEqual([]);

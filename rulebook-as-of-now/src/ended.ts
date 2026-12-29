@@ -32,6 +32,8 @@ const NEXT_IN_LIST = /^(?:,? title [IVX]+)?(?:,? \w+)?(?:,?\s+(?:and|or)\s+(?:§
 /** "… and any JTPA assessment" */
 const LAST_IN_LIST = /\b(?:and|or)\s+any\s+$/;
 /** What was built or bought with the money stays bound after the program ends. */
+/** The ended body is only where something came from. */
+const TAKEN_FROM = /\b(?:acquired|purchased|obtained|transferred|assumed) (?:by|from) (?:the )?$/i;
 const OUTLASTS = /\bsubsequent transfer|\bperiod during which the property\b/i;
 const MODAL = /\b(?:must|shall|may|will|should|is authorized|are authorized|is required|are required)\b/;
 const OFFICER = "(?:(?:[A-Z][\\w.]+|of|the|and|for),?\\s+){0,7}";
@@ -59,8 +61,11 @@ export function endedMatcher(table: Ended[]): (text: string, asOf: string) => En
 				if (!hit || out.some((o) => o.name === row.name)) continue;
 				const before = s.text.slice(0, hit.index);
 				const after = s.text.slice(hit.index + hit[0].length);
+				/** The same words without the law's own citations: "(78 Stat. 197, as amended), 16 U.S.C. 779 through 779f". */
+				const next = after.replace(/^\s*\([^)]*\)/, "").replace(/^,?\s*\d+ U\.?S\.?C\.?[^,;]*(?=,)/, "");
+				if (TAKEN_FROM.test(before)) continue;
 				if (before.lastIndexOf("“") > before.lastIndexOf("”") || AMENDS_ANOTHER.test(before) || AMONG_OTHERS.test(after)) continue;
-				if (row.type === "program" && (NEXT_IN_LIST.test(after) || LAST_IN_LIST.test(before) || /\((?:unless|except|other than)\b[^)]*$/.test(before))) continue;
+				if (row.type === "program" && (NEXT_IN_LIST.test(after) || /^,?\s+or (?:under )?the\s+[A-Z]/.test(next) || LAST_IN_LIST.test(before) || /\((?:unless|except|other than)\b[^)]*$/.test(before))) continue;
 				// One of several named bodies: the sentence still works through the others.
 				if (/\b(?:or|and)\s+(?:(?:by|from|to|with)\s+)?(?:the\s+)?(?:[A-Z][a-z]+,?\s+(?:of\s+)?(?:the\s+)?){0,2}$/.test(s.text.slice(0, hit.index)) || /^,\s+(?:or|and)\s+(?:the\s+)?[A-Z]/.test(s.text.slice(hit.index + hit[0].length)) || (row.type === "program" && /^\s+(?:or|and)\s+(?:the\s+)?[A-Z]/.test(s.text.slice(hit.index + hit[0].length)))) continue;
 				if (row.type === "agency" ? !acts.test(s.text) && !receives.test(s.text) : !MODAL.test(s.text)) continue;

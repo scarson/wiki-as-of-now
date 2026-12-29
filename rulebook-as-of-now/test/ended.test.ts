@@ -46,6 +46,8 @@ describe("mentions that do not rely on it", () => {
 		"The payment may not exceed the AFDC payment standard in effect as of July 16, 1996.",
 		"The Interstate Commerce Commission was abolished and its functions must be read as those of the Board.",
 		"Those parties shall be deemed to have waived confidentiality within the meaning of § 181.121 for NAFTA transactions or within the meaning of § 182.2 for USMCA transactions.",
+		"The preceding sentence shall not apply to projects acquired from the Office of Thrift Supervision under the Act.",
+		"Individuals authorized to sign under the Job Training Partnership Act (78 Stat. 197, as amended), 16 U.S.C. 779 through 779f, or the Sport Fish Act may likewise sign project documents.",
 		"The program shall follow the BICC manual.",
 		"Each State shall keep the records of AFDC payments made prior to July 1997.",
 		"Each notice shall adhere to the principle set forth in § 181.121 for NAFTA transactions or § 182.2 for USMCA transactions.",
