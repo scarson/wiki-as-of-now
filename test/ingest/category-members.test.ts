@@ -43,6 +43,13 @@ describe("fetchCategoryMembers", () => {
     expect(members).toEqual([]);
   });
 
+  it("rejects incomplete responses so they cannot replace a stored list", async () => {
+    const { WikimediaResponseError } = await import("../../src/ingest/wikimedia");
+    for (const body of [{}, null, { query: { categorymembers: [{ ns: 0, title: "A" }] } }]) {
+      await expect(fetchCategoryMembers("Category:X", { fetchFn: stubFetch(body) })).rejects.toBeInstanceOf(WikimediaResponseError);
+    }
+  });
+
   it("a maxlag error maps to WikimediaUnavailableError", async () => {
     const { WikimediaUnavailableError } = await import("../../src/ingest/wikimedia");
     await expect(

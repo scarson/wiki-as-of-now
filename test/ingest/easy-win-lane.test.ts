@@ -86,6 +86,16 @@ async function laneAuditRows(exec: SqlExecutor) {
 }
 
 describe("getEasyWinLane", () => {
+  it("considers a page once if a concurrent lookup changes its eligibility", async () => {
+    const exec = freshTestExecutor();
+    await seedEasyWin(exec);
+    const [lane] = await Promise.all([
+      getEasyWinLane(exec, { fetchFn: seedFetch, now: NOW }),
+      exec.prepare(`UPDATE eligibility_verdicts SET eligibility = 'human_only', reasons_json = '["metadata_unavailable"]'`).run(),
+    ]);
+    expect(lane.items.map(item => item.pageId)).toEqual([PAGE_ID]);
+  });
+
   it("requires live revalidation of gate 1.0.0 approvals before manual or scheduled research", async () => {
     const exec = freshTestExecutor();
     await seedEasyWin(exec);

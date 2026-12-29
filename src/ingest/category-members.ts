@@ -41,15 +41,22 @@ export async function fetchCategoryMembers(
   } catch {
     throw new WikimediaResponseError(`categorymembers non-JSON body (HTTP ${res.status})`);
   }
-  if (body.error?.code === "maxlag") {
+  if (body?.error?.code === "maxlag") {
     throw new WikimediaUnavailableError(`maxlag: ${body.error.info ?? ""}`.trim());
   }
-  if (body.error) {
+  if (body?.error) {
     throw new WikimediaResponseError(`categorymembers API error: ${body.error.code ?? "unknown"}`);
   }
   if (!res.ok) throw httpStatusError("categorymembers", res.status);
-  const members = body.query?.categorymembers ?? [];
-  return members
-    .filter((m) => m.ns === 0 && typeof m.pageid === "number" && typeof m.title === "string")
-    .map((m) => ({ pageId: m.pageid as number, title: m.title as string }));
+  const members = body?.query?.categorymembers;
+  if (!Array.isArray(members)) throw new WikimediaResponseError("categorymembers response has no members array");
+  const articles: CategoryMember[] = [];
+  for (const m of members) {
+    if (!Number.isInteger(m?.ns) || typeof m.pageid !== "number" || !Number.isSafeInteger(m.pageid) ||
+        m.pageid <= 0 || typeof m.title !== "string" || !m.title.trim()) {
+      throw new WikimediaResponseError("invalid category member");
+    }
+    if (m.ns === 0) articles.push({ pageId: m.pageid, title: m.title });
+  }
+  return articles;
 }

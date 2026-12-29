@@ -35,19 +35,20 @@ export async function deleteVerdict(db: SqlExecutor, pageId: number, revisionId:
     .run();
 }
 
-/** Page ids whose live-revision verdict at `gateVersion` matches exactly, with ≥1 detected candidate. Ascending. */
-async function selectPageIdsByVerdict(
-  db: SqlExecutor, gateVersion: string, eligibility: VerdictRecord["eligibility"], reasons: string[] | null,
+/** One snapshot of pages awaiting live revalidation. Confirmed pages take priority over indeterminate ones. */
+export async function selectLanePageIds(
+  db: SqlExecutor, gateVersion: string, eligibility: VerdictRecord["eligibility"] | null = null,
 ): Promise<number[]> {
   const rows = await db
     .prepare(
       "SELECT a.page_id AS page_id FROM articles a " +
         "JOIN eligibility_verdicts v ON v.page_id = a.page_id AND v.revision_id = a.revision_id " +
-        "AND v.gate_version = ? AND v.eligibility = ? AND v.reasons_json = COALESCE(?, v.reasons_json) " +
+        "AND v.gate_version = ? AND v.eligibility = COALESCE(?, v.eligibility) " +
+        "AND (v.eligibility = 'easy_win' OR v.reasons_json = ?) " +
         "WHERE EXISTS (SELECT 1 FROM stale_candidates c WHERE c.page_id = a.page_id) " +
-        "ORDER BY a.page_id ASC"
+        "ORDER BY v.eligibility ASC, a.page_id ASC"
     )
-    .bind(gateVersion, eligibility, reasons === null ? null : JSON.stringify(reasons))
+    .bind(gateVersion, eligibility, JSON.stringify(["metadata_unavailable"]))
     .all<{ page_id: number }>();
   return rows.map(r => r.page_id);
 }
@@ -56,14 +57,14 @@ async function selectPageIdsByVerdict(
  *  version that also have ≥1 detected candidate. A cheap, network-free narrowing — NOT authoritative
  *  (Stage 2 re-fetches + re-runs the gate before anything is surfaced). */
 export async function selectEasyWinPageIds(db: SqlExecutor, gateVersion: string): Promise<number[]> {
-  return selectPageIdsByVerdict(db, gateVersion, "easy_win", null);
+  return selectLanePageIds(db, gateVersion, "easy_win");
 }
 
 /** Pages recorded human_only for the single reason that their metadata could not be confirmed. That is an
  *  absence of evidence, often a transient API warning, so the lane may re-check them; the stored verdict
  *  stays human_only (closed to the enqueue gate and the seeder) unless Stage 2 passes the full gate. */
 export async function selectIndeterminatePageIds(db: SqlExecutor, gateVersion: string): Promise<number[]> {
-  return selectPageIdsByVerdict(db, gateVersion, "human_only", ["metadata_unavailable"]);
+  return selectLanePageIds(db, gateVersion, "human_only");
 }
 
 /** Reads the persisted eligibility verdict for one (page, revision, gateVersion) as an EligibilityDecision,

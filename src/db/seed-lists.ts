@@ -87,10 +87,12 @@ export async function saveSeedList(db: SqlExecutor, list: SeedList, entries: See
 export async function getSeedListWithEntries(db: SqlExecutor, topic: string): Promise<SeedListRead> {
   const listRows = await db
     .prepare(
-      "SELECT topic, title, refreshed_at, window_start, window_end, entry_count FROM seed_lists WHERE topic = ?"
+      "SELECT l.topic, l.title, l.refreshed_at, l.window_start, l.window_end, l.entry_count, " +
+        "e.rank, e.page_id, e.article_title, e.pageview_count FROM seed_lists l " +
+        "LEFT JOIN seed_list_entries e ON e.topic = l.topic WHERE l.topic = ? ORDER BY e.rank ASC"
     )
     .bind(topic)
-    .all<RawListRow>();
+    .all<RawListRow & (RawEntryRow | { rank: null })>();
   if (listRows.length === 0) return { state: "not_found" };
   const r = listRows[0];
   const list: SeedList = {
@@ -101,18 +103,12 @@ export async function getSeedListWithEntries(db: SqlExecutor, topic: string): Pr
     windowEnd: r.window_end,
     entryCount: r.entry_count,
   };
-  const entryRows = await db
-    .prepare(
-      "SELECT topic, rank, page_id, article_title, pageview_count FROM seed_list_entries WHERE topic = ? ORDER BY rank ASC"
-    )
-    .bind(topic)
-    .all<RawEntryRow>();
-  const entries: SeedListEntry[] = entryRows.map((e) => ({
+  const entries: SeedListEntry[] = listRows.flatMap((e) => e.rank === null ? [] : [{
     topic: e.topic,
     rank: e.rank,
     pageId: e.page_id,
     articleTitle: e.article_title,
     pageviewCount: e.pageview_count,
-  }));
+  }]);
   return { state: "found", list, entries };
 }

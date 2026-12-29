@@ -54,6 +54,12 @@ describe("fetchPageviewCount", () => {
       );
     const errorBody = async () => ({ type: "about:blank", title: "error" });
 
+    it("rejects missing and invalid counts instead of returning a partial total", async () => {
+      for (const item of [{}, { views: -1 }, { views: "5" }, null]) {
+        await expect(fetchWith(200, async () => ({ items: [{ views: 4 }, item] }))).rejects.toBeInstanceOf(WikimediaResponseError);
+      }
+    });
+
     it.each([429, 500, 502, 503, 504])("HTTP %i → WikimediaUnavailableError", async (status) => {
       const err = await fetchWith(status, errorBody).catch((e: unknown) => e);
       expect(err).toBeInstanceOf(WikimediaUnavailableError);

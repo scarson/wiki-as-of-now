@@ -50,8 +50,13 @@ export async function fetchPageviewCount(
   } catch {
     throw new WikimediaResponseError(`pageviews non-JSON body (HTTP ${res.status})`);
   }
-  if (!Array.isArray(body.items)) throw new WikimediaResponseError("pageviews response has no items array");
-  return body.items.reduce((s, i) => s + (typeof i.views === "number" ? i.views : 0), 0);
+  if (!Array.isArray(body?.items)) throw new WikimediaResponseError("pageviews response has no items array");
+  return body.items.reduce((sum, item) => {
+    if (typeof item?.views !== "number" || !Number.isSafeInteger(item.views) || item.views < 0) {
+      throw new WikimediaResponseError("invalid pageview count");
+    }
+    return sum + item.views;
+  }, 0);
 }
 
 export interface RankableArticle {

@@ -2,7 +2,7 @@
 // ABOUTME: Positive allowlist (include iff identity + easy_win + revision match); persisted verdict is never the authority.
 import type { SqlExecutor } from "../db/client";
 import { getCandidatesByPageId, type PersistedCandidate } from "../db/articles";
-import { selectEasyWinPageIds, selectIndeterminatePageIds, upsertVerdict, deleteVerdict } from "../db/eligibility-verdicts";
+import { selectLanePageIds, upsertVerdict, deleteVerdict } from "../db/eligibility-verdicts";
 import { makeAuditLog } from "../db/audit-log";
 import { fetchArticle, toArticleMetadata, type FetchLike, ArticleNotFoundError, WikimediaUnavailableError, WikimediaResponseError } from "./wikimedia";
 import { evaluateEligibility, GATE_VERSION } from "../safelane/eligibility";
@@ -129,10 +129,7 @@ export async function getEasyWinLane(db: SqlExecutor, options: EasyWinLaneOption
   const now = options.now ?? new Date();
   const maxPages = options.maxPages ?? DEFAULT_MAX_PAGES;
   // Indeterminate pages go last: they only use slots that confirmed easy-win pages leave free.
-  const all = [
-    ...(await selectEasyWinPageIds(db, GATE_VERSION)),
-    ...(await selectIndeterminatePageIds(db, GATE_VERSION)),
-  ];
+  const all = await selectLanePageIds(db, GATE_VERSION);
   const pageIds = all.slice(0, maxPages);
   const deferred = all.length - pageIds.length;
 
