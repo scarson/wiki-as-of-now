@@ -62,9 +62,9 @@ const PROVISION_EXPIRES = /\b(?:requirements?|provisions?|exemptions?|waivers?|r
 const TAKES_OVER = new RegExp(`(?:[,;]|\\band)\\s+(?:on and after|on or after|beginning(?: on)?|starting(?: on)?|effective|after)\\s+(?:${MONTH}|FY|fiscal year)\\s`);
 
 /** A run-in heading that confines its paragraph to a closed period: "Accident years 1988 through 1991." */
-const NOT_A_HEADING = /^(?:§|(?:However|See|Section|For purposes|Applicability|Effective)\b)|\bsee\b|\b(?:evidence|proof|persons?|means|that|who|which|consistent)\b|\b(?:carryovers?|limitation|losses?|property|amounts?) from\b/i;
-const LEADS_ELSEWHERE = /\b[Ss]ee\b|\bsubsequent\b|\brevised as of\b|\bas (?:it appeared|contained) in\b/;
-const PERIOD_HEADING = /\b(?:(?:accident|taxable|tax|fiscal|cost reporting|calendar|reporting|payment|program|crop|award|rate|model) (?:years?|periods?)|discharges|services|payments?|licenses|permits|record for|transactions occurring|elections (?:made|filed)|reports|returns|expenditures|rates?|fees)\b(?:(?!\b(?:from|sales?|property|held|established|acquired|transferred|grants|deaths?|loans?)\b)[^.;,]){0,100}?\b(?:before|prior to|through|until)\s+$/i;
+const NOT_A_HEADING = /^(?:§|(?:However|See|Section|For purposes|Applicability|Effective)\b)|\bsee\b|\b(?:evidence|proof|persons?|means|that|who|which|consistent|last|latest|base|declaration|participation|taxes)\b|\b(?:carryovers?|limitation|losses?|property|amounts?) from\b/i;
+const LEADS_ELSEWHERE = /\bdo(?:es)? not include\b|\bbase period\b|\b[Ss]ee\b|\bsubsequent\b|\brevised as of\b|\bas (?:it appeared|contained) in\b/;
+const PERIOD_HEADING = /\b(?:(?:taxable|tax|fiscal|cost reporting|calendar|reporting|crop|award|rate) (?:years?|periods?)|discharges|services|reports|returns|elections (?:made|filed)|expenditures)\b(?:(?!\b(?:from|sales?|property|held|established|acquired|transferred|grants|deaths?|loans?|declaration|executed|taxes)\b)[^.;,]){0,100}?\b(?:before|prior to|through|until)\s+$/i;
 
 /** States a past amount or rule: "Prior to 1988, the special tax rates were as follows". */
 const PAST_RULE = /^,\s+(?:the|an?|each|all) (?:[\w()-]+ ){0,5}(?:rates?|rules?|requirements?|limits?|limitations?|amounts?|fees?|thresholds?|standards?|procedures?|percentages?)\b[^.;]{0,80}?\b(?:was|were)\b/i;
@@ -169,6 +169,9 @@ function classify(body: string, d: DateMention, all: DateMention[], enclosing: s
 	if (closesWindow(before, after)) return "window";
 	if (COHORT.test(before.replace(new RegExp(`\\b(?:until|through|${BY})\\s*$`, "i"), ""))) return null;
 	if (!dateBelongsToDuty(before)) return null;
+	// "The form must be filed each quarter; for 1984 it must be filed by …": the undated clause goes on.
+	const clause = before.lastIndexOf(";");
+	if (clause > 0 && MODAL.test(before.slice(0, clause)) && !all.some((o) => o !== d && o.endOffset <= clause && o.kind !== "year")) return null;
 	if (PROMISE.test(before)) return "promise";
 	if (DEADLINE.test(before)) return "deadline";
 	return null;

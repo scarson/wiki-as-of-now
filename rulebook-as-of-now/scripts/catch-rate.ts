@@ -6,13 +6,17 @@ import { baselineFindings } from "../src/baseline.ts";
 import { findDates } from "../src/dates.ts";
 import { isHeldOut } from "../src/holdout.ts";
 import type { ParsedTitle, Section } from "../src/parse.ts";
+import { endedMatcher } from "../src/ended.ts";
 import { goneFrom, namedRemovals } from "../src/removals.ts";
-import type { LocatedFinding } from "../src/scan.ts";
+import { scanSection, type LocatedFinding } from "../src/scan.ts";
 
 const [frozen, freezeDate, end, endDate, side, outFile] = process.argv.slice(2);
 if (!outFile) throw new Error("usage: catch-rate <frozen> <freeze-date> <end> <end-date> <builder|held-out> <out.json>");
 const lookup = agencyLookup(JSON.parse(readFileSync("data/agencies.json", "utf8")));
 const { round } = JSON.parse(readFileSync("data/split.json", "utf8"));
+
+const ended = endedMatcher(JSON.parse(readFileSync("data/ended.json", "utf8")));
+const dayBefore = (iso: string) => new Date(Date.parse(`${iso}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 
 interface Rule { document_number: string; title: string; citation: string; html_url: string; publication_date: string; effective_on: string | null; cfr_references: { title: number; part: number | string | null }[]; text: string }
 const rules = readdirSync("data/raw/rules").map((f) => JSON.parse(readFileSync(`data/raw/rules/${f}`, "utf8")) as Rule)
@@ -62,18 +66,20 @@ for (const rule of rules.sort((a, b) => a.publication_date.localeCompare(b.publi
 		seen.add(key);
 		const indexes = new Set(gone.map((p) => p.index));
 		const hits = (listed.get(`${s.title}|${s.section}`) ?? []).filter((f) => indexes.has(f.passage));
+		// The same old text, read as a refreshed list would have read it the day before the rule came out.
+		const eve = hits.some((h) => h.kind === "reference") || scanSection(s, dayBefore(rule.publication_date), null, ended).some((f) => indexes.has(f.passage));
 		const baseline = baselineFindings(s, freezeDate).filter((f) => indexes.has(f.passage));
 		const passedDate = gone.some((p) => findDates(p.text).some((d) => d.end < freezeDate));
 		units.push({
 			cite: `${s.title} CFR ${s.section}${r.label}`, agency: lookup(s.title, s.chapter).name, heading: s.heading, rule: rule.citation, ruleUrl: rule.html_url, published: rule.publication_date,
 			said: r.sentence, gone: gone.map((p) => p.text.slice(0, 600)).slice(0, 12), gonePassages: gone.length,
-			wholeSection: gone.length === s.passages.length, passedDate, caughtDated: hits.some((h) => h.kind !== "reference"), caught: hits.length > 0, baseline: baseline.length > 0,
+			wholeSection: gone.length === s.passages.length, passedDate, caughtDated: hits.some((h) => h.kind !== "reference"), caught: hits.length > 0, caughtByEve: eve, baseline: baseline.length > 0,
 			hits: hits.map((h) => `${h.kind}: ${h.trigger}`),
 		});
 	}
 }
 writeFileSync(outFile, JSON.stringify(units, null, "\t"));
-const show = (name: string, u: Record<string, unknown>[]) => console.log(`${name}: ${u.length} removals; on our list ${u.filter((x) => x.caught).length} (dated ${u.filter((x) => x.caughtDated).length}); unchanged detector ${u.filter((x) => x.baseline).length}`);
+const show = (name: string, u: Record<string, unknown>[]) => console.log(`${name}: ${u.length} removals; on our list ${u.filter((x) => x.caught).length} (dated ${u.filter((x) => x.caughtDated).length}); the day before the rule ${u.filter((x) => x.caughtByEve).length}; unchanged detector ${u.filter((x) => x.baseline).length}`);
 show("all", units);
 show("removed text carried a date already past at the freeze", units.filter((u) => u.passedDate));
 console.log(`from ${new Set(units.map((u) => u.rule)).size} rules`);

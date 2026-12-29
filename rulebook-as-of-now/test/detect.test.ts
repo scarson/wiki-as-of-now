@@ -193,9 +193,7 @@ describe("forms agencies later removed as obsolete", () => {
 		["This section shall not apply after December 31, 1999.", "self-expiry"],
 		["The provisions of this section cease to apply on March 1, 2010.", "self-expiry"],
 		["Notification requirements resulting from donors tested before February 20, 2008 will expire on August 24, 2015.", "self-expiry"],
-		["(a) Explosives transaction record for distribution of explosive materials prior to May 24, 2003.", "window"],
-		["(a) Licenses and permits issued prior to May 24, 2003. (1) Each person intending to engage in business must obtain the license required.", "window"],
-		["(B) Accident years 1988 through 1991. For these accident years unpaid losses must be discounted using composite discount factors.", "window"],
+		["(1) Taxable years beginning before January 1, 1997. An S corporation adjusts basis as follows.", "window"],
 		["(2) Cost reporting periods beginning before October 1, 1997. The amount is the lesser of the two limits.", "window"],
 		["(a) Prior to January 1, 1988, the special (occupational) tax rates were as follows:", "window"],
 		["In such cases, the individual may continue to receive those payments by check through February 28, 2013;", "window"],
@@ -205,8 +203,8 @@ describe("forms agencies later removed as obsolete", () => {
 	});
 
 	test("a heading is quoted together with the text it opens", () => {
-		const text = "(a) Licenses issued prior to May 24, 2003. Each person must obtain the license required. More follows.";
-		expect(detectText(text, ASOF)[0].sentence).toBe("(a) Licenses issued prior to May 24, 2003. Each person must obtain the license required.");
+		const text = "(a) Taxable years beginning before May 24, 2003. Each person must file the form. More follows.";
+		expect(detectText(text, ASOF)[0].sentence).toBe("(a) Taxable years beginning before May 24, 2003. Each person must file the form.");
 	});
 
 	test.each([
@@ -241,6 +239,13 @@ describe("forms agencies later removed as obsolete", () => {
 		"(b) Treatment consistent with treatment for taxable years prior to 1954. The taxpayer must continue the treatment.",
 		"(2) The Exposure Control Plan required by paragraph (c) of this section shall be completed on or before May 5, 1992.",
 		"(d) For calendar years 2011 through and including 2029, the income ranges are as follows:",
+		"(b) Permits with an effective date prior to August 26, 2013. A person may not obtain renewal of such a permit.",
+		"(B) Accident years 1988 through 1991. For these accident years unpaid losses must be discounted using composite discount factors.",
+		"(e) Series of payments beginning before January 1, 1993. The determination takes all payments into account.",
+		"(1) Last 12 month cost reporting period ending on or before December 31, 1990. The intermediary uses this period as the base period.",
+		"(3) Taxable years beginning before January 1, 1958. The term “preceding taxable year” does not include any taxable year beginning before January 1, 1958.",
+		"(c) Sections 609.3 and 609.4 shall not apply to any Applications submitted, or entered into, as applicable, on or before December 31, 2007; provided, that DOE accepted them.",
+		"Except for elections for 1984, the election must be filed prior to the end of the calendar year with respect to which it is made; elections for calendar year 1984 must be filed prior to February 26, 1985.",
 		"See § 1.6038B-1T for transfers occurring prior to July 20, 1998.",
 		"However, see § 1.857-2(a)(5), with respect to a net operating loss sustained in a taxable year ending before January 1, 1976.",
 		"Section 1.911-8 provides a reference to rules applicable to taxable years beginning before January 1, 1982.",

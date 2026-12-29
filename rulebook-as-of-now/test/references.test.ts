@@ -67,6 +67,11 @@ describe("references that are not listed", () => {
 		"(1) OMB 1625-0040—40 CFR 52.21, 52.97, 52.98, 52.99.",
 		"45 CFR part 81—Practice and procedure for hearings under part 77 of this title",
 		"A taxpayer may apply § 52.99 as contained in TD 9564 to such years. In applying § 52.99(d)(3), use the edition revised April 1, 2013.",
+		"Regulations appear at 40 CFR parts 60-77.",
+		"The requirements in 40 CFR part 77 are superseded by those in 2 CFR part 200.",
+		"The regulations not issued under section 161b are §§ 52.21, 52.90, 52.91, 52.92, 52.93, 52.94, 52.95, 52.96, 52.97, 52.98.",
+		"§ 52.99 Certain items. [Reserved]",
+		"The rules in §§ 52.99, et seq., apply.",
 		"10 CFR 20.5", // title 10 is not in the index at all
 	])("%s", (text) => expect(dead(text)).toEqual([]));
 

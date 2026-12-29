@@ -62,15 +62,15 @@ const PART_NUMBER = "\\d+[a-zA-Z]{0,2}(?:-\\d+)*";
 const LIST = (item: string) => `${item}(?:(?:\\s*,\\s*(?:and\\s+|or\\s+)?|\\s+(?:and|or|through|to)\\s+|\\s*[-–—]\\s*)(?:§+\\s*)?${item})*`;
 
 const CITED_SECTIONS = new RegExp(`(?:\\b(\\d{1,2})\\s+CFR\\s+(?:§+\\s*)?|§+\\s*)(${LIST(SECTION_NUMBER)})`, "g");
-const CITED_PARTS = new RegExp(`\\b(?:(\\d{1,2})\\s+CFR\\s+[Pp]arts?|[Pp]arts?)\\s+(${LIST(PART_NUMBER)})(?![\\w.])(\\s+of\\s+(?:this\\s+(?:chapter|title|subchapter)|title\\s+(\\d{1,2})))?`, "g");
+const CITED_PARTS = new RegExp(`\\b(?:(\\d{1,2})\\s+CFR\\s+[Pp]arts?|[Pp]arts?)\\s+(${LIST(PART_NUMBER)})(?!\\w|\\.\\d|\\s*[-–—]\\s*\\d)(\\s+of\\s+(?:this\\s+(?:chapter|title|subchapter)|title\\s+(\\d{1,2})))?`, "g");
 
 /** The words around a reference say it points at an older text, or at something outside the CFR. */
 const HISTORIC_BEFORE = /\b(?:former(?:ly)?|previous(?:ly)?|then|superseded|old|contained in|(?:was|were) published|predecessor)\b[^.;]{0,40}$/i;
-const HISTORIC_AFTER = /^[^.;]{0,60}?\b(?:as (?:in effect|it existed|they existed|revised|amended|contained|published|promulgated|codified)|(?:then )?in effect (?:on|as of|prior|before|immediately)|(?:as )?then in effect|(?:contained|published) in|(?:edition|ed\.)|revised as of|(?:was|were|has been|have been) (?:removed|redesignated|rescinded|revoked|withdrawn|superseded)|removed|redesignated|(?:19|20)\d\d\))/i;
+const HISTORIC_AFTER = /^[^.;]{0,60}?\b(?:as (?:in effect|it existed|they existed|revised|amended|contained|published|promulgated|codified)|(?:then )?in effect (?:on|as of|prior|before|immediately)|(?:as )?then in effect|(?:contained|published) in|(?:edition|ed\.)|revised as of|(?:was|were|has been|have been|is|are) (?:removed|redesignated|rescinded|revoked|withdrawn|superseded)|removed|redesignated|(?:19|20)\d\d\))/i;
 const FOREIGN_AFTER = /^\s*(?:\([^)]*\)\s*)*,?\s*of\s+(?!this\b|the? ?(?:part|chapter|subpart|title)\b|title\s+\d|part\s+\d|\d+\s+CFR)/i;
 
 /** Record-keeping, source notes, reproduced captions and worked cases mention a number without sending the reader there. */
-const MENTION_ONLY = /\bPaperwork Reduction Act\b|\bOMB (?:control|approval|\d{4}-\d{4})|\bcontrol numbers?\b|\bIBR approved\b|\b\d+ FR \d+|\bInternal Revenue Code of 1939\b|^§+\s*[\d.]+\w*\s+[A-Z][^.]*\.?$|\bthe same facts\b/;
+const MENTION_ONLY = /\bPaperwork Reduction Act\b|\bOMB (?:control|approval|\d{4}-\d{4})|\bcontrol numbers?\b|\bIBR approved\b|\b\d+ FR \d+|\bInternal Revenue Code of 1939\b|^§+\s*[\d.]+\w*\s+[A-Z][^.]*\.?$|\bthe same facts\b|\[Reserved\]/;
 const EXAMPLE_PASSAGE = /^(?:\([^)\s]{1,5}\)\s*)*(?:Examples?|Illustrations?)\b/;
 const RANGE_JOIN = /^\s*(?:through|to|[-–—])\s*(?:§+\s*)?$/;
 
@@ -145,7 +145,11 @@ export function findDeadReferences(text: string, here: { title: number; part: st
 		const end = m.index + m[0].length;
 		if (mentionOnly(m.index) || historic(m.index, end) || FOREIGN_AFTER.test(text.slice(end))) continue;
 		const title = m[1] ? Number(m[1]) : here.title;
-		for (const group of listItems(m[2], SECTION_NUMBER)) {
+		const groups = listItems(m[2], SECTION_NUMBER);
+		// A run of ten or more numbers is an inventory, not a pointer.
+		if (groups.length >= 10) continue;
+		for (const group of groups) {
+			if (/^,?\s*et seq/.test(text.slice(end))) continue;
 			const found = group.map((n) => ({ ...n, ...lookup(index, title, n.text) }));
 			if (found.length > 1 && !rangeIsDead(index, title, found)) continue;
 			for (const { state, section, part, text: written, index: at } of found) {
