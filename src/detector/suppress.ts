@@ -94,18 +94,24 @@ export const NOT_FORWARD_PASSIVE = "(?<!\\bbe\\s+(?:\\w+ly\\s+)?)";
 /** A marker's target date, close enough after it to belong to it ("expected to open in late 2022"). */
 const TARGET_DATE = new RegExp(`^[^.;]{0,60}?\\b(?:in|by|on|for)\\s+(?:${DATELINE_DATE_TOKEN}){0,3}((?:19|20)\\d\\d)\\b`, "i");
 
+interface RevisedTarget {
+  marker: string;
+  year: number;
+}
+
 /**
- * True when the text after a reported setback makes a fresh forward claim whose own date has passed ("… but was
- * delayed and is now expected to open in 2022"). The article then still asserts an outdated plan.
+ * The forward claim after a reported setback whose own date has passed ("… but was delayed and is now
+ * expected to open in 2022"). The article then still asserts an outdated plan.
  */
-function revisedTargetHasPassed(afterSetback: string, asOfYear: number): boolean {
-  return findExpectationMarkers(afterSetback).some((marker) => {
+function revisedTarget(afterSetback: string, asOfYear: number): RevisedTarget | null {
+  for (const marker of findExpectationMarkers(afterSetback)) {
     const at = markerPattern(marker).exec(afterSetback);
     // The final word of a marker can introduce the date itself ("scheduled for May 2022").
     const prefix = marker.replace(/ (?:in|by|on|for)$/, "");
     const target = at && TARGET_DATE.exec(afterSetback.slice(at.index + prefix.length));
-    return !!target && Number(target[1]) < asOfYear;
-  });
+    if (target && Number(target[1]) < asOfYear) return { marker, year: Number(target[1]) };
+  }
+  return null;
 }
 
 /**
@@ -197,21 +203,35 @@ export function suppressionScore(sentence: string, year: number, asOfYear: numbe
     rulesHit++;
   }
 
-  return SUPPRESSION_PENALTY * (rulesHit + reportedSetbacks(sentence, asOfYear));
+  return SUPPRESSION_PENALTY * (rulesHit + reportedSetbacks(sentence, asOfYear).rulesHit);
 }
 
 /**
  * A setback resolves only its own plan. Exclude resolved clauses before choosing the marker and year,
  * keeping a semicolon followed by a contrast ("; however, ...") with the clause it answers.
  */
-export function unresolvedClauses(sentence: string, asOfYear: number): string {
-  if (!sentence.includes(";")) return sentence;
-  const clauses = sentence.split(/;(?!\s*(?:but|however)\b)/i);
-  return clauses.filter(clause => reportedSetbacks(clause, asOfYear) === 0).join(";").trim();
+export function unresolvedClauses(sentence: string, asOfYear: number): { text: string; revised: RevisedTarget | null } {
+  const live: string[] = [];
+  let revised: RevisedTarget | null = null;
+  for (const clause of sentence.split(/;(?!\s*(?:but|however)\b)/i)) {
+    const result = reportedSetbacks(clause, asOfYear);
+    if (result.rulesHit > 0) continue;
+    live.push(clause);
+    revised ??= result.revised;
+  }
+  const text = live.join(";").trim();
+  // A leading dateline still belongs to the historical narration rule.
+  return { text, revised: DATELINE_REGEX.test(text) ? null : revised };
 }
 
-function reportedSetbacks(sentence: string, asOfYear: number): number {
+function reportedSetbacks(sentence: string, asOfYear: number): { rulesHit: number; revised: RevisedTarget | null } {
   let rulesHit = 0;
+  let revised: RevisedTarget | null = null;
+  function checkPlanAfter(setback: RegExpExecArray): void {
+    const after = sentence.slice(setback.index + setback[0].length);
+    revised = revisedTarget(after, asOfYear);
+    if (!revised) rulesHit++;
+  }
   // Rule 5 — reported setback.
   // Fires when a claim is followed in the same sentence by a contrast reporting
   // that it was delayed or cancelled (SETBACK_REGEX), i.e. the article already
@@ -220,21 +240,16 @@ function reportedSetbacks(sentence: string, asOfYear: number): number {
   // but is scheduled for 2025" the claim is the live one. Only the semicolon clause
   // the contrast answers is searched, so a setback to one item does not veto a
   // claim about another. A revised target that has itself passed keeps the claim live
-  // (revisedTargetHasPassed).
+  // (revisedTarget).
   const setback = SETBACK_REGEX.exec(sentence);
   if (setback) {
     const before = sentence.slice(0, setback.index).replace(/[;,\s]+$/, "");
     const contrastedClause = before.slice(before.lastIndexOf(";") + 1);
-    const after = sentence.slice(setback.index + setback[0].length);
-    if (findExpectationMarkers(contrastedClause).length > 0 && !revisedTargetHasPassed(after, asOfYear)) {
-      rulesHit++;
-    }
+    if (findExpectationMarkers(contrastedClause).length > 0) checkPlanAfter(setback);
   }
   // The same outcome told with the plan as an aside to it (ASIDE_PLAN_SETBACK_REGEX).
   const asideSetback = ASIDE_PLAN_SETBACK_REGEX.exec(sentence);
-  if (asideSetback && !revisedTargetHasPassed(sentence.slice(asideSetback.index + asideSetback[0].length), asOfYear)) {
-    rulesHit++;
-  }
+  if (asideSetback) checkPlanAfter(asideSetback);
 
-  return rulesHit;
+  return { rulesHit, revised };
 }

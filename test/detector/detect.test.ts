@@ -22,9 +22,27 @@ describe("detectStaleClaims", () => {
       const wikitext = `The line was planned to open in 2018 but was delayed and is now ${marker} May 2022.`;
       const article = parseArticle({ title: "T", revisionId: 1, wikitext });
       expect(detectStaleClaims(article, 2022)).toEqual([]);
-      expect(detectStaleClaims(article, 2026)).toHaveLength(1);
+      expect(detectStaleClaims(article, 2026)).toMatchObject([{ year: 2022, marker, sentenceText: wikitext }]);
     },
   );
+  it.each([
+    "The line was planned to open in 2018 but was delayed and is now expected to open in 2022.",
+    "Originally planned to open in 2018, the line was delayed and is now expected to open by late 2022.",
+    "The line was planned to open in 2018 but was delayed in 2019 and is now expected to open in 2022.",
+  ])("scores the revised expectation in %s", (wikitext) => {
+    const article = parseArticle({ title: "T", revisionId: 1, wikitext });
+    expect(detectStaleClaims(article, 2026)).toMatchObject([
+      { year: 2022, marker: "expected to", sentenceText: wikitext, score: { temporalRisk: 4 } },
+    ]);
+  });
+  it.each([
+    "The line was planned to open in 2018 but was delayed and is now expected to cost $50 million (in 2022 dollars).",
+    'The line "was planned to open in 2018 but was delayed and is now expected to open in 2022".',
+    "In 2017, the line was planned to open in 2018 but was delayed and is now expected to open in 2022.",
+  ])("keeps year and suppression rules for revised targets in %s", (wikitext) => {
+    const article = parseArticle({ title: "T", revisionId: 1, wikitext });
+    expect(detectStaleClaims(article, 2026)).toEqual([]);
+  });
   it.each([
     "The line will open in 2022; a branch was planned for 2019 but was cancelled.",
     "A branch was planned for 2019 but was cancelled; the line will open in 2022.",

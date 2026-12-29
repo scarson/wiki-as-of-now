@@ -48,14 +48,14 @@ export function detectStaleClaims(
 
     for (let sentenceIndex = 0; sentenceIndex < section.sentences.length; sentenceIndex++) {
       const sentenceText = section.sentences[sentenceIndex].text;
-      const text = unresolvedClauses(sentenceText, asOfYear);
+      const { text, revised } = unresolvedClauses(sentenceText, asOfYear);
 
       // Step 1: require at least one expectation marker.
-      const markers = findExpectationMarkers(text);
+      const markers = revised ? [revised.marker] : findExpectationMarkers(text);
       if (markers.length === 0) continue;
 
       // Step 2: year gate — keep only past years.
-      const pastYears = extractYears(text).filter(y => y < asOfYear);
+      const pastYears = revised ? [revised.year] : extractYears(text).filter(y => y < asOfYear);
       if (pastYears.length === 0) continue;
 
       // Step 3: choose the strongest marker (first on ties) and the earliest GOVERNED past year.
