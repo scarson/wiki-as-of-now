@@ -780,7 +780,7 @@ describe("fetchSourceText — User-Agent header", () => {
       };
     };
     await fetchSourceText("https://example.com/", { fetchImpl });
-    expect(sentHeaders["User-Agent"] ?? sentHeaders["user-agent"]).toBeTruthy();
+    expect(sentHeaders["User-Agent"] ?? sentHeaders["user-agent"]).toContain("https://github.com/scarson/wiki-as-of-now");
   });
 
   it("allows overriding the User-Agent via opts.userAgent", async () => {

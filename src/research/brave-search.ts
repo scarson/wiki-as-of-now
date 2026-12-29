@@ -34,7 +34,7 @@ export class BraveSearchProvider implements SearchProvider {
     // Retain ONLY the url — never title/description (ToS §3.2).
     return results
       .map((r) => r.url)
-      .filter((u): u is string => typeof u === "string" && u.length > 0)
+      .filter((u): u is string => typeof u === "string" && u.trim().length > 0)
       .map((url) => ({ url }));
   }
 
@@ -67,7 +67,8 @@ export class BraveSearchProvider implements SearchProvider {
     const isObject = (value: unknown) => typeof value === "object" && value !== null && !Array.isArray(value);
     const results = body?.web?.results;
     if (!isObject(body) || (body?.web !== undefined && !isObject(body.web)) ||
-        (results !== undefined && (!Array.isArray(results) || !results.every(isObject)))) {
+        (results !== undefined && (!Array.isArray(results) || !results.every(isObject) ||
+          (results.length > 0 && !results.some(r => typeof r.url === "string" && r.url.trim().length > 0))))) {
       console.warn("research.search.failed", { status: "invalid_body" });
       throw new ProviderUnavailableError("brave search returned an unusable body");
     }

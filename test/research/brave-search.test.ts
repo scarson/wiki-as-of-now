@@ -60,7 +60,8 @@ describe("BraveSearchProvider", () => {
     const p = new BraveSearchProvider("k", fetchFn as never);
     expect(await p.search("q")).toEqual([]);
   });
-  it.for([false, 1, "bad", [], { web: null }, { web: { results: {} } }, { web: { results: [null] } }])(
+  it.for([false, 1, "bad", [], { web: null }, { web: { results: {} } }, { web: { results: [null] } },
+    { web: { results: [{}, { url: 1 }, { url: " " }] } }])(
     "reports an unusable response as unavailable (%j)", async (body) => {
       const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       try {

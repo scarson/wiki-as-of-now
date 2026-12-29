@@ -58,7 +58,7 @@ const DEFAULT_MAX_SOURCE_BYTES = 2_000_000;
 const DEFAULT_FETCH_TIMEOUT_MS = 10_000;
 
 const DEFAULT_USER_AGENT =
-  "WikiAsOfNow/1.0 (research-verify; +https://wikiasofnow.com)";
+  "WikiAsOfNow/1.0 (research-verify; +https://github.com/scarson/wiki-as-of-now)";
 
 // ---------------------------------------------------------------------------
 // HTML tags — inline vs block (for separator insertion)
