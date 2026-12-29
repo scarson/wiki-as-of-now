@@ -8,6 +8,7 @@ import { makeAuditLog } from "../../src/db/audit-log";
 import { insertPackStatement, packExists, type ResearchPack } from "../../src/db/research-packs";
 import { insertQuotaEntryStatement } from "../../src/db/quota-ledger";
 import { upsertUser } from "../../src/db/users";
+import { remainingDailyQuota } from "../../src/quota/reconcile";
 
 const PURGE = "0013_purge_empty_research_packs.sql";
 const DAY = "2026-07-19T00:00:00.000Z";
@@ -60,6 +61,37 @@ describe("0013_purge_empty_research_packs migration", () => {
       ["system", "research.empty_packs_purged", { count: 2 }],
     ]);
     expect(audit[1].ts).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
+  });
+
+  it("charges today's purged runs to the failure budgets, retaining detached runs only in the global total", async () => {
+    const { db, purge, raw } = databaseBeforePurge();
+    const now = new Date().toISOString();
+    const day = now.slice(0, 10);
+    await upsertUser(db, { userId: "u_alice", identityProvider: "google", identitySubject: "a", email: "a@e.com", createdAt: DAY });
+    for (const p of [
+      pack("empty", { evaluatedAt: now }),
+      pack("detached", { evaluatedAt: now }),
+      pack("prior", { evaluatedAt: "2020-01-01T12:00:00.000Z" }),
+      pack("kept", { evaluatedAt: now, status: "proposals_present", cards: [CARD] }),
+    ]) {
+      await insertPackStatement(db, p).run();
+      await insertQuotaEntryStatement(db, {
+        claimKey: p.claimKey, sourceRevisionId: 100, userId: "u_alice", evaluatedAt: p.evaluatedAt, neurons: 0, braveQueryCount: 1,
+      }).run();
+    }
+    raw.prepare("UPDATE quota_ledger SET user_id = NULL WHERE claim_key IN ('detached', 'kept')").run();
+    await insertPackStatement(db, pack("unmetered", { evaluatedAt: now })).run();
+
+    purge();
+
+    expect(raw.prepare("SELECT claim_key, user_id, utc_day FROM research_failures ORDER BY claim_key").all()).toEqual([
+      { claim_key: "detached", user_id: null, utc_day: day },
+      { claim_key: "empty", user_id: "u_alice", utc_day: day },
+    ]);
+    const caps = { perUserDailyCap: 1, globalDailyCap: 3 };
+    expect(await remainingDailyQuota(db, "u_alice", now, caps)).toBe(0);
+    expect(await remainingDailyQuota(db, "u_bob", now, caps)).toBe(1);
+    expect(await remainingDailyQuota(db, "u_bob", now, { ...caps, globalDailyCap: 2 })).toBe(0);
   });
 
   it("records nothing when there was nothing to remove", async () => {
