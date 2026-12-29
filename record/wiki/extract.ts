@@ -42,8 +42,8 @@ const CANCELLED =
 const IN_USE = /\b(?:(?:was|were) (?:officially |formally |finally )?(?:opened|inaugurated)|(?:officially |formally |finally )?opened|entered (?:revenue |commercial )?(?:service|operation)|began (?:operations?|operating|commercial operation|service)|became operational)\b/i;
 /** A sentence about one part of a project is not a promise about the whole. */
 const PART_OF_PROJECT =
-  /\b(?:phase|stage|extension|expansion|renovat\w*|refurbish\w*|redevelop\w*|second|third|section|segment|unit \d|units|replacement|rebuilt|reopen\w*|re-open\w*|demoli\w*|construction (?:is|was|will|would|to) (?:begin|start|commence)\w*|begin construction|start(?:ing)? construction|groundbreaking|contract)\b/i;
-const NEGATED = /\b(?:ahead of schedule|before its scheduled|with (?:a|the) new [^,.;]{1,60} to open|(?:may|might|could) (?:be|open)|not (?:be )?(?:open|complet)|delayed from|originally|initially|previously|had been|was (?:to have|expected|scheduled|planned|due|supposed)|were (?:expected|scheduled|planned))\b/i;
+  /\b(?:phase|stage|extension|expansion|renovat\w*|refurbish\w*|redevelop\w*|second|third|section|segment|unit \d|units|replacement|rebuilt|reopen\w*|re-open\w*|demoli\w*|construction (?:is|was|will|would|to) (?:begin|start|commence)\w*|begin construction|start(?:ing)? construction|groundbreaking|undergo(?:es)? construction|contract)\b/i;
+const NEGATED = /\b(?:before the (?:entire|whole|full|rest)|ahead of schedule|before its scheduled|with (?:a|the) new [^,.;]{1,60} to open|(?:may|might|could) (?:be|open)|not (?:be )?(?:open|complet)|delayed from|originally|initially|previously|had been|was (?:to have|expected|scheduled|planned|due|supposed)|were (?:expected|scheduled|planned))\b/i;
 
 const SUBJECT_NOUN =
   /^(?:it|the (?:\w+ ){0,2}(?:project|line|railway|station|stadium|arena|ballpark|bridge|tunnel|tower|building|skyscraper|dam|plant|power station|facility|airport|terminal|port|hospital|museum|park|mission|spacecraft|satellite|telescope|probe|rocket|ship|vessel|aircraft|system|network|highway|motorway|road|venue|complex|farm|reactor|hotel|resort|mall|pipeline|canal|metro|tramway))\b/i;
@@ -91,8 +91,11 @@ export function plainValue(value: string): string {
 const STOP = new Set(["the", "and", "for", "of", "in", "at", "station", "line", "project", "railway"]);
 
 function isAboutSubject(sentence: string, title: string, inLead: boolean, index: number): boolean {
-  if (SUBJECT_NOUN.test(sentence)) return true;
   const words = title.replace(/\([^)]*\)/g, "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 2 && !STOP.has(w));
+  const noun = SUBJECT_NOUN.exec(sentence);
+  // "The Digital Port project" names something else unless its capitalised words are in the title.
+  const names = noun ? (noun[0].slice(4).match(/\p{Lu}[\p{L}\p{N}]+/gu) ?? []) : [];
+  if (noun && names.every(n => title.toLowerCase().includes(n.toLowerCase()))) return true;
   const head = sentence.toLowerCase().slice(0, 120);
   const named = words.length > 0 && words.filter(w => head.includes(w)).length >= Math.ceil(words.length / 2);
   return named || (inLead && index === 0);
@@ -129,7 +132,7 @@ export function extractInfobox(rev: Revision): Statement[] {
     const months = new Set(dates.map(d => d.month));
     if (months.size !== 1) continue; // several dates means several units or stages: ambiguous
     const d = dates[0];
-    const planned = PLANNED_WORD.test(value) || PLANNED_WORD.test(f.name);
+    const planned = PLANNED_WORD.test(value) || /^est/i.test(f.name);
     const promised = planned || d.month > now;
     // A year with no month cannot say whether the opening is past or to come until that year is over.
     if (!planned && d.precision === "year" && d.year === Number(now.slice(0, 4))) continue;

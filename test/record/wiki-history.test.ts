@@ -71,6 +71,9 @@ describe("what it must refuse", () => {
     "'''Harbour Arena''' is a stadium. Construction is expected to begin in 2016.",
     "'''Harbour Arena''' is a stadium. The city expects the nearby Grand Hotel to open in 2017.",
     "'''Harbour Arena''' is a stadium. Due to the club's stable finances, Harbour Arena may be ready in 2016.",
+    "'''Harbour Arena''' is a stadium. The arena is the last venue to be opened before the entire district is completed in 2016.",
+    "'''Harbour Arena''' is a stadium. Harbour Arena will undergo construction in 2015 and is scheduled to be finished within 20 months.",
+    "'''Harbour Arena''' is a stadium. The Digital Port project aims to provide all services and is expected to be completed by 2018.",
     "'''Harbour Arena''' is a stadium. The arena closed in 2014, with a new Port Interchange to open in late 2016.",
     "'''Harbour Arena''' is a stadium. It was finished ahead of schedule, before its scheduled 2015 completion date.",
     "'''Harbour Arena''' is a stadium. It was originally expected to open in 2013.",
@@ -85,6 +88,13 @@ describe("what it must refuse", () => {
     expect(extractInfobox(rev(1, "2011-11-07", box("opened = 2011")))).toEqual([]);
     expect(extractInfobox(rev(1, "2011-11-07", box("opened = 2011 (planned)")))).toMatchObject([{ type: "promise", month: "2011-12" }]);
     expect(extractInfobox(rev(1, "2010-11-07", box("opened = 2011")))).toMatchObject([{ type: "promise", month: "2011-12" }]);
+  });
+  it("never takes an estimated completion field as a real opening", () => {
+    expect(extractInfobox(rev(1, "2026-10-01", box("est_completion = 2025")))).toMatchObject([{ type: "promise", month: "2025-12" }]);
+    expect(extractInfobox(rev(1, "2026-10-01", box("estimated_completion = May 2025")))).toMatchObject([{ type: "promise", month: "2025-05" }]);
+  });
+  it("still reads a promise that names the project by its own words", () => {
+    expect(promises("'''Harbour Arena''' is a stadium. The new Harbour stadium is expected to open in 2018.")).toHaveLength(1);
   });
   it("skips infobox fields holding several units' dates", () => {
     const wikitext = readFileSync("test/fixtures/vogtle_electric_generating_plant.wikitext", "utf8");
