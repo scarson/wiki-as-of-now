@@ -77,7 +77,7 @@ const NAMES_ITSELF_OR_PAST = /\b(?:elections? (?:made )?under|filed under|is app
 /** Names a rule only to put it aside: the sentence works whether or not that rule is still there. */
 const PUT_ASIDE = /\b(?:in lieu of|instead of|rather than|without regard to|notwithstanding|neither|nor)\b[^.;:]{0,70}$/i;
 /** "(or § 1.2T, as applicable)": the older text is offered beside the current one. */
-const WHERE_IT_FITS = /^[^.;]{0,40}?\bas (?:applicable|appropriate)\b|^[^.;]{0,120}?\bor (?:any |its |a |the )?(?:successor|subsequent)\b/;
+const WHERE_IT_FITS = /^[^.;]{0,40}?\bfor (?:model years? )?(?:19|20)\d\d and earlier\b|^[^.;]{0,40}?\bas (?:applicable|appropriate)\b|^[^.;]{0,120}?\bor (?:any |its |a |the )?(?:successor|subsequent)\b/;
 /** The paragraph sends the reader to a dated edition. */
 const OLD_EDITION = /\bas it appeared in the [^.;]{0,30}\bedition\b|\bas contained in \d+ CFR\b[^.;]{0,40}\brevised as of\b/;
 /** The environmental-review rules in title 40 are often cited by bare number from other titles. */

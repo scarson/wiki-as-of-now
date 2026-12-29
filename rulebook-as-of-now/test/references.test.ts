@@ -88,6 +88,7 @@ describe("references that are not listed", () => {
 		"(1) OMB 1625-0040—40 CFR 52.21, 52.97, 52.98, 52.99.",
 		"45 CFR part 81—Practice and procedure for hearings under part 77 of this title",
 		"Application of § 52.99 to certain transactions. A group may apply § 52.99 (as contained in the CFR edition revised as of April 1, 1990) to its members.",
+		"For engines at or below 100 kW, maximum engine power has the meaning given in § 52.99 of this chapter for 2010 and earlier model years.",
 		"For transactions before July 8, 2004, see § 52.99 of this chapter (2003-1 C.B. 564. See § 52.21(b).), as it appeared in the April 1, 2003, edition of 40 CFR part 52.",
 		"measures consistent with § 52.99 or any successor regulation",
 		"review documentation in accordance with 40 CFR part 77, “Environmental Policies and Procedures,” or successor regulation",

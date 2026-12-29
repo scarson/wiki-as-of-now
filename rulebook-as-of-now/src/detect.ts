@@ -41,7 +41,7 @@ const OPENING = /^(?:\([^)\s]{1,5}\)\s*)*(?:Note:\s+)?(?:[A-Z][^.]{0,80}\.\s+)?/
 
 /** Wording that keeps a dated rule alive past its date, or makes the end conditional. */
 const CONTINUES =
-	/\b(?:thereafter|each (?:subsequent|succeeding|following|year)|every (?:year|\w+ years)|(?:and|or) (?:for )?(?:any |each |all )?(?:subsequent|succeeding|later|future|following)|annually|and beyond|(?<!\bon )and after|(?<!\bon )or after|unless|or (?:until )?(?:a|such|any) (?:later|other|earlier)|whichever (?:\w+ ){0,3}(?:later|last|latest)|the later of|extended|further extends?|or later|whenever|or,? until|on an annual basis|for the first year,? and|and subsequently)\b|\bevery (?:[\w-]+ ){1,4}after\b|, or (?:January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2} of\b/i;
+	/\b(?:thereafter|each (?:subsequent|succeeding|following|year)|every (?:year|\w+ years)|(?:and|or) (?:for )?(?:any |each |all )?(?:subsequent|succeeding|later|future|following)|annually|and beyond|(?<!\bon )and after|(?<!\bon )or after|unless|or (?:until )?(?:a|such|any) (?:later|other|earlier)|whichever (?:\w+ ){0,3}(?:later|last|latest)|the later of|extended|further extends?|or later|whenever|or,? until|on an annual basis|for the first year,? and|each of the remaining|for each taxable year for which|and subsequently)\b|\bevery (?:[\w-]+ ){1,4}after\b|, or (?:January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2} of\b/i;
 
 const OPENS_UNTIL = /^(?:until|through|prior to|before|by|no later than|on or before)\s|^[^,;]{0,120}\b(?:must|shall|will), by\s/i;
 /** An "unless" about weekends, or about the work done while the window was open, does not move the end. */
@@ -89,7 +89,7 @@ const RANGE_OPEN = /^(?:from|between|beginning|starting|effective|for the period
 
 const ONE_TIME_ACT =
 	"(?:submit|submitted|file|filed|report|reported|request|requested|register|registered|notify|notified|elect|elected|publish|published|" +
-	"certify|certified|postmarked|received|adopt|adopted|contact|terminate|enroll|enrolled|petition|return|returned|apply for|make (?:an?|the|its|their) (?:\\w+ ){0,2}(?:elections?|notifications?|requests?|submissions?)|send|sent|mail|mailed|transmit|transmitted|complete|completed|(?:provide|deliver)(?:d|ed)?(?![^;]{0,80}\\b(?:services?|coverage|access|support|care)\\b))";
+	"certify|certified|postmarked|received|adopt|adopted|contact|terminate|enroll|enrolled|petition|return|returned|apply for|make (?:an?|the|its|their) (?:\\w+ ){0,2}(?:elections?|notifications?|requests?|submissions?)|send|sent|mail|mailed|transmit|transmitted|complete|completed|(?:provide|deliver)(?:d|ed)?(?![^;]{0,80}\\b(?:services?|coverage|access|support|care|treatment|filtration)\\b))";
 const BY = "(?:by|by no later than|by not later than|no later than|not later than|on or before|before|prior to)\\s+(?:the close of business on |midnight on |close of business on )?";
 const DEADLINE = new RegExp(`\\b(?:must|shall|will|is required to|are required to|should|are due|is due)\\b[^;]{0,200}?\\b${ONE_TIME_ACT}\\b[^;]{0,200}?\\b${BY}$|\\b(?:is|are) due(?: to [^;]{0,60}?)? (?:on|${BY.replace("\\s+", "\\s+")})\\s*$`, "i");
 
@@ -208,7 +208,7 @@ const RULE_BEFORE = /^(?:On or before|Before|Prior to)\s+$/;
 const FOR_A_CLASS = /^,\s+(?:for (?:each|any|all|affected|existing)|if you)\b/;
 /** "… may exclude the measures in 2015." */
 const ACTS_IN_YEAR = /\b(?:must|shall|may|will)\b([^;]*)\b(?:in|for|during)(?: the (?:control period|\w+ year) (?:in|for))? (?:(?:program|plan|performance|payment|crop|calendar|fiscal) year )?$/;
-const DATES_A_THING = /\b(?!(?:need|proposed|required|permitted|specified|described|listed|provided)\b)(?:\w+ed|built|made|born|held|price|index|rates?|data|costs?|amounts?|levels?|values?|based|base|begin\w*|commence\w*|start\w*|first|evidence|proof|was|as if|between|after|before|since|which|that were)\b[^,]*$/i;
+const DATES_A_THING = /\b(?!(?:need|proposed|required|permitted|specified|described|listed|provided)\b)(?:\w+ed|built|made|born|held|price|index|rates?|data|costs?|amounts?|levels?|values?|based|base|begin\w*|commence\w*|start\w*|first|evidence|proof|was|as if|between|average|baseline|after|before|since|which|that were)\b[^,]*$/i;
 /** "the following fees apply in 2020" */
 const FEES_IN_YEAR = /\bthe following (?:\w+ ){1,3}apply (?:in|for|during)\s+$/i;
 /** "will not be held out of compliance … prior to D" */
@@ -374,7 +374,7 @@ function closesWindow(before: string, after: string): boolean {
 
 /** "by October 1, 1984, or within 90 days of having imports": the second half of the deadline never closes. */
 function hasLivingHalf(after: string): boolean {
-	const wait = /^(?:[^.;]{0,160}?\b(?:or|and),?\s+(?:[^.;,]{0,140},\s+(?:(?:19|20)\d\d,\s+)?)?|,\s+)(?:within |at least )?(?:\d+|one|two|three|six|thirty|sixty|ninety) (?:calendar |business |working )?(?:day|month|year)s? (?:after|of|before|prior to|from|following)\s+(\w+)/i.exec(after);
+	const wait = /^(?:[^.;]{0,160}?\b(?:or|and),?\s+(?:[^.;,]{0,140},\s+(?:(?:19|20)\d\d,\s+)?)?|,\s+)(?:within |at least |(?:no|not) later than )?(?:\d+|one|two|three|six|thirty|sixty|ninety) (?:calendar |business |working )?(?:day|month|year)s? (?:after|of|before|prior to|from|following)\s+(\w+)/i.exec(after);
 	return wait !== null && !new RegExp(`^${MONTH}$`).test(wait[1]);
 }
 
@@ -388,15 +388,15 @@ const STARTS_LASTING_DUTY = /\b(?:must|shall) (?:\w+ly )?comply with\b(?![^;]*\b
 /** "until D1, or under § 141.853 beginning D2" */
 const OPENS_NEXT_RULE = new RegExp(`^,?\\s+(?:and|or)\\b(?:[^.;]|\\.(?=\\d)){0,80}\\b(?:beginning|starting|effective)(?: on)?\\s+${MONTH}\\s`);
 /** The date sorts past facts for a decision still to be made. */
-const SORTS_PAST = /\bwill consider the (?:level|amount|extent|nature)\b|\b(?:was|were) not required to\b|\bnet operating loss(?:es)?\b|^More than [\w.]+ percent of\b|\bcalendar quarter covering\b|\bbased on an? cost reporting\b/;
+const SORTS_PAST = /\bwill consider the (?:level|amount|extent|nature)\b|\b(?:was|were) not required to\b|\bnet operating loss(?:es)?\b|^More than [\w.]+ percent of\b|\bcalendar quarter covering\b|\bbased on an? cost reporting\b|\binitiated (?:on or )?before\s+$|\bnot apply\b[^.;]*\bnot apply\b/;
 
 function classify(body: string, d: DateMention, all: DateMention[], enclosing: string): FindingKind | null {
 	const kind = classifyDate(body, d, all, enclosing);
 	const before = body.slice(0, d.startOffset);
 	const after = body.slice(d.endOffset);
-	if ((kind === "deadline" || kind === "promise") && (hasLivingHalf(after) || LIVING_FIRST_HALF.test(before) || GIVES_REASON.test(before) || STARTS_LASTING_DUTY.test(before) || /\betc\.?$/.test(after))) return null;
-	if (kind !== "self-expiry" && SORTS_PAST.test(before)) return null;
-	if ((kind === "window" || kind === "period") && (OPENS_NEXT_RULE.test(after) || /\bis (?:not )?(?:approved|disapproved)\.$/.test(after))) return null;
+	if ((kind === "deadline" || kind === "promise") && (hasLivingHalf(after) || LIVING_FIRST_HALF.test(before) || GIVES_REASON.test(before) || STARTS_LASTING_DUTY.test(before) || /\b(?:occurring|arising) (?:prior to|before)\s+$/.test(before) || /\betc\.?$|^, or as (?:specified|provided) in\b/.test(after))) return null;
+	if (kind === "self-expiry" ? /\band which (?:will|would) expire\b/.test(before) : SORTS_PAST.test(before)) return null;
+	if ((kind === "window" || kind === "period") && (OPENS_NEXT_RULE.test(after) || /^,? with respect to an? (?:\w+ ){0,3}(?:account|group|property)\b/.test(after) || /\bis (?:not )?(?:approved|disapproved)\.$/.test(after))) return null;
 	return kind;
 }
 
@@ -484,6 +484,8 @@ export function detectText(text: string, asOf: string, context: string[] = []): 
 				break;
 			}
 			if (!kind) continue;
+			// Returns for a tax year are still being filed for some time after it ends.
+			if ((kind === "window" || kind === "period") && /\btaxable years?\b/i.test(body.slice(0, d.startOffset)) && later(d.end, 2, "year") > asOf) continue;
 			const span = kind === "deadline" ? COUNTED_FROM.exec(body.slice(0, d.startOffset)) : null;
 			const date = span ? later(d.end, NUMBER_WORDS[span[1].toLowerCase()] ?? Number(span[1]), span[2].toLowerCase()) : d.end;
 			if (date >= asOf) continue;
