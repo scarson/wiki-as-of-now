@@ -48,6 +48,7 @@ const OPENS_UNTIL = /^(?:until|through|prior to|before)\s/i;
 function keepsGoing(sentence: string, body: string): boolean {
 	let text = sentence.replace(/\bunless (?:that|the|it)\b(?: (?:day|date))? (?:is|falls on) an? (?=(?:Federal |legal )*(?:holiday|weekend|Saturday|Sunday))/gi, "");
 	text = text.replace(/\bunless (?:earlier|sooner|previously) (?:superseded|terminated|revoked|cancell?ed|withdrawn)\b/gi, "");
+	text = text.replace(/\bannually or more\b/g, "").replace(/^((?:\([^)\s]{1,5}\)\s*)*)Unless [^,;]{0,100},/, "$1");
 	text = text.replace(/\beach year from (?:19|20)\d\d (?:through|to) (?:19|20)\d\d\b/gi, "");
 	if (OPENS_UNTIL.test(body)) text = text.replace(/\bunless\b(?![^.;]{0,80}\b(?:exten|renew|earlier|sooner|later|revoked|terminat|supersed))/gi, "");
 	return CONTINUES.test(text);
@@ -159,7 +160,7 @@ const SELF_LAPSES = /\b(?:this|these)\s+(?:\w+\s+)?(?:section|paragraph|subpart|
 const SINGLE_ACT = "(?:submit(?:ted)?|filed?|dispose of|report|publish|notify|register|elect|evaluate|amend|correct|certify|adopt|revoke|contact|terminate|review|prepare|complete|designate|determine|conduct|apply for|request|send|mail|issue|enroll|propose|record|calculate|allocate|declare|sign|be (?:removed|submitted|completed|filed|received|reported|disposed of)|(?:provide|deliver|give) [^;]{0,60}?\\b(?:notice|notification|documentation|report|plan|statement|list|copy|copies|certification))";
 /** "By D, Ohio shall amend …", "Within 60 days of D, each agency shall publish …" */
 const DEADLINE_FIRST = /^(?:by|by no later than|by not later than|no later than|not later than|on or before|within (?:\d+|one|two|three|six) (?:calendar |business |working )?(?:day|month|year)s? (?:of|after))\s+$/i;
-const THEN_ACT = new RegExp(`^,?\\s+(?!(?:and|or|for each)\\b)[^;]{0,170}?\\b(?:must|shall|will|should)\\s+(?:\\w+ly\\s+)?${SINGLE_ACT}\\b`, "i");
+const THEN_ACT = new RegExp(`^,?\\s+(?!(?:and|or|for each)\\b)[^;]{0,260}?\\b(?:must|shall|will|should)\\s+(?:\\w+ly\\s+)?${SINGLE_ACT}\\b`, "i");
 /** "must provide initial notice within 60 calendar days after D" */
 /** "6 months after D" */
 const COUNTED_FROM = /\b(\d+|one|two|three|six) (?:calendar |business |working )?(day|month|year)s? (?:of|after|from|following)\s+$/i;
@@ -196,6 +197,12 @@ const IMPERATIVE_BY = /^(?:Submit|File|Send|Mail|Notify|Register|Report)\b(?![^;
 const CONTROL_YEARS = /^For (?:the |each )?(?:\w+ )?periods? (?:in|during)\s+$/;
 /** "will consider the application to be timely filed if it is received on or before D" */
 const TIMELY_IF = new RegExp(`\\btimely(?: filed)? if (?:it is |they are )?(?:received|postmarked|filed)\\b[^;]{0,60}?\\b${BY}$`, "i");
+/** "Each applicant that submits an application between D1 and D2 shall …" */
+const SEEKS_BETWEEN = /^Each \w+ (?:that|who) (?:submits?|files?) [^;,]{0,120}\bbetween\s+$/;
+/** "When issuing a permit to a person prior to D, a State must …" */
+const WHEN_BEFORE = /^When \w+ing\b[^;,]{0,120}\b(?:prior to|before)\s+$/;
+/** "Phased-in net worth requirements for 2010 and 2011—" */
+const HEADS_YEARS = /^[A-Z][^.;:]{0,60}\b(?:requirements?|rules?|rates?|limits?|procedures?|provisions?|schedules?) for\s+$/;
 const HAVE_UNTIL = /\bha(?:s|ve) until\s+$/i;
 /** "Completion of the first exercise must occur on or before D", "Contracts may be entered into not later than D" */
 const HAPPENS_BY = new RegExp(`\\bmust (?:occur|take place|be (?:completed|made|finished)) ${BY}$|\\bmay be (?:entered into|made|submitted|filed|requested) (?:no|not) later than\\s+$`, "i");
@@ -220,6 +227,10 @@ function classifyShape(d: DateMention, all: DateMention[], body: string, enclosi
 	if (spanStart && ACT_BETWEEN.test(body.slice(0, spanStart.startOffset)) && /^\s*[.,;]/.test(after)) return "deadline";
 	if (IMPERATIVE_BY.test(before) && closes(after)) return "deadline";
 	if (year && CONTROL_YEARS.test(before) && rulesAfter(after)) return "period";
+	if (SEEKS_BETWEEN.test(body.slice(0, spanStart?.startOffset ?? 0)) && /^,?\s+(?:must|shall)\b/.test(after)) return "window";
+	if (WHEN_BEFORE.test(before) && rulesAfter(after)) return "window";
+	if (/\bmay\b[^.;]*\bonly (?:in|for|during) (?:the )?$/.test(before) && /^ model years?\b/.test(after) && all.every((o) => o.kind === "year")) return "period";
+	if (year && HEADS_YEARS.test(before) && /^—/.test(after)) return "window";
 	if (HAVE_UNTIL.test(before) || TIMELY_IF.test(before) || (HAPPENS_BY.test(before) && closes(after))) return "deadline";
 	if (body.length < 160 && closes(after) && COUNTED_FROM.test(before) && !MODAL.test(before) && OPENS_SCHEDULE.test(enclosing)) return "deadline";
 	if (IN_PROCESS.test(before) && /\bshall\b/.test(after)) return "window";
@@ -415,6 +426,8 @@ export function detectText(text: string, asOf: string, context: string[] = []): 
 	const sentences = splitSentences(text);
 	for (const s of sentences) {
 		if (SCENARIO.test(s.text)) break;
+		// Already quoted together with its heading.
+		if (out.some((o) => o.offset + o.sentence.length > s.offset)) continue;
 		if (s.text.endsWith("?") || STORY.test(s.text)) continue;
 		const lead = OPENING.exec(s.text)?.[0].length ?? 0;
 		const body = s.text.slice(lead);

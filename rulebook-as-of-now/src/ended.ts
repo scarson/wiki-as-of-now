@@ -43,7 +43,7 @@ const INSTANCE = /\bsuch as (?:the )?$/i;
 const OTHER_THING = /^(?:\s+(?:Instructions?|Circulars?|Handbook)\b|['’]s\b[^.;]{0,60}\bCircular\b|\s+of the Department\b)/;
 const OUTLASTS = /\bsubsequent transfer|\bperiod during which the property\b/i;
 const MODAL = /\b(?:must|shall|may|will|should|is authorized|are authorized|is required|are required)\b/;
-const OFFICER = "(?:(?:[A-Z][\\w.]+|of|the|and|for),?\\s+){0,7}";
+const OFFICER = "(?:(?:the\\s+)?(?:(?:appropriate|local|nearest|county|State|regional|field|area|district)\\s+){1,3}offices?\\s+of\\s+)?(?:(?:[A-Z][\\w.]+|of|the|and|for),?\\s+){0,7}";
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 

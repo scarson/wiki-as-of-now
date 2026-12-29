@@ -30,6 +30,7 @@ describe("an ended agency or program that a passage still relies on", () => {
 		["The State must provide Medicaid to individuals who would be eligible to receive AFDC.", "AFDC"],
 		["A NAFTA country and its exporters must keep the certificate for five years.", "North American Free Trade Agreement"],
 		["The employee may do this by filing a complaint with the Department of Labor, Employment Standards Administration, Wage and Hour Division.", "Employment Standards Administration"],
+		["Any applicant shall obtain from the appropriate county office of the General Accounting Office a certificate showing the acreage.", "General Accounting Office"],
 		["The State shall operate the Job Training Partnership Act program and report each year.", "Job Training Partnership Act"],
 		["A dealer who holds a semiautomatic assault weapon shall, prior to closing the business, transfer it to a licensee.", "semiautomatic assault weapon"],
 		["Income received under the Job Training Partnership Act, including wages, shall be exempt from levy.", "Job Training Partnership Act"],
