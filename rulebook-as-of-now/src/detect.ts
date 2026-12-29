@@ -345,7 +345,7 @@ function classifyDate(body: string, d: DateMention, all: DateMention[], enclosin
 
 	if (/\b(?:amendment|revision) (?:changes|extends|revises)\b/i.test(before)) return null;
 	// "Prior to D1, for one group, and prior to D2, for another": the first date does not end the sentence.
-	if (/^,? for\b[^.;]{0,140}\band (?:prior to|until|before)\s/.test(after) && WINDOW_OPEN.test(before) && all.some((o) => o.end > d.end)) return null;
+	if (/^,? for\b[^.;]{0,140}\band (?:prior to|until|before)\s/.test(after) && WINDOW_OPEN.test(before.replace(/^However, /, "")) && all.some((o) => o.end > d.end)) return null;
 	// "until 2019 …, and after January 1, 2020, …": the sentence as a whole still sets a live rule.
 	if (TAKES_OVER.test(after) || /^,?\s*after which\b/.test(after)) return null;
 	if (closes(after) && !EXCEPTION.test(before) && (SELF_STOPS.test(before) || PROVISION_EXPIRES.test(before) || PAPERS_EXPIRE.test(before))) return "self-expiry";
