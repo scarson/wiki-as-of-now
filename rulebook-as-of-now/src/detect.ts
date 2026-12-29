@@ -256,7 +256,7 @@ function classifyShape(d: DateMention, all: DateMention[], body: string, enclosi
 	const after = body.slice(d.endOffset);
 	const year = /year$/.test(d.kind);
 	const spanStart = all.find((o) => o.endOffset <= d.startOffset && SPAN_FROM.test(body.slice(0, o.startOffset)) && SPAN_TO.test(body.slice(o.endOffset, d.startOffset)));
-	if (RELIEF_UNTIL.test(before) && RELIEF_CLOSES.test(after)) return "window";
+	if (RELIEF_UNTIL.test(before) && !/\b(?:must|shall)\b[^;]*\bexcept that\b/.test(before) && RELIEF_CLOSES.test(after)) return "window";
 	if (UNTIL_WITHIN.test(before) && rulesAfter(after)) return "window";
 	if (EACH_YEAR_THROUGH.test(before) && rulesAfter(after)) return "window";
 	if (/^For\s[^,;]{0,100}$/.test(before) && /^ only,/.test(after) && rulesAfter(after)) return "window";
@@ -285,7 +285,7 @@ function classifyShape(d: DateMention, all: DateMention[], body: string, enclosi
 	if (WHEN_BEFORE.test(before) && rulesAfter(after)) return "window";
 	if (/\bmay\b[^.;]*\bonly (?:in|for|during) (?:the )?$/.test(before) && /^ model years?\b/.test(after) && all.every((o) => o.kind === "year")) return "period";
 	if (year && HEADS_YEARS.test(before) && /^—/.test(after)) return "window";
-	if ((HAVE_UNTIL.test(before) && !TO_COMPLY.test(after)) || TIMELY_IF.test(before) || (HAPPENS_BY.test(before) && closes(after))) return "deadline";
+	if ((HAVE_UNTIL.test(before) && !/\bexcept for\b/.test(before) && !TO_COMPLY.test(after)) || TIMELY_IF.test(before) || (HAPPENS_BY.test(before) && closes(after))) return "deadline";
 	if (body.length < 160 && closes(after) && COUNTED_FROM.test(before) && !MODAL.test(before) && OPENS_SCHEDULE.test(enclosing)) return "deadline";
 	if (IN_PROCESS.test(before) && /\bshall\b/.test(after)) return "window";
 	if (MAY_UNTIL.test(before) && /^,?\s+[a-z]/.test(after)) return "window";
@@ -377,7 +377,7 @@ function classifyConfined(body: string, d: DateMention, all: DateMention[], befo
 	if (EXCEPTION.test(before)) return null;
 	if (/\b(?:no|not) later than\s+$/i.test(before) && ((DEADLINE.test(before) && !KEEPS_PROVIDING.test(before) && !/\bmust have been\b/.test(before)) || /\bmay (?:be (?:submitted|filed|made)|submit|file|apply|request|elect)\b[^;]{0,90}$/i.test(before))) return "deadline";
 	if ((BY_SENDING.test(before) && /\b(?:must|shall|may|should)\b/.test(before) && !/\b(?:beginning|ending|made|issued|filed|paid)\s+(?:on or )?before\s+$/i.test(before)) || (WITHIN_DAYS.test(before) && ACT_WITHIN.test(before))) return "deadline";
-	if (DEADLINE_FIRST.test(before) && THEN_ACT.test(after) && !/\b(?:establish|implement|develop) and maintain\b/.test(after)) return "deadline";
+	if (DEADLINE_FIRST.test(before) && THEN_ACT.test(after) && !/\b(?:adopt|establish|implement|develop) and (?:maintain|comply)\b/.test(after)) return "deadline";
 	if (DUTY_OPEN.test(before) && ACT_NEXT.test(after)) return "deadline";
 	return null;
 }
@@ -407,7 +407,7 @@ const STARTS_LASTING_DUTY = /\b(?:must|shall) (?:\w+ly )?comply with\b(?![^;]*\b
 /** "until D1, or under § 141.853 beginning D2" */
 const OPENS_NEXT_RULE = new RegExp(`^,?\\s+(?:and|or)\\b(?:[^.;]|\\.(?=\\d)){0,80}\\b(?:beginning|starting|effective)(?: on)?\\s+${MONTH}\\s`);
 /** The date sorts past facts for a decision still to be made. */
-const SORTS_PAST = /\bwill consider the (?:level|amount|extent|nature)\b|\b(?:was|were) not required to\b|\bnet operating loss(?:es)?\b|^More than [\w.]+ percent of\b|\bcalendar quarter covering\b|\bbased on an? cost reporting\b|\bopen enrollment period that began\b|\bis required (?:by|on)\b[^;]*\bnot required\b|^For (?:any|an?|each|the) (?:\w+ ){1,3}(?:that|who|which) (?:\w+ed|had|was|were)\b|^If an? (?:[\w-]+ )*period [^,;]*\bbegins after\b|\badjustments\b[^;]*\bgifts\b|\bis required as of\b[^;]*$|\binitiated (?:on or )?before\s+$|\bnot apply\b[^.;]*\bnot apply\b/;
+const SORTS_PAST = /\bwill consider the (?:level|amount|extent|nature)\b|\b(?:was|were) not required to\b|\bnet operating loss(?:es)?\b|^More than [\w.]+ percent of\b|\bcalendar quarter covering\b|\bbased on an? cost reporting\b|\bopen enrollment period that began\b|\bis required (?:by|on)\b[^;]*\bnot required\b|^For (?:any|an?|each|the) (?:\w+ ){1,3}(?:that|who|which) (?:\w+ed|had|was|were)\b|^If an? (?:[\w-]+ )*period [^,;]*\bbegins after\b|\badjustments\b[^;]*\bgifts\b|\bgranted under [^,;]{1,60} during the period from\b|\bif the \w+ was an?\b[^;]*\bthrough\s+$|\bis required as of\b[^;]*$|\binitiated (?:on or )?before\s+$|\bnot apply\b[^.;]*\bnot apply\b/;
 
 /** "Use the listed values; for a new turbine, that value may be used until D": the first clause goes on. */
 function hasLivingClause(before: string): boolean {
@@ -420,8 +420,9 @@ function classify(body: string, d: DateMention, all: DateMention[], enclosing: s
 	const before = body.slice(0, d.startOffset);
 	const after = body.slice(d.endOffset);
 	if ((kind === "deadline" || kind === "promise") && (hasLivingHalf(after) || LIVING_FIRST_HALF.test(before) || GIVES_REASON.test(before) || STARTS_LASTING_DUTY.test(before) || /\b(?:occurring|arising) (?:prior to|before)\s+$/.test(before) || /\bmust maintain\b/.test(before) || /\betc\.?$|^,? or (?:on or )?before \w+ing\b|^, or as (?:specified|provided) in\b/.test(after))) return null;
-	if (kind === "self-expiry" ? /\badjustments\b[^;]*\bgifts\b|\band which (?:will|would) expire\b/.test(before) : SORTS_PAST.test(before)) return null;
-	if ((kind === "window" || kind === "period") && (OPENS_NEXT_RULE.test(after) || /^,? and until\s+(?![A-Z][a-z]+ \d)/.test(after) || /\bgross estate\b/.test(after) || hasLivingClause(before) || /^,? with respect to an? (?:\w+ ){0,3}(?:account|group|property)\b/.test(after) || /\bis (?:not )?(?:approved|disapproved)\.$/.test(after))) return null;
+	if (kind === "self-expiry" ? /\badjustments\b[^;]*\bgifts\b|\boptions granted\b|\band which (?:will|would) expire\b/.test(before) : SORTS_PAST.test(before)) return null;
+	if (kind === "period" && (/^,?\s*(?:through|to)\s+(?:19|20)\d\d/.test(after) || /\bfor (?:FY|fiscal year) (?:19|20)\d\d\b/.test(after) || /^This (?:section|part|subpart) (?:prescribes|describes|establishes)\b/.test(body))) return null;
+	if ((kind === "window" || kind === "period") && (OPENS_NEXT_RULE.test(after) || /^,? and until\s+(?![A-Z][a-z]+ \d)/.test(after) || /\bgross estate\b|^,? (?:more|less|fewer) than [\w.]+ percent of\b/.test(after) || hasLivingClause(before) || /^,? with respect to an? (?:\w+ ){0,3}(?:account|group|property)\b/.test(after) || /\bis (?:not )?(?:approved|disapproved)\.$/.test(after))) return null;
 	return kind;
 }
 

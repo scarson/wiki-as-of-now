@@ -34,6 +34,10 @@ describe("listed", () => {
 	});
 });
 
+test("a run of years is named whole", () => {
+	expect(kinds("(1) For each control period in 2009 through 2014 for which the unit is to be allocated allowances, the authority will record them.")).toEqual([["window", "2014-12-31"]]);
+});
+
 describe("not listed", () => {
 	test.each([
 		// dates that start a duty or mark a live standard
@@ -516,6 +520,15 @@ describe("what the first final check showed was missing", () => {
 		"With respect to gifts made before 1977, a credit is allowed against the estate tax for gift tax paid on property subsequently included in the decedent's gross estate.",
 		"If a 12-month period in the study period begins after December 31, 2019, and before January 1, 2023, the probability of death is determined from the standard table.",
 		"This paragraph (a) also applies to adjustments involving issues other than valuation for gifts made prior to August 6, 1997.",
+		"No later than December 6, 2018, each railroad shall adopt and comply with operating rules requiring crewmembers to determine the status of the doors.",
+		"This paragraph applies to the election to have section 422A apply to certain options granted before 1981.",
+		"For FY 2008 payments, the operation must have submitted a contract by October 1, 2009 and for FY 2009 the contract must have been submitted by the month for which payment is first sought.",
+		"When calculating the total rent adjustments, any special adjustments granted under 24 CFR 882.410(a)(2) during the period from October 1, 1979 to May 31, 1991, will be deducted.",
+		"The agency will extend a Participant's program term by one year if the concern was a Participant on March 13, 2020, and continued its participation through January 13, 2021.",
+		"The owner shall prepare a maintenance plan no later than the compliance date, except for electroplaters in California which have until January 25, 1998.",
+		"During its cost reporting period beginning on or after October 1, 1986 and before October 1, 1987, more than 30 percent of the hospital's total revenues is derived from outpatient services.",
+		"Every owner of a container shall have the container approved, except that existing containers need not be approved until September 6, 1982.",
+		"This section prescribes the rules under which the collective will provide certain information in its annual report, and a one-time written update regarding the collective's operations in 2021.",
 		"The report shall cover vehicles registered by September 30, 2011.",
 		"Vessels documented by September 30, 2011 must file each year.",
 		"Submit the report for facilities built before September 20, 2021.",
