@@ -312,6 +312,12 @@ test.each([
 	"By November 25, 2026, for each student who completes an approved course, the school must electronically submit to the Coast Guard, within 5 business days of completion, the information listed.",
 	"By January 31, 2024, 2025, and 2026, recipients of support shall file with the Commission a report of how they spent the support.",
 	"Such designations, identifying goods as eligible for entry, must have been made by notices published in the Federal Register no later than November 15, 2002.",
+	"A shareholder who made the deemed dividend election after May 1, 1992, and before January 27, 1997, may elect to change its qualification date to the first day of the first year.",
+	"For taxes paid on accumulated profits that arose in taxable years beginning before January 1, 1987, the credit shall be reduced.",
+	"If a hospital begins training residents in a residency training program for the first time on or after January 1, 1995, but before October 1, 2012, the adjustment to the cap is the sum of two amounts and must be reported.",
+	"These rules also apply with respect to a revocation of an election where such election was made on or before December 31, 1952.",
+	"However, in the case of an election made before August 9, 1973, a document other than Form SS-16 shall constitute a certificate of election.",
+	"For the purpose of determining the method of accounting in the case of an association which was exempt from tax for taxable years beginning prior to January 1, 1952, the method used in the return shall be deemed proper.",
 	"Licensees must dispose of waste within one year of receipt after January 1, 2010.",
 ])("still not listed: %s", (text) => {
 	expect(kinds(text)).toEqual([]);
@@ -324,6 +330,10 @@ test("a span of named years ends with its last year", () => {
 
 test("of two spans written side by side, the later one ends the passage", () => {
 	expect(detectText("For taxable years beginning before January 1, 1954, and for taxable years beginning after December 31, 1953, and ending before August 17, 1954, the tax shall be computed under chapter 1.", "2026-12-28")[0]).toMatchObject({ kind: "window", dateText: "August 17, 1954" });
+});
+
+test("a span that follows without its own \"for\" also ends the passage later", () => {
+	expect(detectText("For taxable years beginning before January 1, 1994, and taxable years beginning on or after January 1, 1997, and before August 18, 1998, the treatment of distributions must be determined in a reasonable manner.", "2026-12-28")[0]).toMatchObject({ kind: "window", dateText: "August 18, 1998" });
 });
 
 test("a year counted from a date runs out a year later", () => {
