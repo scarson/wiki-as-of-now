@@ -156,6 +156,15 @@ describe("fetchArticle", () => {
     await expect(fetchArticle("Artemis program", { fetchFn })).rejects.toBeInstanceOf(WikimediaResponseError);
   });
 
+  it("classifies a JSON null response by HTTP status without breaking the lane", async () => {
+    for (const status of [200, 429]) {
+      const { fetchFn } = stubFetch(null, { ok: status === 200, status });
+      await expect(fetchArticle("Anything", { fetchFn })).rejects.toBeInstanceOf(
+        status === 429 ? WikimediaUnavailableError : WikimediaResponseError
+      );
+    }
+  });
+
   it("throws WikimediaResponseError when the revision carries no content", async () => {
     const { fetchFn } = stubFetch(okBody({ revisions: [{ revid: 1, parentid: 0, slots: { main: {} } }] }));
     await expect(fetchArticle("Artemis program", { fetchFn })).rejects.toBeInstanceOf(WikimediaResponseError);

@@ -8,6 +8,8 @@ import type { SearchProvider, SearchHit } from "../../src/research/search-provid
 import type { SourceFetchResult, UntrustedSourceText } from "../../src/research/source-fetch";
 import type { FetchedPage } from "../../src/research/workers-ai-provider";
 import type { ResearchInput } from "../../src/research/provider";
+import { ProviderUnavailableError } from "../../src/research/provider";
+import { researchClaim } from "../../src/research/pipeline";
 
 /** Build a FetchedPage with the UntrustedSourceText brand preserved (the production type, G15). */
 const page = (url: string, text: string): FetchedPage => ({ url, text: text as UntrustedSourceText });
@@ -37,10 +39,10 @@ describe("WorkersAiResearchProvider.generateQueries", () => {
     expect(await p.generateQueries(INPUT)).toEqual(["q1"]);
     expect(ai.generateText).toHaveBeenCalledTimes(2);
   });
-  it("returns [] (not throw) when both attempts return malformed JSON", async () => {
+  it("reports unavailable when both attempts return malformed JSON", async () => {
     const ai = scriptedAi(["nope", "still nope"]);
     const p = new WorkersAiResearchProvider({ ai, search: emptySearch, fetchSource: noFetch });
-    expect(await p.generateQueries(INPUT)).toEqual([]);
+    await expect(p.generateQueries(INPUT)).rejects.toBeInstanceOf(ProviderUnavailableError);
     expect(ai.generateText).toHaveBeenCalledTimes(2);
   });
   it("drops a query that echoes the claim verbatim (G9 neutrality)", async () => {
@@ -107,10 +109,10 @@ describe("WorkersAiResearchProvider.generateQueries", () => {
     expect(out).not.toContain(long);
     expect(out.length).toBeLessThanOrEqual(8);
   });
-  it("returns [] on valid JSON of the WRONG SHAPE both attempts (queries is not an array)", async () => {
+  it("reports unavailable when neither response has a query array", async () => {
     const ai = scriptedAi(['{"queries":"not array"}', '{"queries":"not array"}']);
     const p = new WorkersAiResearchProvider({ ai, search: emptySearch, fetchSource: noFetch });
-    expect(await p.generateQueries(INPUT)).toEqual([]);
+    await expect(p.generateQueries(INPUT)).rejects.toBeInstanceOf(ProviderUnavailableError);
     expect(ai.generateText).toHaveBeenCalledTimes(2);
   });
   it("puts articleTitle and surroundingText into the query-gen prompt as claim data", async () => {
@@ -207,10 +209,10 @@ describe("WorkersAiResearchProvider.triage", () => {
     const p = new WorkersAiResearchProvider({ ai, search: emptySearch, fetchSource: noFetch });
     expect((await p.triage(INPUT, pages)).length).toBe(5);
   });
-  it("retries once on malformed JSON then returns []", async () => {
+  it("retries once on malformed JSON then reports unavailable", async () => {
     const ai = scriptedAi(["garbage", "more garbage"]);
     const p = new WorkersAiResearchProvider({ ai, search: emptySearch, fetchSource: noFetch });
-    expect(await p.triage(INPUT, pages)).toEqual([]);
+    await expect(p.triage(INPUT, pages)).rejects.toBeInstanceOf(ProviderUnavailableError);
     expect(ai.generateText).toHaveBeenCalledTimes(2);
   });
   it("drops a proposal whose advisorySupport is not a boolean (schema guard)", async () => {
@@ -218,7 +220,7 @@ describe("WorkersAiResearchProvider.triage", () => {
       { url: "https://navy.mil/z", proposedQuote: "valid quote here", advisorySupport: "yes" },
     ] })]);
     const p = new WorkersAiResearchProvider({ ai, search: emptySearch, fetchSource: noFetch });
-    expect(await p.triage(INPUT, pages)).toEqual([]);
+    await expect(p.triage(INPUT, pages)).rejects.toBeInstanceOf(ProviderUnavailableError);
   });
   it("drops a proposal whose url is not one of the fetched pages (G9 job-c / G15: box the model to a retrieved page)", async () => {
     const ai = scriptedAi([JSON.stringify({ proposals: [
@@ -229,10 +231,10 @@ describe("WorkersAiResearchProvider.triage", () => {
     const out = await p.triage(INPUT, pages); // pages = [{ url: "https://navy.mil/z", ... }]
     expect(out).toEqual([{ url: "https://navy.mil/z", proposedQuote: "in-set quote", advisorySupport: true }]);
   });
-  it("returns [] on valid JSON of the WRONG SHAPE both attempts (proposals is an object, not an array)", async () => {
+  it("reports unavailable when neither response has a proposal array", async () => {
     const ai = scriptedAi(['{"proposals":{}}', '{"proposals":{}}']);
     const p = new WorkersAiResearchProvider({ ai, search: emptySearch, fetchSource: noFetch });
-    expect(await p.triage(INPUT, pages)).toEqual([]);
+    await expect(p.triage(INPUT, pages)).rejects.toBeInstanceOf(ProviderUnavailableError);
     expect(ai.generateText).toHaveBeenCalledTimes(2);
   });
   it("returns [] when given no pages (nothing to triage)", async () => {
@@ -282,8 +284,18 @@ describe("WorkersAiResearchProvider.research (full orchestration)", () => {
     expect(out.queries).toEqual(["q"]);
   });
 
+  it("never produces a write-once result after repeated malformed query or triage replies", async () => {
+    for (const responses of [["bad", "bad"], ['{"queries":["fleet"]}', "bad", "bad"]]) {
+      const fetchSource = okFetch("fleet status");
+      const provider = new WorkersAiResearchProvider({
+        ai: scriptedAi(responses), search: { search: async () => [{ url: "https://navy.mil/z" }] }, fetchSource,
+      });
+      expect(await researchClaim(INPUT, { provider, fetchSource, now: new Date() })).toEqual({ status: "provider_unavailable" });
+    }
+  });
+
   it("returns empty proposals + the full model id when query-gen yields no queries (no search performed)", async () => {
-    const ai = scriptedAi(["not json", "still not json"]); // query-gen fails both attempts → []
+    const ai = scriptedAi(['{"queries":[]}']);
     const search = { search: vi.fn(async () => []) } as unknown as SearchProvider;
     const p = new WorkersAiResearchProvider({ ai, search, fetchSource: noFetch });
     const out = await p.research(INPUT);

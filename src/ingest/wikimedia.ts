@@ -199,11 +199,12 @@ export async function fetchArticle(title: string, options: FetchArticleOptions =
   // describes the same moment as the snapshot it timestamps (spec §5 / R4-6).
   const fetchedAt = new Date().toISOString();
 
-  if (body.error?.code === "maxlag") {
+  if (body?.error?.code === "maxlag") {
     throw new WikimediaUnavailableError(`Wikimedia is lagging (maxlag): ${body.error.info ?? ""}`.trim());
   }
 
   if (!res.ok) throw httpStatusError("Wikimedia", res.status);
+  if (!body || typeof body !== "object") throw new WikimediaResponseError("Invalid Wikimedia response");
   if (body.error) throw new WikimediaResponseError(`Wikimedia API error: ${body.error.code ?? "unknown"}`);
 
   const page = body.query?.pages?.[0];

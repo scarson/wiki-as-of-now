@@ -64,10 +64,13 @@ export class BraveSearchProvider implements SearchProvider {
     } catch {
       body = null;
     }
-    if (body === null) {
+    const isObject = (value: unknown) => typeof value === "object" && value !== null && !Array.isArray(value);
+    const results = body?.web?.results;
+    if (!isObject(body) || (body?.web !== undefined && !isObject(body.web)) ||
+        (results !== undefined && (!Array.isArray(results) || !results.every(isObject)))) {
       console.warn("research.search.failed", { status: "invalid_body" });
       throw new ProviderUnavailableError("brave search returned an unusable body");
     }
-    return body.web?.results ?? [];
+    return results ?? [];
   }
 }

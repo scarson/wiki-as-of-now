@@ -60,6 +60,18 @@ describe("BraveSearchProvider", () => {
     const p = new BraveSearchProvider("k", fetchFn as never);
     expect(await p.search("q")).toEqual([]);
   });
+  it.for([false, 1, "bad", [], { web: null }, { web: { results: {} } }, { web: { results: [null] } }])(
+    "reports an unusable response as unavailable (%j)", async (body) => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      try {
+        const p = new BraveSearchProvider("k", async () => ({ ok: true, status: 200, json: async () => body }));
+        await expect(p.search("q")).rejects.toBeInstanceOf(ProviderUnavailableError);
+        expect(warn.mock.calls).toEqual([["research.search.failed", { status: "invalid_body" }]]);
+      } finally {
+        warn.mockRestore();
+      }
+    },
+  );
   it("drops results with a missing or empty url (keeps only the valid url)", async () => {
     const body = { web: { results: [{ url: "https://a.gov/x" }, { title: "no url" }, { url: "" }] } };
     const fetchFn = vi.fn(async () => ({ ok: true, status: 200, json: async () => body }));

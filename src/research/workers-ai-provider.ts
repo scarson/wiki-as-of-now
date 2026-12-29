@@ -73,7 +73,7 @@ export class WorkersAiResearchProvider implements ResearchProvider {
       const gate = parseModelJson(raw, isQueriesShape);
       if (gate.ok) return this.boundQueries(gate.value.queries, input);
     }
-    return []; // both attempts malformed — deterministic backstop: no queries, no fabrication
+    throw new ProviderUnavailableError("invalid query response");
   }
 
   /** Self-bound (the pipeline's applyQueryBound is the authority; this saves tokens before the search step). */
@@ -92,7 +92,7 @@ export class WorkersAiResearchProvider implements ResearchProvider {
   async triage(input: ResearchInput, pages: FetchedPage[]): Promise<ProposedEvidence[]> {
     if (pages.length === 0) return [];
     // Cap pages and truncate each page's text to perPageChars code points so the assembled prompt
-    // stays inside Gemma's context window (an overflowed prompt fails the JSON gate → silent []).
+    // stays inside Gemma's context window (an overflowed prompt can fail the JSON gate).
     const triagePages = pages.slice(0, MODEL_CONFIG.maxTriagePages);
     const truncate = (s: string) => [...s].slice(0, MODEL_CONFIG.perPageChars).join("");
     const pageBlocks = triagePages
@@ -133,7 +133,7 @@ export class WorkersAiResearchProvider implements ResearchProvider {
         return gate.value.proposals.filter((p) => pageUrls.has(p.url)).slice(0, MODEL_CONFIG.maxProposals);
       }
     }
-    return []; // deterministic backstop: no proposals beats fabricated proposals
+    throw new ProviderUnavailableError("invalid triage response");
   }
 
   /**
