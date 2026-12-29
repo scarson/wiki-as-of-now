@@ -39,3 +39,38 @@ The list is made from the 2021-01-04 copy as of that day. A second figure asks t
 - The reviewers are AI models, not lawyers. An expert's reading of the same 300 passages would settle it; the page has buttons for exactly that.
 - Some removals name no section in their explanation and are missed by step 2, for both detectors alike.
 - Agencies clean up unevenly, so the removed text is not a random sample of all expired text.
+
+## Results of the first check (2026-12-29)
+
+Neither target was met.
+
+**Precision: 94.0%, target 95%.** Each of two independent reviewers judged 282 of 300 passages truly expired. They gave the same answer on 298. With 300 passages the true share is likely between 91% and 96%.
+
+| Kind | Passages | Reviewer A | Reviewer B |
+|---|---|---|---|
+| Dead references | 188 | 184 | 183 |
+| Passed dates | 107 | 96 | 97 |
+| Ended agencies and programs | 5 | 2 | 2 |
+
+Most mistakes had one shape: a deadline with a second, living half ("by October 1, 1984, or within 90 days of having imports").
+
+**Catch rate: 29%, target more than half.** 183 named removals were found. Reviewers said 114 had been taken out because they had run out, and in 42 of those the words themselves showed it.
+
+| Removals counted | Number | Our list | Unchanged WikiAsOfNow detector |
+|---|---|---|---|
+| All that had run out | 114 | 18 (16%) | 3 (3%) |
+| Visible in the text | 42 | 12 (29%) | 2 (5%) |
+
+The figure as of the day before each rule is the same. The practice figure had been 48% (20 of 42), so the held-back agencies do write differently, which is what holding them back was meant to show.
+
+Every passage, removal and answer is in `data/final-check-1/`.
+
+# The second check
+
+Written 2026-12-29, before any change made in answer to the first check.
+
+- **Opened.** Seven agencies whose passages the builder has now read in the results above: Environmental Protection, Agriculture, Transportation, Housing, Commerce, Education, Small Business. They become practice material.
+- **Still sealed for precision.** The other 52 held-back agencies, led by Defense, General Services, FDIC, Federal Trade Commission and the Agency for International Development. The builder has read none of their findings. 300 passages (or all, if fewer), two reviewers, same rubric. **Target: 95%.**
+- **Still sealed for the catch rate.** Removals after 2021-01-04 at every agency except the seven opened ones. No later removal at any of these has been read by the builder. For the agencies used in practice this tests later years only; the 52 test both. The two groups are reported apart. **Target: more than half of the removals visible in the text.**
+
+The first result stays on record whatever the second one shows.
