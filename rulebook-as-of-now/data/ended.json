@@ -1,0 +1,1017 @@
+[
+	{
+		"type": "agency",
+		"name": "Interstate Commerce Commission",
+		"aliases": [],
+		"ended": "1996-01-01",
+		"what": "Congress abolished the Interstate Commerce Commission on January 1, 1996; remaining rail functions went to the Surface Transportation Board.",
+		"proofTitle": "Public Law 104-88, sections 2 and 101",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/PLAW-104publ88/html/PLAW-104publ88.htm",
+		"quote": "The Interstate Commerce Commission is abolished."
+	},
+	{
+		"type": "agency",
+		"name": "Office of Thrift Supervision",
+		"aliases": [],
+		"ended": "2011-10-19",
+		"what": "The Office of Thrift Supervision was abolished on October 19, 2011, under the Dodd-Frank Act.",
+		"proofTitle": "Federal Register proposed rule 2014-06860 (appraisal management companies)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2014-04-09/html/2014-06860.htm",
+		"quote": "The OTS was abolished on October 19, 2011."
+	},
+	{
+		"type": "agency",
+		"name": "Federal Home Loan Bank Board",
+		"aliases": [],
+		"ended": "1989-10-08",
+		"what": "The Federal Home Loan Bank Board was abolished on October 8, 1989; its successor was the Office of Thrift Supervision.",
+		"proofTitle": "Federal Register proposed rule 08-1015 (RESPA), footnote",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2008-03-14/html/08-1015.htm",
+		"quote": "The Federal Home Loan Bank Board (FHLBB) was abolished effective October 8, 1989"
+	},
+	{
+		"type": "agency",
+		"name": "Federal Savings and Loan Insurance Corporation",
+		"aliases": [],
+		"ended": "1989-08-09",
+		"what": "Congress abolished the Federal Savings and Loan Insurance Corporation on August 9, 1989.",
+		"proofTitle": "12 U.S.C. 1437 note (Public Law 101-73, section 401)",
+		"proofUrl": "https://www.govinfo.gov/link/uscode/12/1437?link-type=html",
+		"quote": "Effective on the date of the enactment of this Act [Aug. 9, 1989], the Federal Savings and Loan Insurance Corporation established under section 402 of the National Housing Act [former 12 U.S.C. 1725] is abolished."
+	},
+	{
+		"type": "agency",
+		"name": "Resolution Trust Corporation",
+		"aliases": [],
+		"ended": "1995-12-31",
+		"what": "The Resolution Trust Corporation terminated on December 31, 1995.",
+		"proofTitle": "12 CFR 1510.2",
+		"proofUrl": "https://www.ecfr.gov/api/versioner/v1/full/2026-01-05/title-12.xml?part=1510&section=1510.2",
+		"quote": "which terminated on December 31, 1995, pursuant to section 21A(m) of the Act."
+	},
+	{
+		"type": "agency",
+		"name": "Federal Housing Finance Board",
+		"aliases": [],
+		"ended": "2009-07-30",
+		"what": "The Federal Housing Finance Board was abolished on July 30, 2009; the Federal Housing Finance Agency succeeded it.",
+		"proofTitle": "Federal Register proposed rule 2010-7889 (FHFA Equal Access to Justice Act)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2010-04-07/html/2010-7889.htm",
+		"quote": "The Office of Federal Housing Enterprise Oversight (OFHEO) and the Federal Housing Finance Board (FHFB) were abolished on July 30, 2009"
+	},
+	{
+		"type": "agency",
+		"name": "Office of Federal Housing Enterprise Oversight",
+		"aliases": [],
+		"ended": "2009-07-30",
+		"what": "The Office of Federal Housing Enterprise Oversight was abolished on July 30, 2009; the Federal Housing Finance Agency succeeded it.",
+		"proofTitle": "Federal Register proposed rule 2010-7889 (FHFA Equal Access to Justice Act)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2010-04-07/html/2010-7889.htm",
+		"quote": "The Office of Federal Housing Enterprise Oversight (OFHEO) and the Federal Housing Finance Board (FHFB) were abolished on July 30, 2009"
+	},
+	{
+		"type": "agency",
+		"name": "Immigration and Naturalization Service",
+		"aliases": [],
+		"ended": "2003-03-01",
+		"what": "The Immigration and Naturalization Service was abolished on March 1, 2003, when its functions moved to the Department of Homeland Security.",
+		"proofTitle": "Federal Register final rule 03-5146",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2003-03-06/html/03-5146.htm",
+		"quote": "transfer to DHS on March 1, 2003, and the INS is abolished on that date."
+	},
+	{
+		"type": "agency",
+		"name": "Civil Aeronautics Board",
+		"aliases": [],
+		"ended": "1984-12-31",
+		"what": "The Civil Aeronautics Board was abolished on December 31, 1984; remaining functions went to the Department of Transportation.",
+		"proofTitle": "Federal Register final rule 95-13708 (SFAR 38-2)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-1995-06-06/html/95-13708.htm",
+		"quote": "Congress directed that the Civil Aeronautics Board (CAB) be abolished on December 31, 1984"
+	},
+	{
+		"type": "agency",
+		"name": "United States Information Agency",
+		"aliases": [],
+		"ended": "1999-10-01",
+		"what": "The United States Information Agency (other than its broadcasting bodies) was abolished on October 1, 1999.",
+		"proofTitle": "22 U.S.C. 6531 and effective date note",
+		"proofUrl": "https://www.govinfo.gov/link/uscode/22/6531?link-type=html",
+		"quote": "The United States Information Agency (other than the Broadcasting Board of Governors and the International Broadcasting Bureau) is abolished."
+	},
+	{
+		"type": "agency",
+		"name": "United States Arms Control and Disarmament Agency",
+		"aliases": [
+			"Arms Control and Disarmament Agency"
+		],
+		"ended": "1999-04-01",
+		"what": "The Arms Control and Disarmament Agency was abolished on April 1, 1999.",
+		"proofTitle": "22 U.S.C. 6511 and effective date note",
+		"proofUrl": "https://www.govinfo.gov/link/uscode/22/6511?link-type=html",
+		"quote": "The United States Arms Control and Disarmament Agency is abolished."
+	},
+	{
+		"type": "agency",
+		"name": "Bureau of Ocean Energy Management, Regulation and Enforcement",
+		"aliases": [
+			"Bureau of Ocean Energy Management, Regulation, and Enforcement"
+		],
+		"ended": "2011-10-01",
+		"what": "BOEMRE was replaced on October 1, 2011, by the Bureau of Ocean Energy Management and the Bureau of Safety and Environmental Enforcement.",
+		"proofTitle": "Federal Register rule 2011-22675",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2011-10-18/html/2011-22675.htm",
+		"quote": "This name, BOEMRE, will be in effect until the new organizations are in place October 1, 2011."
+	},
+	{
+		"type": "agency",
+		"name": "Civil Service Commission",
+		"aliases": [
+			"United States Civil Service Commission",
+			"U.S. Civil Service Commission"
+		],
+		"ended": "1979-01-01",
+		"what": "The Civil Service Commission was redesignated the Merit Systems Protection Board on January 1, 1979, with personnel management functions going to the Office of Personnel Management.",
+		"proofTitle": "Executive Order 12107, in 5 U.S.C. 1101 note",
+		"proofUrl": "https://www.govinfo.gov/link/uscode/5/1101?link-type=html",
+		"quote": "The redesignation of the Civil Service Commission as the Merit Systems Protection Board and of the Commissioners as Members of the Board as provided in Section 201 of Reorganization Plan No. 2 of 1978 shall be effective on January 1, 1979."
+	},
+	{
+		"type": "agency",
+		"name": "Atomic Energy Commission",
+		"aliases": [],
+		"ended": "1975-01-19",
+		"what": "The Atomic Energy Commission was abolished on January 19, 1975; its functions went to the Energy Research and Development Administration and the Nuclear Regulatory Commission.",
+		"proofTitle": "42 U.S.C. 5814 (date in 42 U.S.C. 5801 note)",
+		"proofUrl": "https://www.govinfo.gov/link/uscode/42/5814?link-type=html",
+		"quote": "The Atomic Energy Commission is hereby abolished."
+	},
+	{
+		"type": "agency",
+		"name": "Federal Power Commission",
+		"aliases": [],
+		"ended": "1977-10-01",
+		"what": "The Federal Power Commission was terminated on October 1, 1977; its functions went to the Department of Energy and the Federal Energy Regulatory Commission.",
+		"proofTitle": "16 U.S.C. 792 note (date in 42 U.S.C. 7341 note)",
+		"proofUrl": "https://www.govinfo.gov/link/uscode/16/792?link-type=html",
+		"quote": "The Federal Power Commission was terminated, and its functions, personnel, property, funds, etc., were transferred to the Secretary of Energy"
+	},
+	{
+		"type": "agency",
+		"name": "Federal Energy Administration",
+		"aliases": [],
+		"ended": "1977-10-01",
+		"what": "The Federal Energy Administration was terminated on October 1, 1977; its functions went to the Department of Energy.",
+		"proofTitle": "15 U.S.C. 761 note (date in 42 U.S.C. 7341 note)",
+		"proofUrl": "https://www.govinfo.gov/link/uscode/15/761?link-type=html",
+		"quote": "Federal Energy Administration terminated and functions vested by law in Administration or in its Administrator, officers, and components transferred to Secretary of Energy"
+	},
+	{
+		"type": "agency",
+		"name": "Energy Research and Development Administration",
+		"aliases": [],
+		"ended": "1977-10-01",
+		"what": "The Energy Research and Development Administration was terminated on October 1, 1977; its functions went to the Department of Energy.",
+		"proofTitle": "42 U.S.C. 5811 note (date in 42 U.S.C. 7341 note)",
+		"proofUrl": "https://www.govinfo.gov/link/uscode/42/5811?link-type=html",
+		"quote": "Energy Research and Development Administration terminated and functions vested by law in Administrator thereof transferred to Secretary of Energy"
+	},
+	{
+		"type": "agency",
+		"name": "Office of Economic Opportunity",
+		"aliases": [],
+		"ended": "1975-01-04",
+		"what": "The Community Services Administration succeeded the Office of Economic Opportunity on January 4, 1975.",
+		"proofTitle": "Public Law 93-644, section 9 (88 Stat. 2310)",
+		"proofUrl": "https://www.govinfo.gov/link/statute/88/2310",
+		"quote": "which shall be, in all respects and for all purposes, the successor authority to the Office of Economic Opportunity."
+	},
+	{
+		"type": "agency",
+		"name": "Bureau of Alcohol, Tobacco and Firearms",
+		"aliases": [],
+		"ended": "2003-01-24",
+		"what": "On January 24, 2003, the Treasury's Bureau of Alcohol, Tobacco and Firearms was split into the Justice Department's Bureau of Alcohol, Tobacco, Firearms, and Explosives and the Treasury's Alcohol and Tobacco Tax and Trade Bureau.",
+		"proofTitle": "Federal Register final rule 03-1657",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2003-01-24/html/03-1657.htm",
+		"quote": "The Homeland Security Act of 2002 divides the Bureau of Alcohol, Tobacco and Firearms, Department of the Treasury, into two separate agencies"
+	},
+	{
+		"type": "agency",
+		"name": "Agricultural Stabilization and Conservation Service",
+		"aliases": [],
+		"ended": "1994-10-20",
+		"what": "The Secretary of Agriculture abolished the Agricultural Stabilization and Conservation Service on October 20, 1994, in the USDA reorganization.",
+		"proofTitle": "Federal Register notice 94-29603 (Department Reorganization)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-1994-12-27/html/94-29603.htm",
+		"quote": "The following agencies and offices within USDA were abolished: (A) Agricultural Stabilization and Conservation Service. (B) Farmers Home Administration. (C) Rural Electrification Administration."
+	},
+	{
+		"type": "agency",
+		"name": "Farmers Home Administration",
+		"aliases": [
+			"FmHA"
+		],
+		"ended": "1994-10-20",
+		"what": "The Secretary of Agriculture abolished the Farmers Home Administration on October 20, 1994, in the USDA reorganization.",
+		"proofTitle": "Federal Register notice 94-29603 (Department Reorganization)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-1994-12-27/html/94-29603.htm",
+		"quote": "The following agencies and offices within USDA were abolished: (A) Agricultural Stabilization and Conservation Service. (B) Farmers Home Administration. (C) Rural Electrification Administration."
+	},
+	{
+		"type": "agency",
+		"name": "Soil Conservation Service",
+		"aliases": [],
+		"ended": "1994-10-20",
+		"what": "The Secretary of Agriculture abolished the Soil Conservation Service on October 20, 1994, in the USDA reorganization.",
+		"proofTitle": "Federal Register notice 94-29603 (Department Reorganization)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-1994-12-27/html/94-29603.htm",
+		"quote": "(F) Soil Conservation Service."
+	},
+	{
+		"type": "agency",
+		"name": "Cooperative State Research Service",
+		"aliases": [],
+		"ended": "1994-10-20",
+		"what": "The Secretary of Agriculture abolished the Cooperative State Research Service on October 20, 1994, in the USDA reorganization.",
+		"proofTitle": "Federal Register notice 94-29603 (Department Reorganization)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-1994-12-27/html/94-29603.htm",
+		"quote": "(G) Cooperative State Research Service."
+	},
+	{
+		"type": "agency",
+		"name": "Packers and Stockyards Administration",
+		"aliases": [],
+		"ended": "1994-10-20",
+		"what": "The Secretary of Agriculture abolished the Packers and Stockyards Administration on October 20, 1994, in the USDA reorganization.",
+		"proofTitle": "Federal Register notice 94-29603 (Department Reorganization)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-1994-12-27/html/94-29603.htm",
+		"quote": "(K) Packers and Stockyards Administration."
+	},
+	{
+		"type": "agency",
+		"name": "Rural Electrification Administration",
+		"aliases": [],
+		"ended": "1994-10-20",
+		"what": "The Rural Electrification Administration was abolished on October 20, 1994, and the Rural Utilities Service was established.",
+		"proofTitle": "Federal Register rule 94-31520",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-1994-12-27/html/94-31520.htm",
+		"quote": "On October 20, 1994, the Secretary of Agriculture (Secretary), in Secretary's Memorandum 1010-1, abolished the Rural Electrification Administration (REA)"
+	},
+	{
+		"type": "agency",
+		"name": "Defense Mapping Agency",
+		"aliases": [],
+		"ended": "1996-10-01",
+		"what": "The Defense Mapping Agency's functions moved to the National Imagery and Mapping Agency on October 1, 1996.",
+		"proofTitle": "10 U.S.C. 441 note (Public Law 104-201, sections 1111 and 1115)",
+		"proofUrl": "https://www.govinfo.gov/link/uscode/10/441?link-type=html",
+		"quote": "are transferred to the National Imagery and Mapping Agency [now National Geospatial-Intelligence Agency]: \"(1) The Defense Mapping Agency."
+	},
+	{
+		"type": "agency",
+		"name": "General Services Administration Board of Contract Appeals",
+		"aliases": [
+			"General Services Board of Contract Appeals"
+		],
+		"ended": "2007-01-06",
+		"what": "The General Services Administration Board of Contract Appeals was terminated on January 6, 2007; its cases went to the Civilian Board of Contract Appeals.",
+		"proofTitle": "Federal Register rule 07-3064",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2007-07-05/html/07-3064.htm",
+		"quote": "Effective January 6, 2007, the boards of contract appeals that existed at the General Services Administration and the Departments of Agriculture, Energy, Housing and Urban Development, Interior, Labor, Transportation, and Veterans Affairs were terminated"
+	},
+	{
+		"type": "agency",
+		"name": "Employment Standards Administration",
+		"aliases": [],
+		"ended": "2009-11-08",
+		"what": "The Department of Labor abolished the Employment Standards Administration effective November 8, 2009; its component offices now stand alone.",
+		"proofTitle": "Federal Register rule 2010-11639",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2010-05-20/html/2010-11639.htm",
+		"quote": "effective November 8, 2009, the Department abolished the Employment Standards Administration (``ESA'')"
+	},
+	{
+		"type": "agency",
+		"name": "Financial Management Service",
+		"aliases": [],
+		"ended": "2012-10-07",
+		"what": "The Financial Management Service was consolidated into the Bureau of the Fiscal Service on October 7, 2012.",
+		"proofTitle": "Federal Register rule 2014-27284",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2014-12-04/html/2014-27284.htm",
+		"quote": "The Department of the Treasury consolidated FMS and BPD into a new entity, the Bureau of the Fiscal Service. This consolidation was effective on October 7, 2012."
+	},
+	{
+		"type": "agency",
+		"name": "Bureau of the Public Debt",
+		"aliases": [
+			"Bureau of Public Debt"
+		],
+		"ended": "2012-10-07",
+		"what": "The Bureau of the Public Debt was consolidated into the Bureau of the Fiscal Service on October 7, 2012.",
+		"proofTitle": "Federal Register rule 2014-27284",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2014-12-04/html/2014-27284.htm",
+		"quote": "The Department of the Treasury consolidated FMS and BPD into a new entity, the Bureau of the Fiscal Service. This consolidation was effective on October 7, 2012."
+	},
+	{
+		"type": "program",
+		"name": "semiautomatic assault weapon",
+		"aliases": [
+			"semiautomatic assault weapons"
+		],
+		"ended": "2004-09-13",
+		"what": "The federal ban on semiautomatic assault weapons expired on September 13, 2004.",
+		"proofTitle": "ATF final rule, Removal of Expired Regulations Concerning Commerce in Firearms and Ammunition (FR Doc. 2019-06264)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2019-04-01/html/2019-06264.htm",
+		"quote": "The Act expired on September 13, 2004"
+	},
+	{
+		"type": "program",
+		"name": "large capacity ammunition feeding device",
+		"aliases": [
+			"large capacity ammunition feeding devices",
+			"large capacity feeding devices"
+		],
+		"ended": "2004-09-13",
+		"what": "The federal ban on large capacity ammunition feeding devices expired on September 13, 2004.",
+		"proofTitle": "ATF final rule, Removal of Expired Regulations Concerning Commerce in Firearms and Ammunition (FR Doc. 2019-06264)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2019-04-01/html/2019-06264.htm",
+		"quote": "as well as large capacity feeding devices. The Act expired on September 13, 2004"
+	},
+	{
+		"type": "program",
+		"name": "Term Asset-Backed Securities Loan Facility",
+		"aliases": [
+			"TALF"
+		],
+		"ended": "2020-12-31",
+		"what": "The Term Asset-Backed Securities Loan Facility stopped making loans when it expired on December 31, 2020.",
+		"proofTitle": "Senate Banking hearing 116-shrg-43349, The Quarterly CARES Act Report to Congress",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/CHRG-116shrg43349/html/CHRG-116shrg43349.htm",
+		"quote": "(TALF) were supported using funds allocated to the U.S. Department of the Treasury (Treasury) in section 4003 of the Coronavirus Aid, Relief, and Economic Security Act (CARES Act). These facilities expired on December 31, 2020",
+		"stillAlive": "Loans already made could remain outstanding until repaid."
+	},
+	{
+		"type": "program",
+		"name": "Job Opportunities and Basic Skills Training program",
+		"aliases": [
+			"Job Opportunities and Basic Skills Training Program",
+			"JOBS program"
+		],
+		"ended": "1997-07-01",
+		"what": "The Job Opportunities and Basic Skills Training program (title IV-F) was repealed effective no later than July 1, 1997.",
+		"proofTitle": "Public Law 104-193, sections 103, 108(e) and 116(a)(1)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/PLAW-104publ193/html/PLAW-104publ193.htm",
+		"quote": "this title and the amendments made by this title shall take effect on July 1, 1997."
+	},
+	{
+		"type": "program",
+		"name": "Job Training Partnership Act",
+		"aliases": [
+			"JTPA"
+		],
+		"ended": "2000-07-01",
+		"what": "The Job Training Partnership Act was repealed effective July 1, 2000.",
+		"proofTitle": "Public Law 105-220, section 199(c)(2)(B)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/PLAW-105publ220/html/PLAW-105publ220.htm",
+		"quote": "Job training partnership act.--The repeal made by subsection (b)(2) shall take effect on July 1, 2000."
+	},
+	{
+		"type": "program",
+		"name": "Comprehensive Employment and Training Act",
+		"aliases": [
+			"CETA"
+		],
+		"ended": "1982-10-13",
+		"what": "The Comprehensive Employment and Training Act was repealed on October 13, 1982.",
+		"proofTitle": "Public Law 97-300, section 184(a)(1), 96 Stat. 1357 (approved October 13, 1982)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/STATUTE-96/pdf/STATUTE-96-Pg1322.pdf",
+		"quote": "SEC. 184. (a) Effective on the date of enactment of this Act— (1) the Comprehensive Employment and Training Act is",
+		"stillAlive": "Participants enrolled on September 30, 1983 could stay in programs under the Job Training Partnership Act, itself since repealed."
+	},
+	{
+		"type": "program",
+		"name": "Workforce Investment Act of 1998",
+		"aliases": [
+			"Workforce Investment Act"
+		],
+		"ended": "2015-07-01",
+		"what": "The Workforce Investment Act of 1998 was repealed and replaced by the Workforce Innovation and Opportunity Act on July 1, 2015.",
+		"proofTitle": "Department of Labor final rule, Workforce Innovation and Opportunity Act (FR Doc. 2016-15975)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2016-08-19/html/2016-15975.htm",
+		"quote": "Most provisions in WIOA took effect on July 1, 2015, the first full program year after enactment",
+		"stillAlive": "Some WIA rules, such as performance reporting for the first program year, carried over until mid-2016."
+	},
+	{
+		"type": "program",
+		"name": "North American Free Trade Agreement",
+		"aliases": [
+			"NAFTA"
+		],
+		"ended": "2020-07-01",
+		"what": "The North American Free Trade Agreement was replaced by the United States-Mexico-Canada Agreement on July 1, 2020.",
+		"proofTitle": "CBP interim final rule on the USMCA (FR Doc. 2021-14264)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2021-07-06/html/2021-14264.htm",
+		"quote": "NAFTA is not applicable to goods entered for consumption, or withdrawn from warehouse for consumption, on or after July 1, 2020",
+		"stillAlive": "NAFTA rules still govern claims and verifications for goods entered before July 1, 2020."
+	},
+	{
+		"type": "program",
+		"name": "Consumer Assistance to Recycle and Save",
+		"aliases": [
+			"Car Allowance Rebate System"
+		],
+		"ended": "2009-08-25",
+		"what": "The Cash for Clunkers program stopped accepting new submissions on August 25, 2009.",
+		"proofTitle": "NHTSA rule, Consumer Assistance To Recycle and Save Program (FR Doc. E9-28428)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2009-11-27/html/E9-28428.htm",
+		"quote": "On August 25, 2009, approximately one month after the CARS program began, the agency stopped accepting new submissions"
+	},
+	{
+		"type": "program",
+		"name": "peanut quotas",
+		"aliases": [
+			"peanut quota"
+		],
+		"ended": "2002-05-13",
+		"what": "The federal peanut marketing quota program was repealed on May 13, 2002.",
+		"proofTitle": "Public Law 107-171, section 1309(a)(1) (approved May 13, 2002)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/PLAW-107publ171/html/PLAW-107publ171.htm",
+		"quote": "relating to peanuts, is repealed.",
+		"stillAlive": "The repealed rules continued to apply to the 2001 crop."
+	},
+	{
+		"type": "program",
+		"name": "Physician Quality Reporting System",
+		"aliases": [
+			"PQRS"
+		],
+		"ended": "2018-12-31",
+		"what": "The Physician Quality Reporting System and its payment adjustment ended at the end of 2018.",
+		"proofTitle": "CMS proposed rule, Merit-Based Incentive Payment System (FR Doc. 2016-10032)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2016-05-09/html/2016-10032.htm",
+		"quote": "The PQRS, MU, and VM payment adjustments will sunset at the end of 2018.",
+		"stillAlive": "Its quality measures were folded into the Merit-based Incentive Payment System."
+	},
+	{
+		"type": "program",
+		"name": "value-based payment modifier",
+		"aliases": [],
+		"ended": "2018-12-31",
+		"what": "The Medicare value-based payment modifier ended at the end of 2018.",
+		"proofTitle": "CMS proposed rule, Merit-Based Incentive Payment System (FR Doc. 2016-10032)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2016-05-09/html/2016-10032.htm",
+		"quote": "The PQRS, MU, and VM payment adjustments will sunset at the end of 2018.",
+		"stillAlive": "Parts of it continue inside the Merit-based Incentive Payment System."
+	},
+	{
+		"type": "program",
+		"name": "Medicaid Promoting Interoperability Program",
+		"aliases": [
+			"Medicaid EHR Incentive Program"
+		],
+		"ended": "2021-12-31",
+		"what": "The Medicaid Promoting Interoperability (EHR incentive) Program ended with calendar year 2021.",
+		"proofTitle": "CMS final rule, FY 2021 hospital inpatient payment (FR Doc. 2020-19637)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2020-09-18/html/2020-19637.htm",
+		"quote": "the program will end with CY 2021 in accordance with section 1903(t)(5)(D) of the Act",
+		"stillAlive": "Audits and recoupment of past payments can continue."
+	},
+	{
+		"type": "program",
+		"name": "Aviation Security Infrastructure Fee",
+		"aliases": [
+			"ASIF"
+		],
+		"ended": "2014-10-01",
+		"what": "TSA's authority to collect the Aviation Security Infrastructure Fee from air carriers was repealed effective October 1, 2014.",
+		"proofTitle": "TSA final rule, Cessation of the Aviation Security Infrastructure Fee (FR Doc. 2014-22617)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2014-09-23/html/2014-22617.htm",
+		"quote": "repealed TSA's authority to impose the fee on carriers, effective October 1, 2014.",
+		"stillAlive": "Fees owed for earlier periods remain subject to collection and audit."
+	},
+	{
+		"type": "program",
+		"name": "Irish Peace Process Cultural and Training Program",
+		"aliases": [
+			"Irish Peace Process Cultural Exchange and Training Program"
+		],
+		"ended": "2008-09-30",
+		"what": "The Irish Peace Process visa program (Q-2) expired on September 30, 2008.",
+		"proofTitle": "DHS final rule removing the program regulations (FR Doc. 2026-26100)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2026-12-22/html/2026-26100.htm",
+		"quote": "expired on September 30, 2008."
+	},
+	{
+		"type": "program",
+		"name": "Tea Importation Act of 1897",
+		"aliases": [
+			"Tea Importation Act",
+			"Board of Tea Experts"
+		],
+		"ended": "1996-04-09",
+		"what": "The Tea Importation Act of 1897 was repealed on April 9, 1996, eliminating the Board of Tea Experts.",
+		"proofTitle": "Public Law 104-128, section 2",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/PLAW-104publ128/html/PLAW-104publ128.htm",
+		"quote": "The Tea Importation Act (21 U.S.C. 41 et seq.) is repealed."
+	},
+	{
+		"type": "agency",
+		"name": "United States Travel and Tourism Administration",
+		"aliases": [],
+		"ended": "1996-10-11",
+		"what": "The statutory provisions for the United States Travel and Tourism Administration were repealed on October 11, 1996.",
+		"proofTitle": "Public Law 104-288, section 9",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/PLAW-104publ288/html/PLAW-104publ288.htm",
+		"quote": "REPEAL OF UNITED STATES TRAVEL AND TOURISM ADMINISTRATION AND RELATED PROVISIONS.",
+		"stillAlive": "Other parts of the International Travel Act of 1961."
+	},
+	{
+		"type": "program",
+		"name": "Small Business Competitiveness Demonstration Program",
+		"aliases": [
+			"Small Business Competitiveness Demonstration Program Act of 1988"
+		],
+		"ended": "2010-09-27",
+		"what": "The Small Business Competitiveness Demonstration Program was repealed on September 27, 2010.",
+		"proofTitle": "Public Law 111-240, section 1335",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/PLAW-111publ240/html/PLAW-111publ240.htm",
+		"quote": "REPEAL OF SMALL BUSINESS COMPETITIVENESS DEMONSTRATION PROGRAM."
+	},
+	{
+		"type": "program",
+		"name": "Brooks Automatic Data Processing Act",
+		"aliases": [
+			"Brooks ADP Act"
+		],
+		"ended": "1996-08-08",
+		"what": "The Brooks Automatic Data Processing Act (section 111 of the Federal Property and Administrative Services Act) was repealed effective August 8, 1996.",
+		"proofTitle": "Public Law 104-106, section 5101",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/PLAW-104publ106/html/PLAW-104publ106.htm",
+		"quote": "Section 111 of the Federal Property and Administrative Services Act of 1949 (40 U.S.C. 759) is repealed.",
+		"stillAlive": "The Brooks Architect-Engineers Act, a different law; agency IT acquisition under the Clinger-Cohen Act."
+	},
+	{
+		"type": "program",
+		"name": "Meat Import Act of 1979",
+		"aliases": [],
+		"ended": "1995-01-01",
+		"what": "The Meat Import Act of 1979 was repealed effective January 1, 1995.",
+		"proofTitle": "Public Law 103-465, section 403",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/STATUTE-108/pdf/STATUTE-108-Pg4809.pdf",
+		"quote": "The Meat Import Act of 1979 (19 U.S.C. 2253 note) is repealed.",
+		"stillAlive": "Tariff-rate quotas on beef under the Uruguay Round schedule."
+	},
+	{
+		"type": "program",
+		"name": "Crude Oil Windfall Profit Tax Act of 1980",
+		"aliases": [],
+		"ended": "1988-08-23",
+		"what": "The crude oil windfall profit tax was repealed on August 23, 1988.",
+		"proofTitle": "U.S. Code 2019, title 26, chapter 45 note (Public Law 100-418, section 1941)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/USCODE-2019-title26/html/USCODE-2019-title26-subtitleD-chap45.htm",
+		"quote": "related to windfall profit tax on domestic crude oil, prior to repeal by Pub. L. 100–418, title I, §1941(a), (c), Aug. 23, 1988"
+	},
+	{
+		"type": "program",
+		"name": "Economic Stabilization Act of 1970",
+		"aliases": [
+			"Economic Stabilization Program"
+		],
+		"ended": "1974-04-30",
+		"what": "The Economic Stabilization Act of 1970 expired on April 30, 1974.",
+		"proofTitle": "U.S. Code 2019, title 12, section 1904 note",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/USCODE-2019-title12/html/USCODE-2019-title12-chap20.htm",
+		"quote": "and provided for its expiration on April 30, 1974."
+	},
+	{
+		"type": "agency",
+		"name": "Council on Wage and Price Stability",
+		"aliases": [
+			"Council on Wage and Price Stability Act"
+		],
+		"ended": "1981-09-30",
+		"what": "Authority under the Council on Wage and Price Stability Act terminated on September 30, 1981.",
+		"proofTitle": "U.S. Code 2019, title 12, section 1904 note",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/USCODE-2019-title12/html/USCODE-2019-title12-chap20.htm",
+		"quote": "and terminated the authority granted by the Act on Sept. 30, 1981."
+	},
+	{
+		"type": "program",
+		"name": "Credit Control Act",
+		"aliases": [],
+		"ended": "1982-06-30",
+		"what": "Authority under the Credit Control Act expired at the close of June 30, 1982.",
+		"proofTitle": "U.S. Code 2019, title 12, section 1901",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/USCODE-2019-title12/html/USCODE-2019-title12-chap20-sec1901.htm",
+		"quote": "provided that the authority conferred by this chapter expired at the close of June 30, 1982."
+	},
+	{
+		"type": "agency",
+		"name": "Depository Institutions Deregulation Committee",
+		"aliases": [],
+		"ended": "1986-03-31",
+		"what": "The Depository Institutions Deregulation Committee ceased to exist on March 31, 1986.",
+		"proofTitle": "U.S. Code 2019, title 12, chapter 36 (section 3509)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/USCODE-2019-title12/html/USCODE-2019-title12-chap36.htm",
+		"quote": "provided that the Committee and all authorities transferred to the Committee ceased to exist on expiration of six years after Mar. 31, 1980."
+	},
+	{
+		"type": "agency",
+		"name": "Solar Energy and Energy Conservation Bank",
+		"aliases": [
+			"Solar Energy and Energy Conservation Bank Act"
+		],
+		"ended": "1992-10-28",
+		"what": "The Solar Energy and Energy Conservation Bank Act was repealed on October 28, 1992.",
+		"proofTitle": "U.S. Code 2019, title 12, chapter 37 (Public Law 102-550, section 912(i))",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/USCODE-2019-title12/html/USCODE-2019-title12-chap37-sec3601.htm",
+		"quote": "Repealed. Pub. L. 102–550, title IX, §912(i)(1), Oct. 28, 1992"
+	},
+	{
+		"type": "program",
+		"name": "Residential Conservation Service",
+		"aliases": [],
+		"ended": "1989-06-30",
+		"what": "Authority for the Residential Conservation Service terminated on June 30, 1989.",
+		"proofTitle": "U.S. Code 2019, title 42, section 8211 note (section 8229)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/USCODE-2019-title42/html/USCODE-2019-title42-chap91-subchapII-partA-sec8211.htm",
+		"quote": "provided that all authority, including authority to enforce any prohibitions, under this part would terminate June 30, 1989",
+		"stillAlive": "Proceedings on acts committed before that date were preserved."
+	},
+	{
+		"type": "program",
+		"name": "Commercial and Apartment Conservation Service",
+		"aliases": [],
+		"ended": "1986-08-28",
+		"what": "The Commercial and Apartment Conservation Service provisions were repealed on August 28, 1986.",
+		"proofTitle": "U.S. Code 2019, title 42, section 8281 (Public Law 99-412, section 201(a))",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/USCODE-2019-title42/html/USCODE-2019-title42-chap91-subchapIV-partA-sec8281.htm",
+		"quote": "Repealed. Pub. L. 99–412, title II, §201(a), Aug. 28, 1986"
+	},
+	{
+		"type": "agency",
+		"name": "Office of the Federal Inspector for the Alaska Natural Gas Transportation System",
+		"aliases": [
+			"Office of Federal Inspector of Construction for the Alaska Natural Gas Transportation System"
+		],
+		"ended": "1992-10-24",
+		"what": "The Office of the Federal Inspector for the Alaska Natural Gas Transportation System was abolished on October 24, 1992.",
+		"proofTitle": "Public Law 102-486, section 3012 (U.S. Code 2019, title 15, section 719e note)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/USCODE-2019-title15/html/USCODE-2019-title15-chap15C-sec719e.htm",
+		"quote": "created pursuant to the paragraph [15 U.S.C. 719e(a)(5)] repealed by subsection (a) of this section, is abolished.",
+		"stillAlive": "The Alaska Natural Gas Transportation Act; the Inspector's functions went to the Secretary of Energy."
+	},
+	{
+		"type": "program",
+		"name": "Work Incentive Program",
+		"aliases": [
+			"Work Incentive (WIN) Program"
+		],
+		"ended": "1990-10-01",
+		"what": "The Work Incentive Program statute (42 U.S.C. 630 to 632) was repealed effective October 1, 1990.",
+		"proofTitle": "Public Law 100-485, section 202(a) (repeal note at 42 U.S.C. 630)",
+		"proofUrl": "https://www.govinfo.gov/link/uscode/42/630?year=2018&link-type=html",
+		"quote": "Repeal effective Oct. 1, 1990"
+	},
+	{
+		"type": "program",
+		"name": "Community Mental Health Centers Act",
+		"aliases": [],
+		"ended": "1981-10-01",
+		"what": "The Community Mental Health Centers Act was repealed effective October 1, 1981.",
+		"proofTitle": "Public Law 97-35, section 902(e)(2)(B) (repeal note at 42 U.S.C. 2689)",
+		"proofUrl": "https://www.govinfo.gov/link/uscode/42/2689?year=2018&link-type=html",
+		"quote": "\"Community Mental Health Centers Act\", was repealed by section 902(e)(2)(B) of Pub. L. 97–35.",
+		"stillAlive": "Mental health services continue under block grants; the term community mental health center is still used."
+	},
+	{
+		"type": "program",
+		"name": "Follow Through Program",
+		"aliases": [
+			"Follow Through programs",
+			"Follow Through Act"
+		],
+		"ended": "1994-10-20",
+		"what": "The Follow Through program authority was repealed on October 20, 1994.",
+		"proofTitle": "Public Law 103-382, section 391(w) (repeal note at 42 U.S.C. 9861)",
+		"proofUrl": "https://www.govinfo.gov/link/uscode/42/9861?year=2018&link-type=html",
+		"quote": "§§9861, 9862. Repealed. Pub. L. 103–382, title III, §391(w), Oct. 20, 1994, 108 Stat. 4025"
+	},
+	{
+		"type": "program",
+		"name": "Replenishment Agricultural Worker Program",
+		"aliases": [],
+		"ended": "1994-10-25",
+		"what": "The replenishment agricultural worker provision (section 210A of the Immigration and Nationality Act) was repealed on October 25, 1994.",
+		"proofTitle": "Public Law 103-416, section 219(ee)(1) (repeal note at 8 U.S.C. 1161)",
+		"proofUrl": "https://www.govinfo.gov/link/uscode/8/1161?year=2018&link-type=html",
+		"quote": "§1161. Repealed. Pub. L. 103–416, title II, §219(ee)(1), Oct. 25, 1994, 108 Stat. 4319",
+		"stillAlive": "The separate Special Agricultural Worker legalization under section 210 remains in the statute."
+	},
+	{
+		"type": "program",
+		"name": "Civil Liberties Public Education Fund",
+		"aliases": [],
+		"ended": "1998-08-10",
+		"what": "The Civil Liberties Public Education Fund terminated no later than August 10, 1998.",
+		"proofTitle": "Public Law 100-383, section 104(d) (50 U.S.C. 4214)",
+		"proofUrl": "https://www.govinfo.gov/link/uscode/50/4214?year=2018&link-type=html",
+		"quote": "The Fund shall terminate not later than the earlier of the date on which an amount has been expended from the Fund which is equal to the amount authorized to be appropriated to the Fund by subsection (e), and any income earned on such amount, or 10 years after August 10, 1988."
+	},
+	{
+		"type": "program",
+		"name": "Ricky Ray Hemophilia Relief Fund",
+		"aliases": [
+			"Ricky Ray Hemophilia Relief Fund Act of 1998"
+		],
+		"ended": "2003-11-12",
+		"what": "The Ricky Ray Hemophilia Relief Fund terminated on November 12, 2003.",
+		"proofTitle": "Public Law 105-369, section 101(d) (note at 42 U.S.C. 300c-22)",
+		"proofUrl": "https://www.govinfo.gov/link/uscode/42/300c-22?year=2018&link-type=html",
+		"quote": "The Fund shall terminate upon the expiration of the 5-year period beginning on the date of the enactment of this Act [Nov. 12, 1998]."
+	},
+	{
+		"type": "program",
+		"name": "School-to-Work Opportunities Act of 1994",
+		"aliases": [
+			"School-to-Work Opportunities Act",
+			"School-to-Work Opportunities program"
+		],
+		"ended": "2001-10-01",
+		"what": "Authority under the School-to-Work Opportunities Act of 1994 terminated on October 1, 2001.",
+		"proofTitle": "Public Law 103-239, section 802 (note at 20 U.S.C. 6101)",
+		"proofUrl": "https://www.govinfo.gov/link/uscode/20/6101?year=2018&link-type=html",
+		"quote": "the authority under this chapter terminated on Oct. 1, 2001."
+	},
+	{
+		"type": "program",
+		"name": "Library Services and Construction Act",
+		"aliases": [],
+		"ended": "1996-09-30",
+		"what": "The Library Services and Construction Act was repealed on September 30, 1996.",
+		"proofTitle": "Public Law 104-208, div. A, title VII, section 708(a) (repeal note at 20 U.S.C. 351)",
+		"proofUrl": "https://www.govinfo.gov/link/uscode/20/351?year=2018&link-type=html",
+		"quote": "\"Library Services and Construction Act\", was repealed by Pub. L. 104–208",
+		"stillAlive": "Federal library grants continue under the Library Services and Technology Act."
+	},
+	{
+		"type": "program",
+		"name": "Displaced Homemakers Self-Sufficiency Assistance Act",
+		"aliases": [],
+		"ended": "1998-08-07",
+		"what": "The Displaced Homemakers Self-Sufficiency Assistance Act was repealed on August 7, 1998.",
+		"proofTitle": "Public Law 105-220, section 199(a)(3)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/PLAW-105publ220/html/PLAW-105publ220.htm",
+		"quote": "(3) The Displaced Homemakers Self-Sufficiency Assistance Act (29 U.S.C. 2301 et seq.).",
+		"stillAlive": "Displaced homemakers remain a served group under workforce laws."
+	},
+	{
+		"type": "program",
+		"name": "Airline Employee Protection Program",
+		"aliases": [
+			"Airline Employees Protective Account"
+		],
+		"ended": "1998-08-07",
+		"what": "The airline employee protection subchapter (49 U.S.C. 42101 to 42106) was repealed on August 7, 1998.",
+		"proofTitle": "Public Law 105-220, section 199(a)(6) (repeal note at 49 U.S.C. 42101)",
+		"proofUrl": "https://www.govinfo.gov/link/uscode/49/42101?year=2018&link-type=html",
+		"quote": "Secs. 42101 to 42106 - Repealed. Pub. L. 105-220, title I, §199(a)(6), Aug. 7, 1998, 112 Stat. 1059"
+	},
+	{
+		"type": "program",
+		"name": "Advance Earned Income Tax Credit",
+		"aliases": [],
+		"ended": "2010-12-31",
+		"what": "Advance payment of the earned income credit was repealed for taxable years beginning after December 31, 2010.",
+		"proofTitle": "Public Law 111-226, section 219",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/PLAW-111publ226/html/PLAW-111publ226.htm",
+		"quote": "The repeals and amendments made by this section shall apply to taxable years beginning after December 31, 2010.",
+		"stillAlive": "The earned income tax credit itself continues."
+	},
+	{
+		"type": "program",
+		"name": "Veterans Retraining Assistance Program",
+		"aliases": [],
+		"ended": "2014-03-31",
+		"what": "Authority to make payments under the Veterans Retraining Assistance Program terminated on March 31, 2014.",
+		"proofTitle": "Public Law 112-56, section 211(k)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/PLAW-112publ56/html/PLAW-112publ56.htm",
+		"quote": "The authority to make payments under this section shall terminate on March 31, 2014."
+	},
+	{
+		"type": "program",
+		"name": "Academic Competitiveness Grant",
+		"aliases": [
+			"Academic Competitiveness Grants",
+			"National SMART Grant",
+			"National Science and Mathematics Access to Retain Talent Grant"
+		],
+		"ended": "2011-06-30",
+		"what": "Authority to make Academic Competitiveness Grants (and the companion National SMART Grants) expired at the end of award year 2010-2011.",
+		"proofTitle": "Public Law 109-171, section 8003 (note at 20 U.S.C. 1070a-1)",
+		"proofUrl": "https://www.govinfo.gov/link/uscode/20/1070a-1?year=2018&link-type=html",
+		"quote": "upon the expiration of Secretary's authority to make such grants at the end of award year 2010–2011.",
+		"stillAlive": "Federal Pell Grants continue."
+	},
+	{
+		"type": "program",
+		"name": "Community Living Assistance Services and Supports program",
+		"aliases": [
+			"CLASS program",
+			"CLASS Independence Benefit Plan",
+			"CLASS Independence Fund"
+		],
+		"ended": "2013-01-02",
+		"what": "The CLASS program was repealed on January 2, 2013.",
+		"proofTitle": "Public Law 112-240, section 642(a)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/PLAW-112publ240/html/PLAW-112publ240.htm",
+		"quote": "Title XXXII of the Public Health Service Act (42 U.S.C. 300ll et seq.; relating to the CLASS program) is repealed."
+	},
+	{
+		"type": "agency",
+		"name": "United States Railway Association",
+		"aliases": [],
+		"ended": "1987-04-01",
+		"what": "The United States Railway Association was abolished effective April 1, 1987.",
+		"proofTitle": "United States Code (2019), title 49, note on abolition of the United States Railway Association",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/USCODE-2019-title49/html/USCODE-2019-title49.htm",
+		"quote": "The United States Railway Association abolished effective Apr. 1, 1987",
+		"stillAlive": "Some functions relating to Conrail moved to the Secretary of Transportation."
+	},
+	{
+		"type": "agency",
+		"name": "Renegotiation Board",
+		"aliases": [],
+		"ended": "1979-03-31",
+		"what": "The Renegotiation Board was terminated on March 31, 1979.",
+		"proofTitle": "United States Code (2019), title 50, transfer of functions note",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/USCODE-2019-title50/html/USCODE-2019-title50.htm",
+		"quote": "Renegotiation Board terminated and all property, including records, of Board transferred to Administrator of General Services on Mar. 31, 1979"
+	},
+	{
+		"type": "agency",
+		"name": "Women's Army Corps",
+		"aliases": [],
+		"ended": "1978-10-20",
+		"what": "The Women's Army Corps was abolished on October 20, 1978.",
+		"proofTitle": "Public Law 95-485, section 820 (92 Stat. 1627)",
+		"proofUrl": "https://www.govinfo.gov/link/statute/92/1627",
+		"quote": "ABOLISHMENT OF WOMEN'S ARMY CORPS",
+		"stillAlive": "Women serve in the regular Army branches."
+	},
+	{
+		"type": "program",
+		"name": "Ready Reserve Mobilization Income Insurance Program",
+		"aliases": [
+			"Mobilization Income Insurance Program"
+		],
+		"ended": "1997-11-18",
+		"what": "The Ready Reserve Mobilization Income Insurance Program was terminated on November 18, 1997.",
+		"proofTitle": "Public Law 105-85, section 512",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/PLAW-105publ85/html/PLAW-105publ85.htm",
+		"quote": "The Secretary may not enroll a member of the Ready Reserve for coverage under the insurance program after the date of the enactment of this section.",
+		"stillAlive": "Benefits to members already on covered service on that date ran only until that service ended."
+	},
+	{
+		"type": "program",
+		"name": "National Security Personnel System",
+		"aliases": [],
+		"ended": "2012-01-01",
+		"what": "The Department of Defense National Security Personnel System was repealed, with conversion out of it completed by January 1, 2012.",
+		"proofTitle": "Public Law 111-84, section 1113",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/PLAW-111publ84/html/PLAW-111publ84.htm",
+		"quote": "provide, beginning no later than 6 months after the date of enactment of this Act, for the orderly termination of the National Security Personnel System",
+		"stillAlive": "Employees returned to the General Schedule and other statutory pay systems."
+	},
+	{
+		"type": "program",
+		"name": "Emergency Salvage Timber Sale Program",
+		"aliases": [],
+		"ended": "1996-12-31",
+		"what": "The Emergency Salvage Timber Sale Program ended on December 31, 1996.",
+		"proofTitle": "United States Code (2019), title 16, note on Public Law 104-19, section 2001",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/USCODE-2019-title16/html/USCODE-2019-title16.htm",
+		"quote": "provided for salvage timber sales from certain Federal lands by the Secretary of Agriculture and the Secretary of the Interior from July 27, 1995 to Dec. 31, 1996.",
+		"stillAlive": "Ordinary salvage sales continue under other authority."
+	},
+	{
+		"type": "program",
+		"name": "Commercial Fisheries Research and Development Act of 1964",
+		"aliases": [],
+		"ended": "1986-11-14",
+		"what": "The Commercial Fisheries Research and Development Act of 1964 was repealed on November 14, 1986.",
+		"proofTitle": "United States Code (2019), title 16, references in text note",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/USCODE-2019-title16/html/USCODE-2019-title16.htm",
+		"quote": "was repealed by Pub. L. 99–659, title III, §309, Nov. 14, 1986, 100 Stat. 3736.",
+		"stillAlive": "Interjurisdictional fisheries grants continue under the Interjurisdictional Fisheries Act of 1986."
+	},
+	{
+		"type": "program",
+		"name": "Sockeye Salmon or Pink Salmon Fishing Act of 1947",
+		"aliases": [],
+		"ended": "1985-12-31",
+		"what": "The Sockeye Salmon or Pink Salmon Fishing Act of 1947 was repealed effective December 31, 1985.",
+		"proofTitle": "United States Code (2019), title 16, note under section 3642 and following (Public Law 99-5, section 13)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/USCODE-2019-title16/html/USCODE-2019-title16.htm",
+		"quote": "provided for the repeal, effective Dec. 31, 1985, of the Sockeye Salmon or Pink Salmon Fishing Act of 1947",
+		"stillAlive": "Pacific salmon are managed under the Pacific Salmon Treaty Act of 1985."
+	},
+	{
+		"type": "program",
+		"name": "North Pacific Fisheries Act of 1954",
+		"aliases": [],
+		"ended": "1992-10-29",
+		"what": "The North Pacific Fisheries Act of 1954 was repealed on October 29, 1992.",
+		"proofTitle": "United States Code (2019), title 16, short title note (Public Law 102-567, section 814)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/USCODE-2019-title16/html/USCODE-2019-title16.htm",
+		"quote": "\"North Pacific Fisheries Act of 1954\", was repealed by Pub. L. 102–567, title VIII, §814, Oct. 29, 1992",
+		"stillAlive": "The North Pacific Anadromous Stocks Act of 1992 replaced the convention implementation."
+	},
+	{
+		"type": "program",
+		"name": "National Wool Act of 1954",
+		"aliases": [],
+		"ended": "1995-12-31",
+		"what": "The National Wool Act of 1954 and its wool and mohair price support programs were repealed effective December 31, 1995.",
+		"proofTitle": "United States Code (2019), title 7, effective date of repeal note (Public Law 103-130, section 3)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/USCODE-2019-title7/html/USCODE-2019-title7.htm",
+		"quote": "Effective December 31, 1995, the National Wool Act of 1954 (7 U.S.C. 1781 et seq.) is repealed.",
+		"stillAlive": "Later farm bills created separate marketing loans for wool and mohair."
+	},
+	{
+		"type": "program",
+		"name": "Dairy Export Incentive Program",
+		"aliases": [],
+		"ended": "2014-02-07",
+		"what": "The Dairy Export Incentive Program was repealed on February 7, 2014.",
+		"proofTitle": "Public Law 113-79, section 1423",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/PLAW-113publ79/html/PLAW-113publ79.htm",
+		"quote": "SEC. 1423. REPEAL OF DAIRY EXPORT INCENTIVE PROGRAM. (a) Repeal.--Section 153 of the Food Security Act of 1985 (15 U.S.C. 713a-14) is repealed."
+	},
+	{
+		"type": "program",
+		"name": "Dairy Product Price Support Program",
+		"aliases": [],
+		"ended": "2014-02-07",
+		"what": "The Dairy Product Price Support Program was repealed on February 7, 2014.",
+		"proofTitle": "Public Law 113-79, section 1421",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/PLAW-113publ79/html/PLAW-113publ79.htm",
+		"quote": "SEC. 1421. REPEAL OF DAIRY PRODUCT PRICE SUPPORT PROGRAM. Section 1501 of the Food, Conservation, and Energy Act of 2008 (7 U.S.C. 8771) is repealed.",
+		"stillAlive": "Later dairy margin programs and permanent price support law remain."
+	},
+	{
+		"type": "program",
+		"name": "Export Enhancement Program",
+		"aliases": [],
+		"ended": "2008-05-22",
+		"what": "The Export Enhancement Program was repealed in 2008.",
+		"proofTitle": "Public Law 110-246, section 3103",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/PLAW-110publ246/html/PLAW-110publ246.htm",
+		"quote": "SEC. 3103. EXPORT ENHANCEMENT PROGRAM. (a) In General.--Section 301 of the Agricultural Trade Act of 1978 (7 U.S.C. 5651) is repealed.",
+		"stillAlive": "Export credit guarantees and market development programs continue."
+	},
+	{
+		"type": "agency",
+		"name": "Alternative Agricultural Research and Commercialization Corporation",
+		"aliases": [],
+		"ended": "2002-05-13",
+		"what": "The Alternative Agricultural Research and Commercialization Corporation was repealed on May 13, 2002.",
+		"proofTitle": "Public Law 107-171, section 6201",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/PLAW-107publ171/html/PLAW-107publ171.htm",
+		"quote": "the assets, both tangible and intangible, of the Alternative Agricultural Research and Commercialization Corporation (referred to in this section as the ``Corporation'')",
+		"stillAlive": "Its remaining assets passed to the Secretary of Agriculture for disposition."
+	},
+	{
+		"type": "program",
+		"name": "Forestry Incentives Program",
+		"aliases": [],
+		"ended": "2002-05-13",
+		"what": "The Forestry Incentives Program was repealed on May 13, 2002.",
+		"proofTitle": "Public Law 107-171, section 8001",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/PLAW-107publ171/html/PLAW-107publ171.htm",
+		"quote": "SEC. 8001. REPEAL OF FORESTRY INCENTIVES PROGRAM AND STEWARDSHIP INCENTIVE PROGRAM. (a) Repeal.--The Cooperative Forestry Assistance Act of 1978 is amended by striking section 4 (16 U.S.C. 2103) and section 6 (16 U.S.C. 2103b).",
+		"stillAlive": "Unspent 2002 funds could be used under the Cooperative Forestry Assistance Act; other forestry assistance continues."
+	},
+	{
+		"type": "program",
+		"name": "Stewardship Incentive Program",
+		"aliases": [],
+		"ended": "2002-05-13",
+		"what": "The Stewardship Incentive Program was repealed on May 13, 2002.",
+		"proofTitle": "Public Law 107-171, section 8001",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/PLAW-107publ171/html/PLAW-107publ171.htm",
+		"quote": "SEC. 8001. REPEAL OF FORESTRY INCENTIVES PROGRAM AND STEWARDSHIP INCENTIVE PROGRAM. (a) Repeal.--The Cooperative Forestry Assistance Act of 1978 is amended by striking section 4 (16 U.S.C. 2103) and section 6 (16 U.S.C. 2103b).",
+		"stillAlive": "The Forest Stewardship Program is a different program and continues."
+	},
+	{
+		"type": "program",
+		"name": "Upland cotton user marketing certificate program",
+		"aliases": [],
+		"ended": "2006-08-01",
+		"what": "The authority to issue upland cotton user marketing certificates (Step 2) was repealed effective August 1, 2006.",
+		"proofTitle": "Public Law 109-171, section 1103",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/PLAW-109publ171/html/PLAW-109publ171.htm",
+		"quote": "(a) Repeal of Authority To Issue Cotton User Marketing Certificates.--Section 1207 of the Farm Security and Rural Investment Act of 2002",
+		"stillAlive": "Marketing loans for cotton and later cotton programs continue."
+	}
+]

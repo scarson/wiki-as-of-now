@@ -1,0 +1,1 @@
+{"type":"object","additionalProperties":false,"required":["answers"],"properties":{"answers":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["n","expired","sentence","why"],"properties":{"n":{"type":"integer"},"expired":{"type":"boolean"},"sentence":{"type":"string"},"why":{"type":"string"}}}}}}

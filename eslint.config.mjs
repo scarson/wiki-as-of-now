@@ -10,6 +10,7 @@ const eslintConfig = [
 			"out/**",
 			"coverage/**",
 			".claude/**",
+			"rulebook-as-of-now/**",
 			"cloudflare-env.d.ts",
 			"next-env.d.ts",
 		],

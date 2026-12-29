@@ -1,0 +1,11 @@
+node_modules/
+# Downloaded official copies of the CFR and derived intermediates; every file is re-fetchable with scripts/fetch-ecfr.ts.
+data/raw/
+data/work/
+!data/split.json
+site/dated.json
+site/references.json
+data/existence.jsonl
+codex-read/data/
+codex-read/out/
+codex-read/rubric.md

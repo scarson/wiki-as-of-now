@@ -1,0 +1,751 @@
+{
+	"round": 2,
+	"opened": [
+		"environmental-protection-agency",
+		"agriculture-department",
+		"transportation-department",
+		"housing-and-urban-development-department",
+		"commerce-department",
+		"education-department",
+		"small-business-administration"
+	],
+	"totalSections": 231385,
+	"heldOutSections": 97373,
+	"agencies": [
+		{
+			"agency": "environmental-protection-agency",
+			"sections": 26163,
+			"side": "held-out"
+		},
+		{
+			"agency": "agriculture-department",
+			"sections": 20686,
+			"side": "held-out"
+		},
+		{
+			"agency": "health-and-human-services-department",
+			"sections": 18772,
+			"side": "builder"
+		},
+		{
+			"agency": "homeland-security-department",
+			"sections": 16872,
+			"side": "builder"
+		},
+		{
+			"agency": "interior-department",
+			"sections": 16852,
+			"side": "builder"
+		},
+		{
+			"agency": "treasury-department",
+			"sections": 16577,
+			"side": "builder"
+		},
+		{
+			"agency": "transportation-department",
+			"sections": 15794,
+			"side": "held-out"
+		},
+		{
+			"agency": "labor-department",
+			"sections": 10705,
+			"side": "builder"
+		},
+		{
+			"agency": "defense-department",
+			"sections": 6011,
+			"side": "held-out"
+		},
+		{
+			"agency": "housing-and-urban-development-department",
+			"sections": 5177,
+			"side": "held-out"
+		},
+		{
+			"agency": "federal-communications-commission",
+			"sections": 5136,
+			"side": "builder"
+		},
+		{
+			"agency": "commerce-department",
+			"sections": 5108,
+			"side": "held-out"
+		},
+		{
+			"agency": "energy-department",
+			"sections": 4940,
+			"side": "builder"
+		},
+		{
+			"agency": "justice-department",
+			"sections": 4624,
+			"side": "builder"
+		},
+		{
+			"agency": "personnel-management-office",
+			"sections": 3841,
+			"side": "builder"
+		},
+		{
+			"agency": "education-department",
+			"sections": 3466,
+			"side": "held-out"
+		},
+		{
+			"agency": "veterans-affairs-department",
+			"sections": 3407,
+			"side": "builder"
+		},
+		{
+			"agency": "federal-acquisition-regulation",
+			"sections": 3399,
+			"side": "builder"
+		},
+		{
+			"agency": "nuclear-regulatory-commission",
+			"sections": 2979,
+			"side": "builder"
+		},
+		{
+			"agency": "general-services-administration",
+			"sections": 2809,
+			"side": "held-out"
+		},
+		{
+			"agency": "securities-and-exchange-commission",
+			"sections": 2286,
+			"side": "builder"
+		},
+		{
+			"agency": "social-security-administration",
+			"sections": 2110,
+			"side": "builder"
+		},
+		{
+			"agency": "state-department",
+			"sections": 1810,
+			"side": "builder"
+		},
+		{
+			"agency": "federal-reserve-system",
+			"sections": 1623,
+			"side": "builder"
+		},
+		{
+			"agency": "small-business-administration",
+			"sections": 1547,
+			"side": "held-out"
+		},
+		{
+			"agency": "commodity-futures-trading-commission",
+			"sections": 1281,
+			"side": "builder"
+		},
+		{
+			"agency": "consumer-product-safety-commission",
+			"sections": 1265,
+			"side": "builder"
+		},
+		{
+			"agency": "federal-deposit-insurance-corporation",
+			"sections": 1253,
+			"side": "held-out"
+		},
+		{
+			"agency": "national-aeronautics-and-space-administration",
+			"sections": 1196,
+			"side": "builder"
+		},
+		{
+			"agency": "federal-trade-commission",
+			"sections": 1020,
+			"side": "held-out"
+		},
+		{
+			"agency": "agency-for-international-development",
+			"sections": 1006,
+			"side": "held-out"
+		},
+		{
+			"agency": "railroad-retirement-board",
+			"sections": 956,
+			"side": "builder"
+		},
+		{
+			"agency": "corporation-for-national-and-community-service",
+			"sections": 863,
+			"side": "held-out"
+		},
+		{
+			"agency": "national-archives-and-records-administration",
+			"sections": 834,
+			"side": "builder"
+		},
+		{
+			"agency": "federal-housing-finance-agency",
+			"sections": 789,
+			"side": "builder"
+		},
+		{
+			"agency": "consumer-financial-protection-bureau",
+			"sections": 754,
+			"side": "builder"
+		},
+		{
+			"agency": "farm-credit-administration",
+			"sections": 742,
+			"side": "builder"
+		},
+		{
+			"agency": "surface-transportation-board",
+			"sections": 735,
+			"side": "held-out"
+		},
+		{
+			"agency": "postal-service",
+			"sections": 729,
+			"side": "builder"
+		},
+		{
+			"agency": "national-credit-union-administration",
+			"sections": 721,
+			"side": "builder"
+		},
+		{
+			"agency": "national-foundation-on-the-arts-and-the-humanities",
+			"sections": 595,
+			"side": "held-out"
+		},
+		{
+			"agency": "pension-benefit-guaranty-corporation",
+			"sections": 584,
+			"side": "builder"
+		},
+		{
+			"agency": "federal-maritime-commission",
+			"sections": 538,
+			"side": "builder"
+		},
+		{
+			"agency": "federal-election-commission",
+			"sections": 525,
+			"side": "builder"
+		},
+		{
+			"agency": "national-science-foundation",
+			"sections": 524,
+			"side": "builder"
+		},
+		{
+			"agency": "equal-employment-opportunity-commission",
+			"sections": 519,
+			"side": "builder"
+		},
+		{
+			"agency": "federal-labor-relations-authority",
+			"sections": 479,
+			"side": "held-out"
+		},
+		{
+			"agency": "postal-regulatory-commission",
+			"sections": 417,
+			"side": "held-out"
+		},
+		{
+			"agency": "library-of-congress",
+			"sections": 409,
+			"side": "builder"
+		},
+		{
+			"agency": "international-trade-commission",
+			"sections": 388,
+			"side": "held-out"
+		},
+		{
+			"agency": "management-and-budget-office",
+			"sections": 378,
+			"side": "builder"
+		},
+		{
+			"agency": "tennessee-valley-authority",
+			"sections": 366,
+			"side": "builder"
+		},
+		{
+			"agency": "legal-services-corporation",
+			"sections": 328,
+			"side": "builder"
+		},
+		{
+			"agency": "federal-mediation-and-conciliation-service",
+			"sections": 312,
+			"side": "held-out"
+		},
+		{
+			"agency": "federal-retirement-thrift-investment-board",
+			"sections": 301,
+			"side": "held-out"
+		},
+		{
+			"agency": "government-ethics-office",
+			"sections": 299,
+			"side": "held-out"
+		},
+		{
+			"agency": "selective-service-system",
+			"sections": 285,
+			"side": "builder"
+		},
+		{
+			"agency": "merit-systems-protection-board",
+			"sections": 281,
+			"side": "held-out"
+		},
+		{
+			"agency": "united-states-agency-for-global-media",
+			"sections": 279,
+			"side": "builder"
+		},
+		{
+			"agency": "national-transportation-safety-board",
+			"sections": 278,
+			"side": "held-out"
+		},
+		{
+			"agency": "national-labor-relations-board",
+			"sections": 274,
+			"side": "builder"
+		},
+		{
+			"agency": "african-development-foundation",
+			"sections": 258,
+			"side": "builder"
+		},
+		{
+			"agency": "navajo-and-hopi-indian-relocation-office",
+			"sections": 245,
+			"side": "builder"
+		},
+		{
+			"agency": "unlisted-2-I",
+			"sections": 230,
+			"side": "builder"
+		},
+		{
+			"agency": "executive-office-of-the-president",
+			"sections": 223,
+			"side": "builder"
+		},
+		{
+			"agency": "government-accountability-office",
+			"sections": 223,
+			"side": "held-out"
+		},
+		{
+			"agency": "inter-american-foundation",
+			"sections": 212,
+			"side": "held-out"
+		},
+		{
+			"agency": "unlisted-2-II",
+			"sections": 192,
+			"side": "builder"
+		},
+		{
+			"agency": "pennsylvania-avenue-development-corporation",
+			"sections": 186,
+			"side": "builder"
+		},
+		{
+			"agency": "architectural-and-transportation-barriers-compliance-board",
+			"sections": 168,
+			"side": "builder"
+		},
+		{
+			"agency": "presidio-trust",
+			"sections": 162,
+			"side": "held-out"
+		},
+		{
+			"agency": "peace-corps",
+			"sections": 155,
+			"side": "held-out"
+		},
+		{
+			"agency": "federal-mine-safety-and-health-review-commission",
+			"sections": 148,
+			"side": "held-out"
+		},
+		{
+			"agency": "occupational-safety-and-health-review-commission",
+			"sections": 146,
+			"side": "held-out"
+		},
+		{
+			"agency": "central-intelligence-agency",
+			"sections": 142,
+			"side": "builder"
+		},
+		{
+			"agency": "water-resources-council",
+			"sections": 134,
+			"side": "builder"
+		},
+		{
+			"agency": "delaware-river-basin-commission",
+			"sections": 129,
+			"side": "builder"
+		},
+		{
+			"agency": "committee-for-purchase-from-people-who-are-blind-or-severely-disabled",
+			"sections": 129,
+			"side": "builder"
+		},
+		{
+			"agency": "federal-register-administrative-committee",
+			"sections": 126,
+			"side": "held-out"
+		},
+		{
+			"agency": "export-import-bank",
+			"sections": 114,
+			"side": "builder"
+		},
+		{
+			"agency": "trade-representative-office-of-united-states",
+			"sections": 113,
+			"side": "builder"
+		},
+		{
+			"agency": "national-counterintelligence-center",
+			"sections": 113,
+			"side": "builder"
+		},
+		{
+			"agency": "commission-of-fine-arts",
+			"sections": 110,
+			"side": "builder"
+		},
+		{
+			"agency": "u-s-international-development-finance-corporation",
+			"sections": 103,
+			"side": "held-out"
+		},
+		{
+			"agency": "court-services-and-offender-supervision-agency-for-the-district-of-columbia",
+			"sections": 94,
+			"side": "held-out"
+		},
+		{
+			"agency": "utah-reclamation-mitigation-and-conservation-commission",
+			"sections": 90,
+			"side": "held-out"
+		},
+		{
+			"agency": "defense-nuclear-facilities-safety-board",
+			"sections": 89,
+			"side": "builder"
+		},
+		{
+			"agency": "civil-rights-commission",
+			"sections": 89,
+			"side": "held-out"
+		},
+		{
+			"agency": "farm-credit-system-insurance-corporation",
+			"sections": 87,
+			"side": "builder"
+		},
+		{
+			"agency": "election-assistance-commission",
+			"sections": 80,
+			"side": "held-out"
+		},
+		{
+			"agency": "chemical-safety-and-hazard-investigation-board",
+			"sections": 77,
+			"side": "builder"
+		},
+		{
+			"agency": "susquehanna-river-basin-commission",
+			"sections": 70,
+			"side": "builder"
+		},
+		{
+			"agency": "foreign-service-grievance-board",
+			"sections": 66,
+			"side": "builder"
+		},
+		{
+			"agency": "international-boundary-and-water-commission-united-states-and-mexico",
+			"sections": 65,
+			"side": "held-out"
+		},
+		{
+			"agency": "national-commission-on-libraries-and-information-science",
+			"sections": 64,
+			"side": "builder"
+		},
+		{
+			"agency": "harry-s-truman-scholarship-foundation",
+			"sections": 64,
+			"side": "builder"
+		},
+		{
+			"agency": "special-counsel-office",
+			"sections": 64,
+			"side": "builder"
+		},
+		{
+			"agency": "national-commission-for-employment-policy",
+			"sections": 63,
+			"side": "builder"
+		},
+		{
+			"agency": "national-capital-planning-commission",
+			"sections": 62,
+			"side": "held-out"
+		},
+		{
+			"agency": "national-mediation-board",
+			"sections": 62,
+			"side": "held-out"
+		},
+		{
+			"agency": "national-intelligence-office-of-the-national-director",
+			"sections": 62,
+			"side": "held-out"
+		},
+		{
+			"agency": "federal-financial-institutions-examination-council",
+			"sections": 60,
+			"side": "held-out"
+		},
+		{
+			"agency": "marine-mammal-commission",
+			"sections": 59,
+			"side": "builder"
+		},
+		{
+			"agency": "james-madison-memorial-fellowship-foundation",
+			"sections": 57,
+			"side": "held-out"
+		},
+		{
+			"agency": "joint-board-for-enrollment-of-actuaries",
+			"sections": 55,
+			"side": "builder"
+		},
+		{
+			"agency": "millennium-challenge-corporation",
+			"sections": 54,
+			"side": "builder"
+		},
+		{
+			"agency": "advisory-council-on-historic-preservation",
+			"sections": 53,
+			"side": "held-out"
+		},
+		{
+			"agency": "american-battle-monuments-commission",
+			"sections": 50,
+			"side": "builder"
+		},
+		{
+			"agency": "national-council-on-disability",
+			"sections": 45,
+			"side": "held-out"
+		},
+		{
+			"agency": "gulf-coast-ecosystem-restoration-council",
+			"sections": 41,
+			"side": "builder"
+		},
+		{
+			"agency": "united-states-international-development-cooperation-agency",
+			"sections": 39,
+			"side": "held-out"
+		},
+		{
+			"agency": "smithsonian-institution",
+			"sections": 35,
+			"side": "builder"
+		},
+		{
+			"agency": "financial-stability-oversight-council",
+			"sections": 33,
+			"side": "held-out"
+		},
+		{
+			"agency": "nuclear-waste-technical-review-board",
+			"sections": 32,
+			"side": "builder"
+		},
+		{
+			"agency": "office-of-national-drug-control-policy",
+			"sections": 32,
+			"side": "builder"
+		},
+		{
+			"agency": "council-of-the-inspectors-general-on-integrity-and-efficiency",
+			"sections": 32,
+			"side": "builder"
+		},
+		{
+			"agency": "privacy-and-civil-liberties-oversight-board",
+			"sections": 32,
+			"side": "builder"
+		},
+		{
+			"agency": "administrative-conference-of-the-united-states",
+			"sections": 31,
+			"side": "builder"
+		},
+		{
+			"agency": "air-transportation-stabilization-board",
+			"sections": 30,
+			"side": "held-out"
+		},
+		{
+			"agency": "international-joint-commission-united-states-and-canada",
+			"sections": 30,
+			"side": "builder"
+		},
+		{
+			"agency": "emergency-steel-guarantee-loan-board",
+			"sections": 29,
+			"side": "held-out"
+		},
+		{
+			"agency": "office-of-independent-counsel",
+			"sections": 29,
+			"side": "builder"
+		},
+		{
+			"agency": "emergency-oil-and-gas-guaranteed-loan-board",
+			"sections": 28,
+			"side": "builder"
+		},
+		{
+			"agency": "denali-commission",
+			"sections": 27,
+			"side": "held-out"
+		},
+		{
+			"agency": "national-crime-prevention-and-privacy-compact-council",
+			"sections": 24,
+			"side": "builder"
+		},
+		{
+			"agency": "armed-forces-retirement-home",
+			"sections": 24,
+			"side": "held-out"
+		},
+		{
+			"agency": "special-inspector-general-for-afghanistan-reconstruction",
+			"sections": 23,
+			"side": "builder"
+		},
+		{
+			"agency": "morris-k-udall-and-stewart-l-udall-foundation",
+			"sections": 20,
+			"side": "builder"
+		},
+		{
+			"agency": "japan-united-states-friendship-commission",
+			"sections": 19,
+			"side": "held-out"
+		},
+		{
+			"agency": "united-states-institute-of-peace",
+			"sections": 19,
+			"side": "held-out"
+		},
+		{
+			"agency": "office-for-micronesian-status-negotiations",
+			"sections": 19,
+			"side": "builder"
+		},
+		{
+			"agency": "arctic-research-commission",
+			"sections": 19,
+			"side": "held-out"
+		},
+		{
+			"agency": "international-organizations-employees-loyalty-board",
+			"sections": 16,
+			"side": "builder"
+		},
+		{
+			"agency": "national-railroad-passenger-corporation",
+			"sections": 15,
+			"side": "held-out"
+		},
+		{
+			"agency": "office-of-vice-president-of-the-united-states",
+			"sections": 10,
+			"side": "held-out"
+		},
+		{
+			"agency": "federal-acqusition-supply-chain-security",
+			"sections": 10,
+			"side": "held-out"
+		},
+		{
+			"agency": "national-railroad-adjustment-board",
+			"sections": 9,
+			"side": "builder"
+		},
+		{
+			"agency": "military-compensation-and-retirement-modernization-commission",
+			"sections": 8,
+			"side": "builder"
+		},
+		{
+			"agency": "construction-industry-collective-bargaining-commission",
+			"sections": 7,
+			"side": "held-out"
+		},
+		{
+			"agency": "northeast-interstate-low-level-radioactive-waste-commission",
+			"sections": 5,
+			"side": "builder"
+		},
+		{
+			"agency": "first-responder-network-authority",
+			"sections": 5,
+			"side": "held-out"
+		},
+		{
+			"agency": "neighborhood-reinvestment-corporation",
+			"sections": 4,
+			"side": "builder"
+		},
+		{
+			"agency": "interstate-commerce-commission",
+			"sections": 4,
+			"side": "held-out"
+		},
+		{
+			"agency": "unlisted-2-XIX",
+			"sections": 2,
+			"side": "builder"
+		},
+		{
+			"agency": "federal-permitting-improvement-steering-council",
+			"sections": 2,
+			"side": "builder"
+		},
+		{
+			"agency": "oklahoma-city-national-memorial-trust",
+			"sections": 1,
+			"side": "builder"
+		},
+		{
+			"agency": "appalachian-regional-commission",
+			"sections": 1,
+			"side": "held-out"
+		}
+	]
+}
