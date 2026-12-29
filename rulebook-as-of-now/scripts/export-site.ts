@@ -21,4 +21,4 @@ const newest = (a: PublicRecord, b: PublicRecord) => b.date.localeCompare(a.date
 const write = (name: string, rows: PublicRecord[]) => writeFileSync(`site/${name}`, `[\n${rows.sort(newest).map((r) => JSON.stringify(r)).join(",\n")}\n]\n`);
 write("dated.json", dated);
 write("references.json", references);
-console.log(`${dated.length} dated passages, ${references.length} proven dead references, ${unproven} references withheld (no proof yet)`);
+console.log(`${dated.length} dated passages, ${references.length} proven dead references, ${unproven} references left out (official records do not show the section ever existed)`);
