@@ -44,6 +44,8 @@ export interface ArticleClaimView {
 export interface WorksheetView {
   claim: ArticleClaimView;
   honesty: WorksheetHonestyState;
+  /** True iff a readable pack exists at the article's current revision, even one with no cards — the show-your-work page has content (G6/G7). */
+  researchRecordAvailable: boolean;
   cards: EvidenceCardView[];
   /** Full model id for the G12 disclosure; null if no surfaced pack. */
   modelVersion: string | null;

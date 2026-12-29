@@ -1,5 +1,6 @@
 // ABOUTME: Research worksheet page (server component) — assembles the WorksheetView and renders the compliance loop.
 // ABOUTME: Claim + stale marker, honesty banner, revision-drift flag, evidence cards, G5 gate, snippet assembler, G12 disclosure.
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { d1Executor } from "@/db/client";
@@ -62,6 +63,17 @@ export default async function WorksheetPage({ params }: { params: Promise<{ cand
 
       <div className="mt-6">
         <HonestyBanner honesty={view.honesty} />
+        {/* G6/G7 reachability: the show-your-work view (selected + dropped candidates + the LLM query log). */}
+        {view.researchRecordAvailable && (
+          <p className="mt-2">
+            <Link
+              href={`/articles/${view.claim.pageId}/transparency?claimKey=${view.claimKey}`}
+              className="font-mono text-xs text-iron-gall underline-offset-2 hover:underline"
+            >
+              How this was researched →
+            </Link>
+          </p>
+        )}
       </div>
 
       <div className="mt-8">

@@ -59,6 +59,7 @@ export async function loadWorksheetView(
       sourceRevisionId: c.source_revision_id,
     },
     honesty,
+    researchRecordAvailable: surfaced.state === "surfaced",
     cards,
     modelVersion,
     queries,

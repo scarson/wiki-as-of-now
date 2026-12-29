@@ -1,7 +1,7 @@
 # Bug Coverage Rubric
 
-**Status:** v0.1 — hypothesis-grade. Calibration pending empirical validation against bug-hunt corpus.
-**Last updated:** 2026-05-13
+**Status:** v0.2 — hypothesis-grade. Calibration pending empirical validation against bug-hunt corpus.
+**Last updated:** 2026-12-28
 **Purpose:** Map bug classes against the methodology stack so coverage gaps and overlaps are visible. Provides a rubric for tuning hunters, sizing the value of adding new ones, and judging whether a finding properly belongs to the skill that surfaced it.
 
 ---
@@ -13,7 +13,7 @@ This is a tuning rubric, not a coverage claim. Every cell in the matrix is annot
 The rubric MUST be updated when:
 
 - A new hunter is added, modified, or removed.
-- An adjacent skill (cso, project-health-review) is added, modified, or removed from the operational stack.
+- An adjacent skill (project-health-review) is added, modified, or removed from the operational stack.
 - Empirical evidence from bug-hunt outputs contradicts a cell's current attribution.
 - A bug class is observed that doesn't fit the existing taxonomy.
 
@@ -57,25 +57,20 @@ The taxonomy is therefore a working framework, not a partition. If empirical cal
 - **bug-hunter-holistic** — read all source files, then reason about what's wrong.
 - **bug-hunter-multipass** — five focused passes (contract, cross-sibling pattern, failure mode, concurrency, error propagation).
 - **bug-hunter-differential** — pairs/sets of functions that should be consistent (round-trip, plan/apply, producer/consumer, etc.). Currently in empirical-validation phase: actively dispatched by bug-hunt-cycle alongside the established three; matrix cells reflect anticipated coverage pending corpus calibration (see §Known gaps target 1).
-- **cso** — gstack security audit skill. Infrastructure-first (secrets, deps, CI/CD, LLM, supply chain) plus OWASP Top 10 + STRIDE on source code. Confidence-gated (see Cadence and reporting below).
 - **project-health-review** — 5 parallel adversarial agents: Code Quality, Architecture, Test Quality, Ops Readiness, API Design.
 
 ### Cadence and reporting
 
-Coverage is operationally different when it depends on a frequent skill versus an infrequent one — and different again when a skill's reporting is confidence-gated versus unfiltered. Both matter for interpreting the matrix.
+Coverage is operationally different when it depends on a frequent skill versus an infrequent one. Every skill in the stack reports all of its findings, so cadence is what separates theoretical from operational coverage here.
 
 | Skill | Typical cadence | Reporting filter |
 |---|---|---|
 | Bug hunters (via bug-hunt-cycle) | Frequent — after phases, before merges, on demand | None — every finding reaches consolidation |
-| cso (daily mode) | Frequent | Confidence-gated at 8/10 |
-| cso (comprehensive mode) | Monthly or pre-release | Confidence-gated at 2/10 |
 | project-health-review | Quarterly or pre-milestone | None — every finding reaches validation |
 
-The cso confidence gate is structurally important. A bug class that cso theoretically covers (High in the matrix) may still escape to production if its findings consistently fall below the confidence threshold — daily mode's 8/10 gate suppresses everything cso isn't highly certain about. When reading the matrix:
+A bug-hunter High cell means the hunter both targets the class and surfaces every finding it has. The hunters' false-positive filtering happens at consolidation, not at the hunter level.
 
-- A High cso cell means "cso's methodology targets this class." It does not mean "cso reports every finding in this class." For daily-mode operation, assume cso surfaces only the high-confidence subset.
-- A bug-hunter High cell means the hunter both targets the class and surfaces every finding it has. The hunters' false-positive filtering happens at consolidation, not at the hunter level.
-- This is why the same High tier can mean operationally different things across skills. Read the cadence-and-reporting table alongside the matrix when judging real-world coverage.
+The same High tier can mean operationally different things across skills, because the hunters run frequently and the health review does not. Read the cadence-and-reporting table alongside the matrix when judging real-world coverage.
 
 ### What's not in this rubric
 
@@ -109,25 +104,25 @@ Categories below are the working taxonomy. Sources: standard bug-research litera
 
 Cells are formatted as: **Tier — note**. Note describes how/why the skill addresses the class, or what specific lens within the skill does.
 
-| Class | Exploratory | Holistic | Multipass | Differential | cso | Health Review |
-|---|---|---|---|---|---|---|
-| 1. Single-function correctness | **High** — depth-first reading of risky functions catches algorithm, branch, and default bugs | **High** — full-source read with contract-vs-implementation lens | **High** — Pass 1 explicitly targets contract violations | **Low** — only catches single-function bugs incidentally if they violate a relationship invariant | **Medium** — OWASP A03 (injection) catches single-function bugs with security impact | **Medium** — Agent 1 (Code Quality) catches complexity hotspots and dead code |
-| 2. Contract drift between functions | **Low** — depth-first might follow into the second side of a relationship but isn't structured for it | **Medium** — read-everything lens can see drift but isn't anchored on relationships | **Medium** — Pass 2 (cross-sibling) catches some drift; doesn't systematically enumerate relationships | **High** — explicitly the differential hunter's lane | **Low** — only if drift produces a security-relevant gap | **Low** — Agent 2 (Architecture) might catch via plan-vs-reality drift |
-| 3. Cross-sibling pattern violation | **Low** — depth-first doesn't naturally compare siblings | **High** — read-everything makes the N-vs-1 pattern visible | **High** — Pass 2 explicitly targets this | — | **Low** — only if the pattern violation has a security cell in the OWASP/STRIDE matrix | **Medium** — Agent 1 (Code Quality) flags inconsistent patterns; Agent 2 (Architecture) flags inconsistent abstractions |
-| 4. State machine / temporal violation | **Medium** — depth-first into multi-step flows catches some | **Medium** — full picture surfaces some temporal invariants | **High** — Pass 3 (failure mode) explicitly targets multi-step flow failure paths | **Medium** — symmetric-actor and plan/apply relationship types catch some state machines | **Medium** — OWASP A04 (insecure design) and STRIDE catch some temporal authz bugs | **Low** — Agent 4 (Ops Readiness) catches some via "what happens when X fails" |
-| 5. Concurrency | **Medium** — depth-first into locks/goroutines catches some | **Medium** — full-source view exposes lock orderings | **High** — Pass 4 explicitly targets races, TOCTOU, lock ordering | **Low** — concurrency listed as a failure shape but not the hunter's primary lens | **Medium** — STRIDE tampering/spoofing catches some; not the focus | **Low** — Agent 4 (Ops Readiness) might catch via resource management |
-| 6. Resource / lifecycle | **Medium** — depth-first into resource-acquiring functions catches local bugs | **Medium** — full-source view exposes ownership patterns | **Medium** — Pass 5 (error propagation) catches lifecycle bugs in error paths; doesn't systematically target cross-module lifecycle | — | **Low** — only if a leak produces an exploitable DoS | **Medium** — Agent 4 (Ops Readiness) explicitly targets resource management, connection pools, goroutine limits |
-| 7. Trust boundary / input handling | **Low** — depth-first might follow untrusted-input threads but no explicit adversarial framing | **Low** — read-everything doesn't naturally adopt adversarial reading | **Low** — no pass explicitly adopts an attacker model | — | **High** — OWASP A01/A03/A05/A07/A08/A10 + STRIDE explicitly cover this | **Medium** — Agent 5 (API Design) catches missing auth and RBAC gaps |
-| 8. Configuration / environment | — | — | — | — | **Medium** — Phases 4 (CI/CD), 5 (infrastructure), 8 (skill supply chain) catch some | **High** — Agent 4 (Ops Readiness) explicitly targets config footguns, deployment concerns, startup dependencies |
-| 9. API / library misuse | **Low** — only if the depth-first thread leads to the misused library and the agent recognizes it | **Low** — depends on agent's library familiarity | **Medium** — Pass 1 (contract violations) catches misuse where contract is documented | — | **Medium** — Phase 3 (dependency supply chain) catches known-vulnerable usage | **Medium** — Agent 1 (Code Quality) catches non-idiomatic library use |
-| 10. Numerical / representational | **Low** — only if depth-first hits a numerical hotspot | **Low** — read-everything doesn't naturally probe value-space edges | **Low** — no pass explicitly targets numerical/representational | **Medium** — round-trip relationship type catches encoding asymmetry; "asymmetric handling of edge cases" failure shape catches default-value drift | **Low** — A02 catches crypto numerical, nothing covers boring numerical | **Low** — Agent 1 might catch via complexity hotspots |
-| 11. Error propagation | **Medium** — depth-first into error paths catches local issues | **High** — full-source view exposes error-handling inconsistency across the codebase | **High** — Pass 5 explicitly targets error propagation | **Low** — only via the relationship types that surface error-handling drift | **Low** — only when error swallowing produces a security gap | **Medium** — Agent 1 flags swallowed errors and inconsistent wrapping |
-| 12. Architecture / design | — | — | — | — | **Low** — STRIDE may surface architectural issues | **High** — Agent 2 (Architecture) explicitly targets this |
-| 13. Test quality | — (explicit out of scope) | — (explicit out of scope) | — (explicit out of scope) | — (explicit out of scope) | — | **High** — Agent 3 (Test Quality) explicitly targets this |
-| 14. Operational readiness | — | — | — | — | **Medium** — Phases 4-5 cover some operational concerns | **High** — Agent 4 (Ops Readiness) explicitly targets this |
-| 15. API design | — | — | — | — | **Low** — A05 (security misconfiguration) catches some API design issues with security impact | **High** — Agent 5 (API Design) explicitly targets this |
+| Class | Exploratory | Holistic | Multipass | Differential | Health Review |
+|---|---|---|---|---|---|
+| 1. Single-function correctness | **High** — depth-first reading of risky functions catches algorithm, branch, and default bugs | **High** — full-source read with contract-vs-implementation lens | **High** — Pass 1 explicitly targets contract violations | **Low** — only catches single-function bugs incidentally if they violate a relationship invariant | **Medium** — Agent 1 (Code Quality) catches complexity hotspots and dead code |
+| 2. Contract drift between functions | **Low** — depth-first might follow into the second side of a relationship but isn't structured for it | **Medium** — read-everything lens can see drift but isn't anchored on relationships | **Medium** — Pass 2 (cross-sibling) catches some drift; doesn't systematically enumerate relationships | **High** — explicitly the differential hunter's lane | **Low** — Agent 2 (Architecture) might catch via plan-vs-reality drift |
+| 3. Cross-sibling pattern violation | **Low** — depth-first doesn't naturally compare siblings | **High** — read-everything makes the N-vs-1 pattern visible | **High** — Pass 2 explicitly targets this | — | **Medium** — Agent 1 (Code Quality) flags inconsistent patterns; Agent 2 (Architecture) flags inconsistent abstractions |
+| 4. State machine / temporal violation | **Medium** — depth-first into multi-step flows catches some | **Medium** — full picture surfaces some temporal invariants | **High** — Pass 3 (failure mode) explicitly targets multi-step flow failure paths | **Medium** — symmetric-actor and plan/apply relationship types catch some state machines | **Low** — Agent 4 (Ops Readiness) catches some via "what happens when X fails" |
+| 5. Concurrency | **Medium** — depth-first into locks/goroutines catches some | **Medium** — full-source view exposes lock orderings | **High** — Pass 4 explicitly targets races, TOCTOU, lock ordering | **Low** — concurrency listed as a failure shape but not the hunter's primary lens | **Low** — Agent 4 (Ops Readiness) might catch via resource management |
+| 6. Resource / lifecycle | **Medium** — depth-first into resource-acquiring functions catches local bugs | **Medium** — full-source view exposes ownership patterns | **Medium** — Pass 5 (error propagation) catches lifecycle bugs in error paths; doesn't systematically target cross-module lifecycle | — | **Medium** — Agent 4 (Ops Readiness) explicitly targets resource management, connection pools, goroutine limits |
+| 7. Trust boundary / input handling | **Low** — depth-first might follow untrusted-input threads but no explicit adversarial framing | **Low** — read-everything doesn't naturally adopt adversarial reading | **Low** — no pass explicitly adopts an attacker model | — | **Medium** — Agent 5 (API Design) catches missing auth and RBAC gaps |
+| 8. Configuration / environment | — | — | — | — | **High** — Agent 4 (Ops Readiness) explicitly targets config footguns, deployment concerns, startup dependencies |
+| 9. API / library misuse | **Low** — only if the depth-first thread leads to the misused library and the agent recognizes it | **Low** — depends on agent's library familiarity | **Medium** — Pass 1 (contract violations) catches misuse where contract is documented | — | **Medium** — Agent 1 (Code Quality) catches non-idiomatic library use |
+| 10. Numerical / representational | **Low** — only if depth-first hits a numerical hotspot | **Low** — read-everything doesn't naturally probe value-space edges | **Low** — no pass explicitly targets numerical/representational | **Medium** — round-trip relationship type catches encoding asymmetry; "asymmetric handling of edge cases" failure shape catches default-value drift | **Low** — Agent 1 might catch via complexity hotspots |
+| 11. Error propagation | **Medium** — depth-first into error paths catches local issues | **High** — full-source view exposes error-handling inconsistency across the codebase | **High** — Pass 5 explicitly targets error propagation | **Low** — only via the relationship types that surface error-handling drift | **Medium** — Agent 1 flags swallowed errors and inconsistent wrapping |
+| 12. Architecture / design | — | — | — | — | **High** — Agent 2 (Architecture) explicitly targets this |
+| 13. Test quality | — (explicit out of scope) | — (explicit out of scope) | — (explicit out of scope) | — (explicit out of scope) | **High** — Agent 3 (Test Quality) explicitly targets this |
+| 14. Operational readiness | — | — | — | — | **High** — Agent 4 (Ops Readiness) explicitly targets this |
+| 15. API design | — | — | — | — | **High** — Agent 5 (API Design) explicitly targets this |
 
-**Cell distribution:** 16 High, 25 Medium, 24 Low, 25 not-in-scope across 90 total cells (15 classes × 6 skills).
+**Cell distribution:** 15 High, 19 Medium, 17 Low, 24 not-in-scope across 75 total cells (15 classes × 5 skills).
 
 ---
 
@@ -137,29 +132,26 @@ A class with multiple **High** cells is well-covered by the stack. Example: clas
 
 A class with one **High** cell is covered by exactly one skill. Example: class 12 (architecture/design) is covered only by the health review. If the health review runs quarterly, architectural drift in between cycles is invisible. That's a coverage frequency gap, not a methodology gap — visible because the matrix records cadence separately.
 
-A class with no **High** cells is a structural gap. Example: class 10 (numerical/representational) currently has no high-confidence coverage. The differential hunter's medium-confidence cell is the strongest claim, and it only catches the subset of numerical bugs that present as round-trip asymmetries. This is a calibration target: either the empirical evidence shows this class is rare enough not to matter, or a future hunter should target it.
-
-A class with one **High** cell *and* several **Low** cells is well-covered nominally but with high confidence concentrated in one place. Example: class 7 (trust boundary). If cso is in the stack and runs frequently, the class is well-covered. If cso is not in the stack, the class is poorly covered (the hunters and health review have only medium-or-low confidence cells).
+A class with no **High** cells is a structural gap. Classes 6, 7, 9 and 10 are in this position; the two weakest are 7 and 10. Class 7 (trust boundary) has no skill that adopts an attacker model: the hunters are Low or out of scope, and the health review reaches only missing auth and RBAC checks. Class 10 (numerical/representational) also has no high-confidence coverage. The differential hunter's medium-confidence cell is the strongest claim, and it only catches the subset of numerical bugs that present as round-trip asymmetries. Class 10 is a calibration target: either the empirical evidence shows this class is rare enough not to matter, or a future hunter should target it.
 
 **Reading the matrix when cadence differs:**
 
-Consider class 14 (operational readiness) — High under health-review, Medium under cso. The health review runs quarterly; cso daily mode runs frequently but only surfaces 8/10-confidence findings. An operational readiness issue surfacing today has these paths to detection:
+Consider class 14 (operational readiness) — High under health-review, not in scope for any bug hunter. The health review runs quarterly. An operational readiness issue surfacing today has these paths to detection:
 
-- cso daily catches it *only if* the finding is high-confidence and security-shaped.
 - Health review catches it at the next quarterly cycle — potentially weeks of latency.
-- Bug hunters don't catch it at all (no High cell in row 14).
+- Bug hunters don't catch it at all (em-dash in every hunter cell of row 14).
 
-Operational coverage of class 14 is therefore "high but quarterly, plus a thin daily safety net for the security-shaped subset." A class with the same matrix cells but daily-cadence coverage everywhere would be operationally very differently covered. The matrix shows the *theoretical* coverage shape; the cadence-and-reporting table is required reading alongside it for *operational* coverage.
+Operational coverage of class 14 is therefore "high but quarterly." A class with the same matrix cells but daily-cadence coverage everywhere would be operationally very differently covered. The matrix shows the *theoretical* coverage shape; the cadence-and-reporting table is required reading alongside it for *operational* coverage.
 
 ---
 
 ## How to use this for tuning
 
-The matrix surfaces three shapes of mismatch between methodology and reality. Each has a different remediation pattern.
+The matrix surfaces two shapes of mismatch between methodology and reality. Each has a different remediation pattern.
 
 ### Pattern A: empty cell (no High coverage for a class)
 
-**What it looks like:** A row with all cells at Medium, Low, or em-dash. Class 10 (numerical/representational) is the standing example.
+**What it looks like:** A row with all cells at Medium, Low, or em-dash. Classes 7 (trust boundary) and 10 (numerical/representational) are the clearest examples.
 
 **What it means:** Either the class is operationally rare in your projects, or it's a real coverage gap.
 
@@ -182,19 +174,6 @@ The matrix surfaces three shapes of mismatch between methodology and reality. Ea
 2. **Add a lightweight pre-screen.** A short prompt added to a frequent-cadence skill (e.g., end-of-phase bug-hunt cycle) that asks "any architectural drift visible in this scope?" gives a Medium-confidence intermediate check between the heavy quarterly reviews. Cheap to add, easy to drop if it produces noise.
 3. **Accept the cadence gap.** If empirically the class produces few problems between cycles, the latency is fine. Confirm with bug-fix-commit timing data.
 
-### Pattern C: confidence mismatch (High but cadence- or filter-limited)
-
-**What it looks like:** A High cell whose operational coverage is constrained by cadence (quarterly) or reporting filter (cso confidence gate). Class 7 (trust boundary) under cso-daily-mode is the example — High but suppressed below 8/10 confidence.
-
-**What it means:** Theoretical coverage is high but operational coverage is partial. The cell is honest about scope; the gap is in execution shape.
-
-**Tuning options:**
-
-1. **Run the comprehensive mode more often.** cso comprehensive (2/10 gate) surfaces more findings, including the speculative ones that daily mode suppresses. For high-stakes classes, monthly comprehensive may be worth the additional review load.
-2. **Lower the filter threshold for high-stakes classes.** cso's confidence gate is configurable. For classes with severe downside (auth bypass, tenant isolation), accept more false-positive noise in exchange for fewer false negatives.
-3. **Add a cross-checking skill at the suppressed-confidence range.** A second pair of eyes on cso's 4-7/10 findings (which daily mode discards) could surface real bugs cso's gate hides. Expensive; only warranted for the highest-stakes classes.
-4. **Accept the trade.** cso's gate exists for a reason — high-noise security reports get ignored. If the filter is producing the right operational outcome, leave it. Confirm with: are real bugs in this class actually escaping to production?
-
 ### When the tuning question is "add a new hunter"
 
 Adding a hunter is the most expensive tuning option. The differential hunter's "Empirical validation" section names the bar it must clear; any new hunter should clear an analogous bar:
@@ -212,7 +191,6 @@ If a candidate hunter doesn't clear these bars, the right move is to extend an e
 When two skills both flag the same code area, the findings are not necessarily duplicates. Each skill operates from a different framing and produces a different type of finding about the same underlying code.
 
 - **Bug hunter finds source bug + health review's Agent 3 flags missing test for it.** Same underlying issue, different findings. The hunter finding goes into the bug-hunt-cycle's confirmed-bugs list; the test-quality finding goes into the health-review-cycle's confirmed-issues list. Fix plans should reference both.
-- **Bug hunter finds source bug + cso flags it as a security issue.** Same underlying issue, different framing. cso's confidence-gated report will include it only if the security impact is high enough; the bug hunter's report will include it regardless of security impact. If cso reports it, fix via the cso remediation path so the security framing carries through to the audit trail. If only the hunter reports it, fix via the bug-hunt remediation plan.
 - **Differential hunter finds round-trip bug + multipass Pass 2 finds the same sibling-pattern violation.** Genuine duplication. Cross-validation in bug-hunt-cycle Phase 3 deduplicates these; the consensus signal ("multiple hunters found this") strengthens the finding.
 
 The "different framing, different findings" claim is theoretical pending empirical validation — see §Calibration project for how to measure it.
@@ -229,11 +207,9 @@ Cells in the matrix that are most worth empirical validation, in priority order:
 
 3. **Class 4 (state machine / temporal violation)** is split across multiple medium-confidence cells. Empirical evidence would clarify whether multipass Pass 3 is doing the work or whether bugs in this class are mostly being missed. Calibration target: same approach as class 10.
 
-4. **Class 7 (trust boundary) — cso unavailability scenarios.** The matrix assumes cso is in the operational stack. Projects without cso have only medium-or-low confidence coverage from the hunters and health review. If a project drops cso, this class becomes a major gap. Calibration target: tag bug-hunt cycles by which adjacent skills are active; check whether trust-boundary bugs escape more often in cso-less project cycles.
+4. **Class 7 (trust boundary)** has no high-confidence coverage anywhere, and its bugs (auth bypass, injection, SSRF) are severe. Unlike class 10, rarity alone is not a reason to accept the gap. Calibration target: scan historical security-relevant fixes and count what fraction the hunters or health review caught versus escaped to PR review or production; use the result to decide between extending a hunter and adding a security-focused skill.
 
-5. **Cross-skill duplication rates.** The "different framing, different findings" claim in §Cross-validation is theoretical. Empirical question: when bug hunters and cso both flag the same area, do they actually produce different actionable findings, or do they produce the same finding from two angles? Calibration target: take historical cycles where both ran and quantify overlap.
-
-6. **Confidence-gate impact on cso's operational coverage.** The matrix shows cso's *theoretical* coverage of high-stakes classes. Daily mode's 8/10 gate suppresses speculative findings. Calibration target: take cso comprehensive-mode outputs (which include 2-7/10 findings) and check whether any of the suppressed findings correspond to real bugs that later escaped to production. Quantifies the cost of the filter.
+5. **Cross-skill duplication rates.** The "different framing, different findings" claim in §Cross-validation is theoretical. Empirical question: when bug hunters and the health review both flag the same area, do they actually produce different actionable findings, or do they produce the same finding from two angles? Calibration target: take historical cycles where both ran and quantify overlap.
 
 ---
 
@@ -241,7 +217,7 @@ Cells in the matrix that are most worth empirical validation, in priority order:
 
 To upgrade the matrix from v0.x (hypothesis-grade) to v1 (empirically calibrated):
 
-1. **Corpus assembly.** Collect all bug-hunt consolidated reports, cso reports, and health-review validated reports across all projects where the methodology has been used. Also collect post-cycle bug-fix commits and PR-review-caught issues from the same time windows.
+1. **Corpus assembly.** Collect all bug-hunt consolidated reports and health-review validated reports across all projects where the methodology has been used. Also collect post-cycle bug-fix commits and PR-review-caught issues from the same time windows.
 
 2. **Classify findings against the taxonomy.** Tag each finding with its primary class. Cross-validate classification across a small sample to check inter-rater consistency. Note where findings cross multiple cells — that's evidence for refining the taxonomy.
 
@@ -261,6 +237,7 @@ This is a significant data-analysis project on its own — comparable in scope t
 |---|---|---|
 | 2026-05-13 | Initial draft (v0.1, hypothesis-grade). Taxonomy, matrix, calibration plan, tuning playbook, cadence-and-reporting context. | First codification of cross-skill coverage. Most cells are conjecture pending empirical validation. |
 | 2026-05-13 | bug-hunter-differential added to bug-hunt-cycle's active dispatch (Phase 2 launches four hunters in parallel rather than three). Differential column annotation in §What's in the operational stack updated from "Currently draft" to "in empirical-validation phase." Matrix cells unchanged — they were authored anticipating this transition. | Living document contract requires a rubric entry when a hunter is added to the operational stack. |
+| 2026-12-28 | Removed the `cso` security-audit column and the confidence-gate guidance that applied only to it (v0.2). | `cso` is not in this project's stack. Trust boundary (class 7) therefore has no High cell and is listed as a structural gap. |
 
 ---
 

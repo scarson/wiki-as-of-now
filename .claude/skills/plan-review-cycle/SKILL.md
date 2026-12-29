@@ -87,7 +87,7 @@ The runner MUST re-read the dimensions and run round 1 again.
 
 ### After completion
 
-The runner SHOULD log observations about plan quality and recurring patterns to a private journal (or whatever pattern-store the project uses — an MCP journal, a `gstack-learn`-style command, a dated `docs/learnings/` file, etc.). Capture:
+The runner SHOULD log observations about plan quality and recurring patterns to a private journal (or whatever pattern-store the project uses — an MCP journal, a dated `docs/learnings/` file, etc.). Capture:
 
 - **Type:** pattern
 - **Key:** `plan-review-[slug]`
