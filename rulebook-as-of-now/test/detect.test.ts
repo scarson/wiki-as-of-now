@@ -199,6 +199,9 @@ describe("rules confined to closed time", () => {
 		["For plan years beginning before January 1, 2017, the SHOP must ensure that an issuer notifies the employee.", "window"],
 		["In the case of transfers for which the valuation date is after April 30, 1999, and before May 1, 2009, the present value is determined under paragraph (f)(3).", "window"],
 		["(iii) The limitation is not applied for services furnished from December 8, 2003 through December 31, 2005.", "window"],
+		["On or after April 14, 2023 and prior to September 11, 2023, any representations made about a television must be based on this appendix.", "window"],
+		["Each Bank shall make the agreement available to the public until at least April 1, 2002.", "window"],
+		["The FY 2026 annual fee for each operating power reactor that must be collected this year is $5,554,000.", "period"],
 		// a passage that limits itself
 		["This section applies to refunds payable on or before January 1, 1999.", "self-expiry"],
 		["Paragraphs (g)(1) through (4) of this section apply on and after May 1, 2009, and before June 1, 2023.", "self-expiry"],
@@ -212,6 +215,8 @@ describe("rules confined to closed time", () => {
 		// deadlines written first or in the middle
 		["The initial application must be received by NMFS or postmarked no later than February 29, 2020.", "deadline"],
 		["The completed application must be either postmarked or hand-delivered to NMFS no later than December 26, 2017.", "deadline"],
+		["The annual report for the year ending December 2004 must be filed on April 25, 2005.", "deadline"],
+		["A Bank shall terminate the membership of any captive described in this section no later than February 19, 2021, as provided under § 1263.27.", "deadline"],
 		["Each agency must provide initial notice within 60 calendar days after September 18, 2006.", "deadline"],
 		["This plan may be submitted at any time after January 1, 2005, but no later than December 31, 2006.", "deadline"],
 		["An operator may elect to be subject to the rules by notifying the authorized officer in writing prior to August 30, 1983.", "deadline"],

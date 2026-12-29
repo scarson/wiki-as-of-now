@@ -70,12 +70,12 @@ const PERIOD_HEADING = /\b(?:(?:taxable|tax|fiscal|cost reporting|calendar|repor
 const PAST_RULE = /^,\s+(?:the|an?|each|all) (?:[\w()-]+ ){0,5}(?:rates?|rules?|requirements?|limits?|limitations?|amounts?|fees?|thresholds?|standards?|procedures?|percentages?)\b[^.;]{0,80}?\b(?:was|were)\b/i;
 
 const WINDOW_OPEN = /^(?:until|through|prior to|before|up to|up until)\s+(?:midnight (?:on|of) |the close of business on |the end of )?$/i;
-const WINDOW_CLOSE = /\b(?:until|through)\s+(?:midnight (?:on|of) |the close of business on |the end of )?$/i;
+const WINDOW_CLOSE = /\b(?:until|through)\s+(?:at least |midnight (?:on|of) |the close of business on |the end of )?$/i;
 const RANGE_OPEN = /^(?:from|between|beginning|starting|effective|for the period|during the period|for the period from|during the period from)\s+(?:on\s+|of\s+|from\s+|beginning\s+(?:on\s+)?)?$/i;
 
 const ONE_TIME_ACT =
 	"(?:submit|submitted|file|filed|report|reported|request|requested|register|registered|notify|notified|elect|elected|publish|published|" +
-	"certify|certified|postmarked|received|adopt|adopted|contact|enroll|enrolled|petition|return|returned|apply for|make (?:an?|the|its|their) (?:\\w+ ){0,2}(?:elections?|notifications?|requests?|submissions?)|send|sent|mail|mailed|transmit|transmitted|complete|completed|(?:provide|deliver)(?:d|ed)?(?![^;]{0,80}\\b(?:services?|coverage|access|support|care)\\b))";
+	"certify|certified|postmarked|received|adopt|adopted|contact|terminate|enroll|enrolled|petition|return|returned|apply for|make (?:an?|the|its|their) (?:\\w+ ){0,2}(?:elections?|notifications?|requests?|submissions?)|send|sent|mail|mailed|transmit|transmitted|complete|completed|(?:provide|deliver)(?:d|ed)?(?![^;]{0,80}\\b(?:services?|coverage|access|support|care)\\b))";
 const BY = "(?:by|no later than|not later than|on or before|before|prior to)\\s+(?:the close of business on |midnight on |close of business on )?";
 const DEADLINE = new RegExp(`\\b(?:must|shall|will|is required to|are required to|should|are due|is due)\\b[^;]{0,200}?\\b${ONE_TIME_ACT}\\b[^;]{0,200}?\\b${BY}$|\\b(?:is|are) due(?: to [^;]{0,60}?)? (?:on|${BY.replace("\\s+", "\\s+")})\\s*$`, "i");
 
@@ -143,7 +143,7 @@ const SELF_APPLIES = new RegExp(`^(?:The (?:provisions|rules|terms) of )?(?:This
 const SELF_LAPSES = /\b(?:this|these)\s+(?:\w+\s+)?(?:section|paragraph|subpart|part|provisions?)\b[^.;]{0,60}\b(?:will|shall) no longer (?:be in effect|apply|be effective)(?: as of| after| on(?: or after)?| beginning)?\s+$/i;
 
 /** One act that, once done, is done. Longer than the list for dates after the verb, because the verb stands right beside the duty. */
-const SINGLE_ACT = "(?:submit|file|report|publish|notify|register|elect|evaluate|amend|correct|certify|adopt|revoke|contact|apply for|request|send|mail|issue|enroll|propose|(?:provide|deliver|give) [^;]{0,60}?\\b(?:notice|notification|documentation|report|plan|statement|list|copy|copies|certification))";
+const SINGLE_ACT = "(?:submit|file|report|publish|notify|register|elect|evaluate|amend|correct|certify|adopt|revoke|contact|terminate|review|prepare|complete|designate|determine|conduct|apply for|request|send|mail|issue|enroll|propose|(?:provide|deliver|give) [^;]{0,60}?\\b(?:notice|notification|documentation|report|plan|statement|list|copy|copies|certification))";
 /** "By D, Ohio shall amend …", "Within 60 days of D, each agency shall publish …" */
 const DEADLINE_FIRST = /^(?:by|no later than|not later than|on or before|within \d+ (?:calendar |business |working )?days (?:of|after))\s+$/i;
 const THEN_ACT = new RegExp(`^,?\\s+(?!(?:and|or)\\b)[^;]{0,170}?\\b(?:must|shall|will|should)\\s+(?:\\w+ly\\s+)?${SINGLE_ACT}\\b`, "i");
@@ -191,7 +191,7 @@ function endsPaidPeriod(body: string, d: DateMention, all: DateMention[]): boole
 
 /** "For the period from D1", "a bank may, from D1": the span limits the rule itself; otherwise the thing dated must be one that passes. */
 function spanConfines(before: string): boolean {
-	return /^(?:[A-Z][\w ]{0,20}, )?(?:For|During|In) (?:the|each) period (?:from |of |beginning (?:on )?)?$/.test(before) || /\b(?:must|shall|may|will),\s+(?:from|between)\s+$/i.test(before) || inPassingTime(before.slice(-170));
+	return new RegExp(`^${LEAD_IN}(?:on or after|after|from|between|beginning on)\\s+$`, "i").test(before) || /^(?:[A-Z][\w ]{0,20}, )?(?:For|During|In) (?:the|each) period (?:from |of |beginning (?:on )?)?$/.test(before) || /\b(?:must|shall|may|will),\s+(?:from|between)\s+$/i.test(before) || inPassingTime(before.slice(-170));
 }
 
 /** Both ends of the span are written, and what falls in it cannot arise again. */
@@ -222,6 +222,8 @@ function classifyConfined(body: string, d: DateMention, all: DateMention[], befo
 	if (YEARS_BEFORE.test(before) && !LASTING.test(before) && /^,?\s+(?:must|shall|may|will|is|are)\b/.test(after)) return "window";
 	if (/year$/.test(d.kind) && !all.some((o) => o.kind === "day") && OPENS_YEAR.test(before) && /^,/.test(after) && (rulesAfter(after) || /^,[^;.]{0,60}\bremains\b/.test(after))) return "period";
 	if ((d.kind === "calendar-year" || d.kind === "fiscal-year") && /^[^;]{0,120}\bfor (?:the )?$/i.test(before) && /^\s+(?:is|are|shall be|will be)\b/.test(after)) return "period";
+	if (d.kind === "fiscal-year" && /^The\s+$/.test(before) && /^[^;]{0,160}\b(?:is|are|shall be|will be)\s+(?:\$|\d)/.test(after)) return "period";
+	if (d.kind === "day" && /\b(?:must|shall) be (?:filed|submitted|received|postmarked)\b[^;]{0,60}\bon\s+$/i.test(before) && closes(after)) return "deadline";
 	if (new RegExp(`^${LEAD_IN}(?:until|through)\\s+$`, "i").test(before) && rulesAfter(after)) return "window";
 	if (EXCEPTION.test(before)) return null;
 	if (/\b(?:no|not) later than\s+$/i.test(before) && ((DEADLINE.test(before) && !KEEPS_PROVIDING.test(before)) || /\bmay be (?:submitted|filed|made)\b[^;]{0,90}$/i.test(before))) return "deadline";

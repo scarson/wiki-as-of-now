@@ -1,5 +1,5 @@
 // ABOUTME: Draws random builder-agency passages that name only past dates beside a duty but were not listed, to look for misses.
-// ABOUTME: Usage: scripts/run.sh misses <date> <as-of> <n> <seed> <batch-size> <out-dir>. Held-out agencies are never drawn.
+// ABOUTME: Usage: scripts/run.sh misses <date> <as-of> <n> <seed> <batch-size> <out-dir> [titles to skip]. Held-out agencies are never drawn.
 import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { agencyLookup } from "../src/agencies.ts";
@@ -7,8 +7,9 @@ import { findDates } from "../src/dates.ts";
 import { isHeldOut } from "../src/holdout.ts";
 import type { ParsedTitle } from "../src/parse.ts";
 
-const [date, asOf, n, seed, size, outDir] = process.argv.slice(2);
+const [date, asOf, n, seed, size, outDir, skipTitles] = process.argv.slice(2);
 if (!outDir) throw new Error("usage: misses <date> <as-of> <n> <seed> <batch-size> <out-dir>");
+const without = skipTitles?.split(",").map(Number);
 const lookup = agencyLookup(JSON.parse(readFileSync("data/agencies.json", "utf8")));
 const { round } = JSON.parse(readFileSync("data/split.json", "utf8"));
 const listed = new Set(readFileSync(`data/work/${date}/findings.jsonl`, "utf8").trim().split("\n").map((l) => JSON.parse(l)).filter((f) => f.kind !== "reference").map((f) => `${f.title}|${f.section}|${f.passage}`));
@@ -20,7 +21,7 @@ for (const file of readdirSync(`data/work/${date}`).filter((f) => /^title-\d+\.j
 	for (const s of t.sections) {
 		if (isHeldOut(lookup(s.title, s.chapter).parent, round)) continue;
 		for (const p of s.passages) {
-			if (p.example || p.text.length > 1500 || !/\b(?:19|20)\d\d\b/.test(p.text) || !DUTY.test(p.text) || listed.has(`${s.title}|${s.section}|${p.index}`)) continue;
+			if (without?.includes(s.title) || p.example || p.text.length > 1500 || !/\b(?:19|20)\d\d\b/.test(p.text) || !DUTY.test(p.text) || listed.has(`${s.title}|${s.section}|${p.index}`)) continue;
 			const dates = findDates(p.text);
 			if (dates.length === 0 || dates.some((d) => d.end >= asOf) || !dates.some((d) => CUE.test(p.text.slice(Math.max(0, d.startOffset - 40), d.startOffset)))) continue;
 			const cite = `${s.title} CFR ${s.section}${p.label}`;
