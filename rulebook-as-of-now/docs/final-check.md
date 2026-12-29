@@ -158,3 +158,13 @@ Run once, 2026-12-29, on the frozen code. Evidence: `data/final-check-4/`.
 | 4 | 2010 to 2013, all agencies | 9 of 44 (20%) | 3 |
 
 **Conclusion.** Precision is met. The catch rate is not, and more hand-written sentence shapes will not get it there: each batch fits the passages it was written from and hardly any others. No unread stretch of years is left, so a further claim of progress would need either new removals as agencies make them, or a different approach that Sam chooses.
+
+# The reader trial
+
+Written 2026-12-29, before any reader saw a passage. Sam agreed to a trial of AI readers for passages the fixed rules skip, to be shown under their own label. The rules themselves stay model-free.
+
+- **What readers see.** Unlisted paragraphs in which every date has passed and a time word stands before one of them (`src/unlisted.ts`). There are 37,155 in the current Code. The estimate given to Sam, about 120 agents for a full read, was based on a narrower pool of 18,112.
+- **Steps.** One reader marks sentences that have expired (`docs/misses-review.md`). A second, separate reader checks each mark (`docs/reviewer-instructions.md`). An entry counts only if both agree. Then two more reviewers judge every mark, accepted or not, without being told which is which.
+- **Accuracy.** 1,000 paragraphs drawn at random from the current Code. **Pass mark: both final reviewers agree on at least 95% of accepted entries.** Because all of these are the same kind of model, the builder also reads a random 40 accepted entries.
+- **Catch rate.** The 111 visible removals from checks three and four, hidden among 437 ordinary paragraphs from the same old copies. The rules as they stand list 29 (26%), after learning from check three's misses; frozen, they listed 25. **Pass mark: rules and accepted entries together have at least 40 (36%).** Of the 82 the rules miss, 37 have a paragraph in the reading pool, so the most this could reach is 66 (59%).
+- A full read goes ahead only if both marks are met, and only after Sam has seen the real size of it.
