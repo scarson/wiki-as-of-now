@@ -196,6 +196,8 @@ describe("forms agencies later removed as obsolete", () => {
 		["(1) Taxable years beginning before January 1, 1997. An S corporation adjusts basis as follows.", "window"],
 		["(2) Cost reporting periods beginning before October 1, 1997. The amount is the lesser of the two limits.", "window"],
 		["(a) Prior to January 1, 1988, the special (occupational) tax rates were as follows:", "window"],
+		["(a) Explosives transaction record for distribution of explosive materials prior to May 24, 2003. A licensee shall record each transaction.", "window"],
+		["A taxpayer engaged in a business on January 1, 1988, shall pay an increased special tax for the period January 1, 1988, through June 30, 1988.", "window"],
 		["In such cases, the individual may continue to receive those payments by check through February 28, 2013;", "window"],
 		["A pharmacy in operation when the law becomes effective must make the notifications required in this section on or before May 13, 2009.", "deadline"],
 	])("%s", (text, kind) => {
@@ -210,6 +212,7 @@ describe("forms agencies later removed as obsolete", () => {
 	test.each([
 		"(a) Vessels built before January 1, 1975. Each vessel must carry a fire pump.",
 		"(a) Mines opened before 1980. The operator must keep a map.",
+		"(a) Licenses issued prior to May 24, 2003. Any person who intends to engage in business shall file an application.",
 		"This section does not apply to a loan made after December 31, 1999.",
 		"This paragraph does not apply after the applicant files, or after December 31, 1999, to small firms.",
 		"Prior to January 1, 1988, the partnership was publicly traded.",

@@ -64,7 +64,7 @@ const TAKES_OVER = new RegExp(`(?:[,;]|\\band)\\s+(?:on and after|on or after|be
 /** A run-in heading that confines its paragraph to a closed period: "Accident years 1988 through 1991." */
 const NOT_A_HEADING = /^(?:§|(?:However|See|Section|For purposes|Applicability|Effective)\b)|\bsee\b|\b(?:evidence|proof|persons?|means|that|who|which|consistent|last|latest|base|declaration|participation|taxes)\b|\b(?:carryovers?|limitation|losses?|property|amounts?) from\b/i;
 const LEADS_ELSEWHERE = /\bdo(?:es)? not include\b|\bbase period\b|\b[Ss]ee\b|\bsubsequent\b|\brevised as of\b|\bas (?:it appeared|contained) in\b/;
-const PERIOD_HEADING = /\b(?:(?:taxable|tax|fiscal|cost reporting|calendar|reporting|crop|award|rate) (?:years?|periods?)|discharges|services|reports|returns|elections (?:made|filed)|expenditures)\b(?:(?!\b(?:from|sales?|property|held|established|acquired|transferred|grants|deaths?|loans?|declaration|executed|taxes)\b)[^.;,]){0,100}?\b(?:before|prior to|through|until)\s+$/i;
+const PERIOD_HEADING = /\b(?:(?:taxable|tax|fiscal|cost reporting|calendar|reporting|crop|award|rate) (?:years?|periods?)|distributions?|discharges|services|reports|returns|elections (?:made|filed)|expenditures)\b(?:(?!\b(?:from|sales?|property|held|established|acquired|transferred|grants|deaths?|loans?|declaration|executed|taxes)\b)[^.;,]){0,100}?\b(?:before|prior to|through|until)\s+$/i;
 
 /** States a past amount or rule: "Prior to 1988, the special tax rates were as follows". */
 const PAST_RULE = /^,\s+(?:the|an?|each|all) (?:[\w()-]+ ){0,5}(?:rates?|rules?|requirements?|limits?|limitations?|amounts?|fees?|thresholds?|standards?|procedures?|percentages?)\b[^.;]{0,80}?\b(?:was|were)\b/i;
@@ -104,6 +104,9 @@ const DATA_SPAN = /\b(?:histor(?:y|ies)|data|catch|landings?|interest|base perio
 const SPAN_START = new RegExp(`(?:\\b(?:from|between|for)\\s+)?(?:${MONTH}\\s+)?(?:\\d{1,2},?\\s+)?(?:\\b\\d{4}|\\b${MONTH}(?:\\s+\\d{1,2})?),?\\s+$`);
 const IN_FORCE = /\b(?:effective|appl(?:y|ies)|applicable|in effect|in force|enforced|(?:is|are|be|remains?) (?:\w+ )?(?:valid|available|closed|open|prohibited))\b[^;]{0,60}$/i;
 
+/** "shall pay an increased tax for the period January 1, 1988, through June 30, 1988" */
+const PAYS_FOR = /\b(?:shall|must) pay\b[^.;]{0,80}\bfor the period\s+$/i;
+
 /** A main rule goes on and only an exception or a starting point carries the date. */
 const EXCEPTION = /\b(?:except(?: that| for)|provided,? (?:however,? )?that|beginning with|commencing (?:with|on)|starting with)\b[^;]*$/i;
 
@@ -141,6 +144,10 @@ function closesRange(body: string, d: DateMention, all: DateMention[]): boolean 
 	return all.some((o) => o.endOffset <= d.startOffset && (RANGE_OPEN.test(body.slice(0, o.startOffset)) || PERIOD_OPEN.test(body.slice(0, o.startOffset))) && /^,?\s*(?:and\s+)?(?:through|to|until|and|prior to|before)(?:\s+ending(?: on)?)?\s+$/i.test(body.slice(o.endOffset, d.startOffset)));
 }
 
+function endsPaidPeriod(body: string, d: DateMention, all: DateMention[]): boolean {
+	return all.some((o) => o.endOffset <= d.startOffset && PAYS_FOR.test(body.slice(0, o.startOffset)) && /^,?\s*(?:through|to|until)\s+$/i.test(body.slice(o.endOffset, d.startOffset)));
+}
+
 function closesWindow(before: string, after: string): boolean {
 	if (!WINDOW_CLOSE.test(before) || !/^\s*(?:[.,;:)]|$)/.test(after)) return false;
 	if (!/\b(?:may|must|shall|will|need not|can)\b[^;]*$/.test(before)) return false;
@@ -159,6 +166,7 @@ function classify(body: string, d: DateMention, all: DateMention[], enclosing: s
 	const closes = /^\s*(?:[.;]|$)/.test(after);
 	if (closes && !EXCEPTION.test(before) && (SELF_STOPS.test(before) || PROVISION_EXPIRES.test(before))) return "self-expiry";
 	if (inParentheses(body, d) || /^[^;]{0,200}?\b(?:after|beginning|since)\s+(?:that date|such date)\b/i.test(after) || new RegExp(`\\b(?:after|beginning(?: on)?|on and after)\\s+${escape(d.text)}`, "i").test(after)) return null;
+	if (closes && endsPaidPeriod(body, d, all)) return "window";
 	if (NOT_UNTIL.test(before) || PAST_EVENT.test(before)) return null;
 	if (SELF_ENDS.test(before)) return "self-expiry";
 	if (EXCEPTION.test(before)) return null;

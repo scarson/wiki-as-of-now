@@ -10,6 +10,8 @@ const find = endedMatcher([
 	row("agency", "Office of Thrift Supervision", "2011-10-19", ["OTS"]),
 	row("program", "semiautomatic assault weapon", "2004-09-13", ["semiautomatic assault weapons"]),
 	row("program", "AFDC", "1997-07-01"),
+	row("program", "Job Training Partnership Act", "2000-07-01", ["JTPA"]),
+	row("program", "North American Free Trade Agreement", "2020-07-01", ["NAFTA"]),
 ]);
 const names = (t: string, asOf = "2026-12-28") => find(t, asOf).map((f) => f.name);
 
@@ -21,6 +23,7 @@ describe("an ended agency or program that a passage still relies on", () => {
 		["(b) A savings association must notify the Director of the Office of Thrift Supervision before closing.", "Office of Thrift Supervision"],
 		["(a) Prohibition. No person shall manufacture, transfer, or possess a semiautomatic assault weapon.", "semiautomatic assault weapon"],
 		["The State must provide Medicaid to individuals who would be eligible to receive AFDC.", "AFDC"],
+		["Income received under the Job Training Partnership Act, including wages, shall be exempt from levy.", "Job Training Partnership Act"],
 	])("%s", (text, name) => expect(names(text)).toEqual([name]));
 
 	test("carries the day it ended, the sentence and the proof", () => {
@@ -39,6 +42,13 @@ describe("mentions that do not rely on it", () => {
 		"The payment may not exceed the AFDC payment standard in effect as of July 16, 1996.",
 		"The Interstate Commerce Commission was abolished and its functions must be read as those of the Board.",
 		"The program shall follow the BICC manual.",
+		"Grantees shall arrange for local linkages with educational systems, JTPA and other employment and training programs.",
+		"Programs will be coordinated with programs under the Wagner-Peyser Act, the Job Training Partnership Act, and other employment and training programs.",
+		"Pursuant to section 508 of the Rehabilitation Act, as amended by the Job Training Partnership Act, all supplies must comply with the standards.",
+		"The offeror shall list foreign end products as defined in the clause entitled “Buy American Act—North American Free Trade Agreement—Israeli Trade Act.”",
+		"This appendix may be cited as the NAFTA Rules of Origin Regulations.",
+		"For purposes of this part, the payment will be described as the “AFDC payment.”",
+		"Point of entry may include reception through a center established pursuant to the Job Training Partnership Act, or through any other method.",
 		"A good of an AFDC or TANF country may be marked by means of a tag.",
 		"A family that receives TANF or AFDC must report income.",
 		"The authority may be exercised by the Deputy Attorney General or by the Director, Office of Thrift Supervision, but may not be further delegated.",

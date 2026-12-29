@@ -21,6 +21,12 @@ export interface EndedFinding { name: string; date: string; trigger: string; sen
 /** The sentence speaks of the past, of a successor, or of rules frozen at an earlier day. */
 const LOOKS_BACK =
 	/\b(?:former(?:ly)?|predecessors?|successors?|abolish\w*|transferred|redesignated|renamed|now (?:the|known)|previous(?:ly)?|was|were|had|in effect|in existence|prior to|(?:issued|published|promulgated|adopted|granted|approved|prescribed) by|issued pursuant|derived from|without regard to|shall not be|repealed|expired|terminated|no longer)\b/i;
+/** Gives the text or the program its title and asks nothing of anyone. */
+const NAMES_ONLY = /\b(?:may be cited as|(?:is|be) (?:described|known|referred to) as)\b/i;
+/** The name dates another law: "the Rehabilitation Act, as amended by the …". */
+const AMENDS_ANOTHER = /\bas amended by (?:the )?$/i;
+/** The list goes on to other bodies or programs, so the sentence works without this one. */
+const AMONG_OTHERS = /^,?\s+(?:and|or)\s+(?:\w+ )?(?:any )?other\b/i;
 const MODAL = /\b(?:must|shall|may|will|should|is authorized|are authorized|is required|are required)\b/;
 const OFFICER = "(?:(?:[A-Z][\\w.]+|of|the|and|for),?\\s+){0,7}";
 
@@ -41,10 +47,12 @@ export function endedMatcher(table: Ended[]): (text: string, asOf: string) => En
 		const present = rows.filter((r) => r.row.ended < asOf && r.name.test(text));
 		if (present.length === 0) return out;
 		for (const s of splitSentences(text)) {
-			if (LOOKS_BACK.test(s.text)) continue;
+			if (LOOKS_BACK.test(s.text) || NAMES_ONLY.test(s.text)) continue;
 			for (const { row, name, acts, receives } of present) {
 				const hit = name.exec(s.text);
 				if (!hit || out.some((o) => o.name === row.name)) continue;
+				const before = s.text.slice(0, hit.index);
+				if (before.lastIndexOf("“") > before.lastIndexOf("”") || AMENDS_ANOTHER.test(before) || AMONG_OTHERS.test(s.text.slice(hit.index + hit[0].length))) continue;
 				// One of several named bodies: the sentence still works through the others.
 				if (/\b(?:or|and)\s+(?:(?:by|from|to|with)\s+)?(?:the\s+)?(?:[A-Z][a-z]+,?\s+(?:of\s+)?(?:the\s+)?){0,2}$/.test(s.text.slice(0, hit.index)) || /^,\s+(?:or|and)\s+(?:the\s+)?[A-Z]/.test(s.text.slice(hit.index + hit[0].length)) || (row.type === "program" && /^\s+(?:or|and)\s+(?:the\s+)?[A-Z]/.test(s.text.slice(hit.index + hit[0].length)))) continue;
 				if (row.type === "agency" ? !acts.test(s.text) && !receives.test(s.text) : !MODAL.test(s.text)) continue;

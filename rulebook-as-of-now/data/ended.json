@@ -478,17 +478,6 @@
 	},
 	{
 		"type": "program",
-		"name": "LIFE Legalization",
-		"aliases": [],
-		"ended": "2003-06-04",
-		"what": "The application period for LIFE Act Legalization ended on June 4, 2003.",
-		"proofTitle": "INS final rule on LIFE Act Legalization (FR Doc. 02-13918)",
-		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2002-06-04/html/02-13918.htm",
-		"quote": "the application period commenced with the publication of the interim rule, June 1, 2001, and will end on June 4, 2003.",
-		"stillAlive": "Status already granted and any remaining appeals continue."
-	},
-	{
-		"type": "program",
 		"name": "Aviation Security Infrastructure Fee",
 		"aliases": [
 			"ASIF"
