@@ -3,7 +3,7 @@
 import type { SqlExecutor } from "../db/client";
 import { computeClaimKey, packExists } from "../db/research-packs";
 import { utcDayKey } from "../quota/reconcile";
-import type { ResearchMessage } from "./research-jobs";
+import { researchMessageBytes, type ResearchMessage } from "./research-jobs";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -119,7 +119,7 @@ export async function selectResearchSeeds(
       if (seen.has(claimKey)) continue;
       seen.add(claimKey);
 
-      byFailures[count].push({
+      const message: ResearchMessage = {
         claimKey,
         pageId: row.page_id,
         sourceRevisionId: row.source_revision_id,
@@ -132,7 +132,9 @@ export async function selectResearchSeeds(
           // Absent (never a JSON null) when the row predates surrounding-text capture.
           ...(row.surrounding_text !== null ? { surroundingText: row.surrounding_text } : {}),
         },
-      });
+      };
+      if (researchMessageBytes(message) === null) continue;
+      byFailures[count].push(message);
       if (byFailures[0].length >= limit) return byFailures[0];
     }
     if (rows.length < pageSize) break;

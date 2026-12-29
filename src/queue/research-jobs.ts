@@ -411,6 +411,18 @@ export const KILL_SWITCH_HOLD_SECONDS = 15 * 60;
 /** 64-char lowercase hex pattern — matches real computeClaimKey output. */
 const HEX64_PATTERN = /^[0-9a-f]{64}$/;
 
+/** Encoded bytes for batch accounting, or null if the message cannot occupy a queue slot. */
+export function researchMessageBytes(msg: ResearchMessage): number | null {
+  const size = new TextEncoder().encode(JSON.stringify(msg)).byteLength;
+  if (size <= MAX_MESSAGE_BYTES) return size;
+
+  // Codes-only warn (G13): sanitize claimKey to 64-hex-or-"unknown"; never log message body/claimText.
+  const rawKey = msg.claimKey;
+  const safeKey = typeof rawKey === "string" && HEX64_PATTERN.test(rawKey) ? rawKey : "unknown";
+  console.warn("research.batch.message_skipped", { claimKey: safeKey, reason: "oversized_message_skipped" });
+  return null;
+}
+
 /**
  * Batch producer for seed fan-out — sends pre-built ResearchMessages to a Cloudflare Queue
  * via sendBatch, chunked to <=100 messages AND MAX_BATCH_BYTES per chunk.
@@ -431,15 +443,8 @@ export async function enqueueResearchBatch(
   let currentBytes = 0;
 
   for (const msg of msgs) {
-    const size = new TextEncoder().encode(JSON.stringify(msg)).byteLength;
-
-    if (size > MAX_MESSAGE_BYTES) {
-      // Codes-only warn (G13): sanitize claimKey to 64-hex-or-"unknown"; never log message body/claimText.
-      const rawKey = msg.claimKey;
-      const safeKey = typeof rawKey === "string" && HEX64_PATTERN.test(rawKey) ? rawKey : "unknown";
-      console.warn("research.batch.message_skipped", { claimKey: safeKey, reason: "oversized_message_skipped" });
-      continue;
-    }
+    const size = researchMessageBytes(msg);
+    if (size === null) continue;
 
     // Start a new chunk BEFORE adding when the current would exceed either limit.
     if (

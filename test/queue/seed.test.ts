@@ -1,12 +1,13 @@
 // ABOUTME: Tests for selectResearchSeeds — live-revision easy-win candidate seeder.
 // ABOUTME: Covers happy path, superseded revision exclusion, PK dedup, NFC/NFD collapse, limit, and fully-packed pages.
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { MAX_FAILED_RUNS_PER_CLAIM, selectResearchSeeds } from "../../src/queue/seed";
 import { computeClaimKey, insertPackIfAbsent, type ResearchPack } from "../../src/db/research-packs";
 import { upsertArticle } from "../../src/db/articles";
 import { recordResearchFailure } from "../../src/db/research-failures";
 import { upsertVerdict } from "../../src/db/eligibility-verdicts";
 import { freshTestExecutor } from "../helpers/db";
+import { allowConsole } from "../setup/pristine";
 import { GATE_VERSION } from "../../src/safelane/eligibility";
 import type { SqlExecutor } from "../../src/db/client";
 const NOW = "2026-06-08T12:00:00.000Z";
@@ -261,6 +262,26 @@ describe("selectResearchSeeds — NFC/NFD byte-variants collapse via in-memory c
 // ---------------------------------------------------------------------------
 
 describe("selectResearchSeeds — respects limit and is deterministic", () => {
+  it("fills the last slot even when a whole window exceeds the queue byte limit", async () => {
+    allowConsole();
+    const exec = freshTestExecutor();
+    await seedArticle(exec, 1, 100);
+    await seedEasyWinVerdict(exec, 1, 100);
+    const warnings = [];
+    for (let i = 0; i < 4; i++) {
+      const text = i + "\u754c".repeat(45_000);
+      await insertCandidate(exec, 1, "History", text, 2020, 100);
+      const claimKey = await computeClaimKey(1, "History", text, 2020);
+      warnings.push(["research.batch.message_skipped", { claimKey, reason: "oversized_message_skipped" }]);
+    }
+    await insertCandidate(exec, 1, "History", "The fleet will deploy.", 2020, 100);
+
+    const messages = await selectResearchSeeds(exec, { gateVersion: GATE_VERSION, limit: 1, now: NOW });
+
+    expect(messages.map((msg) => msg.input.claimText)).toEqual(["The fleet will deploy."]);
+    expect(vi.mocked(console.warn).mock.calls).toEqual(warnings);
+  });
+
   it("returns at most limit messages when more distinct easy-win claims exist", async () => {
     const exec = freshTestExecutor();
     const REV_ID = 100;
