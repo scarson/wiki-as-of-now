@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Expired facts on Wikipedia</title>
+<meta name="claude:search" content="A searchable, ranked list of sentences on English Wikipedia whose stated date has passed. Editors filter by kind, due year and article, open a sentence to see why it was listed and what sources say, then go to the live article. A dark, plain working tool; also called a stale-claim finder or outdated-fact queue.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;1,8..60,400&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="band">
+  <h1>Expired facts on Wikipedia</h1>
+  <p id="summary">Sentences whose stated date has passed, on the articles most people read first.</p>
+  <nav aria-label="Views">
+    <a href="#list">The list</a>
+    <a href="#status">Where this stands</a>
+    <a href="#decisions">Needed from Sam</a>
+  </nav>
+</header>
+
+<main>
+<section id="view-list" aria-label="The list">
+  <div class="tools band">
+    <div class="find">
+      <label for="title-q">Find an article</label>
+      <input id="title-q" type="search" placeholder="Start of its title" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="title-hits" aria-autocomplete="list">
+      <ul id="title-hits" role="listbox" aria-label="Articles on the list" hidden></ul>
+    </div>
+    <div>
+      <label for="text-q">Filter by words</label>
+      <input id="text-q" type="search" placeholder="Any words in the sentence" autocomplete="off">
+    </div>
+    <button id="filters" class="ghost" type="button" aria-expanded="false">More filters</button>
+    <fieldset class="years">
+      <legend>Due between</legend>
+      <select id="year-from" aria-label="Earliest due year"></select>
+      <span aria-hidden="true">and</span>
+      <select id="year-to" aria-label="Latest due year"></select>
+    </fieldset>
+    <fieldset class="checks">
+      <legend>Show</legend>
+      <label for="kind-0"><input type="checkbox" id="kind-0" checked> Still written as future</label>
+      <label for="kind-1"><input type="checkbox" id="kind-1" checked> “As of” an old date</label>
+      <label for="kind-2"><input type="checkbox" id="kind-2"> Past or unclear plan</label>
+      <label for="kind-3"><input type="checkbox" id="kind-3"> Old, may still hold</label>
+      <label for="sourced"><input type="checkbox" id="sourced"> Only with a checked source</label>
+    </fieldset>
+    <fieldset class="lanes">
+      <legend>Articles</legend>
+      <label for="lane-open"><input type="radio" name="lane" id="lane-open" checked> Open list</label>
+      <label for="lane-human"><input type="radio" name="lane" id="lane-human"> Human-only handling</label>
+    </fieldset>
+  </div>
+  <p id="lane-note" class="note band" hidden>These are biographies of living people and articles marked as disputed. They stay out of the open list, and this tool prepares no sources for them. If you work on one, find and weigh the sources yourself under Wikipedia’s living-persons policy.</p>
+  <div class="band bar">
+    <p id="count" role="status">Loading the list…</p>
+    <button id="clear-article" class="ghost" type="button" hidden></button>
+    <p class="keys"><kbd>j</kbd> <kbd>k</kbd> move, <kbd>Enter</kbd> opens, <kbd>Esc</kbd> closes</p>
+  </div>
+  <div class="band work">
+    <div>
+      <div id="rows"></div>
+      <button id="more" type="button" hidden>Show more</button>
+    </div>
+    <aside id="pane" aria-label="Selected sentence" tabindex="-1"></aside>
+  </div>
+</section>
+
+<section id="view-status" class="band prose" hidden>
+  <h2>Where this stands</h2>
+  <p id="status-lead"></p>
+  <dl id="figures"></dl>
+  <ul id="status-notes"></ul>
+</section>
+
+<section id="view-decisions" class="band prose" hidden>
+  <h2>What I need from Sam</h2>
+  <p>Three decisions and one set of files. Work goes on with the cautious default until you answer in the chat.</p>
+  <article>
+    <h3>May AI agents label example sentences that the rule-writers then learn from?</h3>
+    <p><strong>In force now: no.</strong> Agents only score the list. The rules are written by hand, and the people or agents writing them see the scores, not the labelled sentences.</p>
+    <p>Yes would show the rule-writers each mistake, so the rules should improve faster. Detection itself would still run without AI. The cost is that AI judgement would shape the rules.</p>
+  </article>
+  <article>
+    <h3>Do past-tense plans with no outcome count as out of date?</h3>
+    <p><strong>In force now: no.</strong> A sentence such as “was planned to open in 2019” is true but unfinished. These are a separate group, off by default, and not part of the 9-in-10 figure.</p>
+    <p>Yes would put them in the main list and in the figure. <span id="past-count"></span></p>
+  </article>
+  <article>
+    <h3>Should these rules replace the detector on the live site?</h3>
+    <p><strong>In force now: no.</strong> The live site still runs its first detector. The new rules sit next to it in the pull request.</p>
+    <p>Yes would switch the site to the rules behind this list and retire the old ones. The numbers for both are under “Where this stands”.</p>
+  </article>
+  <article>
+    <h3>Can you download three census files that cannot be reached from here?</h3>
+    <p>Each site refuses or drops the connection from this machine, but may open in your browser. Attach any of them in the chat, and the figures are matched in minutes.</p>
+    <ul>
+      <li><strong>Russia, about 21,000 claims.</strong> The 2021 census population of every village. The national tables stop at 3,000 people, so this means the regional volumes on the Rosstat regional sites, for example <a href="https://05.rosstat.gov.ru/itogi">Dagestan</a>. A researcher’s combined table exists too, but editors could not cite it.</li>
+      <li><strong>India, up to 3,800 claims.</strong> The 2011 census town and village tables, from <a href="https://censusindia.gov.in/nada/index.php/catalog/42559">the census catalogue</a>.</li>
+      <li><strong>Lithuania, about 360 claims.</strong> The spreadsheet attached to “Population by locality” (January 2022) on <a href="https://osp.stat.gov.lt">the statistics portal</a>.</li>
+    </ul>
+  </article>
+</section>
+</main>
+
+<footer class="band">
+  <p>Listed by fixed rules, with no AI in the detection. This page suggests no wording and never edits Wikipedia. Article text is from Wikipedia contributors, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>
