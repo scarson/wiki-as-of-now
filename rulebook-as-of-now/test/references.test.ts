@@ -32,7 +32,7 @@ describe("references to something that is gone", () => {
 		["under 26 CFR 1.401(a)(9)-7(b)", ["26 CFR 1.401(a)(9)-7"]],
 		["under 43 CFR 3175.99", ["43 CFR 3175.99"]],
 		["parts 52-61 of this chapter", []],
-		["The provisions of §§ 52.90 through 52.99 apply", ["40 CFR 52.90", "40 CFR 52.99"]],
+		["The provisions of §§ 52.90 through 52.99 apply", ["40 CFR 52.90"]],
 		["The provisions of §§ 52.21, 52.90, and 60.1 apply", ["40 CFR 52.90"]],
 	])("%s", (text, expected) => expect(dead(text)).toEqual(expected));
 });
@@ -72,8 +72,14 @@ describe("references that are not listed", () => {
 		"The regulations not issued under section 161b are §§ 52.21, 52.90, 52.91, 52.92, 52.93, 52.94, 52.95, 52.96, 52.97, 52.98.",
 		"§ 52.99 Certain items. [Reserved]",
 		"The rules in §§ 52.99, et seq., apply.",
+		"The definitions apply in parts 52, 60, 61, 62 and 77 of this chapter.",
+		"Exceptions under § 60.7 of this part must be filed.", // the text belongs to another part that it reprints
 		"10 CFR 20.5", // title 10 is not in the index at all
 	])("%s", (text) => expect(dead(text)).toEqual([]));
+
+	test("a range that is wholly gone is one finding, named as a range", () => {
+		expect(findDeadReferences("The provisions of §§ 52.90 through 52.99 apply", { title: 40, part: "52" }, index)[0]).toMatchObject({ text: "52.90 through 52.99", range: true });
+	});
 
 	test("an appendix that reprints its own part is not followed into it", () => {
 		expect(findDeadReferences("The floor described in § 52.99.", { title: 40, part: "52", type: "APPENDIX" }, index)).toEqual([]);

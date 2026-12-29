@@ -52,7 +52,7 @@ export function scanSection(s: Section, asOf: string, index: RulebookIndex | nul
 		for (const r of findDeadReferences(p.text, s, index)) {
 			out.push({
 				...place, kind: "reference", date: "", trigger: r.text, target: r.target, targetState: r.state, quote: p.text,
-				why: r.state === "reserved"
+				why: r.range ? `The passage points to the run of sections ${r.text}, and none of them is in the current CFR.` : r.state === "reserved"
 					? `The passage points to ${r.target}, which is now an empty, reserved number.`
 					: `The passage points to ${r.target}, which is not in the current CFR.`,
 			});

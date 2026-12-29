@@ -17,6 +17,8 @@ export interface DeadReference {
 	section: string | null;
 	/** "missing" when the number is not in the rulebook; "reserved" when it is an empty placeholder. */
 	state: "missing" | "reserved";
+	/** Set when the passage names a run of sections, all of them gone. */
+	range?: true;
 	/** The reference exactly as written. */
 	text: string;
 	offset: number;
@@ -152,7 +154,13 @@ export function findDeadReferences(text: string, here: { title: number; part: st
 			if (/^,?\s*et seq/.test(text.slice(end))) continue;
 			const found = group.map((n) => ({ ...n, ...lookup(index, title, n.text) }));
 			if (found.length > 1 && !rangeIsDead(index, title, found)) continue;
+			const [first, last] = [found[0], found.at(-1)!];
+			if (found.length > 1) {
+				add({ target: `${title} CFR ${first.section}`, title, part: first.part, section: first.section, state: first.state as "missing" | "reserved", range: true, text: m[2].slice(first.index, last.index + last.text.length), offset: m.index + m[0].indexOf(m[2]) + first.index });
+				continue;
+			}
 			for (const { state, section, part, text: written, index: at } of found) {
+				if (part !== here.part && !m[1] && /^\s*(?:\([^)]*\)\s*)*of this part\b/.test(text.slice(end))) continue;
 				if (state === "missing" || state === "reserved") {
 					add({ target: `${title} CFR ${section}`, title, part, section, state, text: written, offset: m.index + m[0].indexOf(m[2]) + at });
 				}
@@ -169,7 +177,10 @@ export function findDeadReferences(text: string, here: { title: number; part: st
 		const title = m[1] ? Number(m[1]) : m[4] ? Number(m[4]) : here.title;
 		const known = index.parts.get(title);
 		if (!known) continue;
-		for (const group of listItems(m[2], PART_NUMBER)) {
+		const groups = listItems(m[2], PART_NUMBER);
+		// A long list of parts sets the reach of a rule that still works through the others.
+		if (groups.length >= 4) continue;
+		for (const group of groups) {
 			const named = group.flatMap((n) => {
 				const written = clean(n.text);
 				const ends = written.split("-");
