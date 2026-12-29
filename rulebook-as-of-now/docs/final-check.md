@@ -142,3 +142,19 @@ The third check's misses included plain sentences the detector should have read,
 - No unread passages are left at the sealed agencies, so precision is not tested again. Newly added listings are reviewed as practice only.
 
 **Frozen on 2026-12-29 at commit `f46dd1b`**, before any rule or removal in this check was read.
+
+## What the fourth check found
+
+Run once, 2026-12-29, on the frozen code. Evidence: `data/final-check-4/`.
+
+- **Catch rate: 9 of 44 visible removals (20%), the same the day before each rule. Target missed.** The unchanged detector caught 3 (7%). Dates 9 of 37, programs 0 of 6, cross-references 0 of 1. Of all 111 removals the agency said had run out, 15 (14%) were listed.
+- On the third check's removals, read by then, the same changes had moved the rate from 24% to 30%, and from 27% to 45% as of the day before each rule. None of that gain carried over to unread years.
+
+| Check | Removals from | Caught | Unchanged detector |
+|---|---|---|---|
+| 1 | 2021 to 2026, the 59 held-back agencies | 12 of 42 (29%) | 2 |
+| 2 | 2021 to 2026, mostly other agencies | 11 of 53 (21%) | 3 |
+| 3 | 2013 to 2016, all agencies | 16 of 67 (24%) | 5 |
+| 4 | 2010 to 2013, all agencies | 9 of 44 (20%) | 3 |
+
+**Conclusion.** Precision is met. The catch rate is not, and more hand-written sentence shapes will not get it there: each batch fits the passages it was written from and hardly any others. No unread stretch of years is left, so a further claim of progress would need either new removals as agencies make them, or a different approach that Sam chooses.

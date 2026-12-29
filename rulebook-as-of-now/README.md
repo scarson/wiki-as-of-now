@@ -36,8 +36,10 @@ rm -rf data/raw/latest data/work/latest          # 1. forget the previous copy
 scripts/run.sh fetch-ecfr latest                  # 2. download today's CFR, about 1 GB
 scripts/run.sh index latest && scripts/run.sh scan latest 2026-12-28   # 3. use today's date here
 scripts/run.sh prove-references latest            # 4. look up proof for references not seen before
-scripts/run.sh export-site && scripts/build-site.sh   # 5. write the page into data/work/site
+scripts/run.sh export-site --include-held-out && scripts/build-site.sh   # 5. write the page into data/work/site
 ```
+
+Older yearly editions, used to test the list against later removals, come from `https://www.govinfo.gov/bulkdata/CFR/<year>/CFR-<year>.zip`. Save one as `data/raw/zips/CFR-<year>.zip`, then run `scripts/run.sh convert-annual <year>` and `scripts/run.sh index annual-<year>`.
 
 Agencies and programs known to have ended are in `data/ended.json`, one row each with the official document and its exact words. Add a row there when another one ends.
 
@@ -46,5 +48,5 @@ Agencies and programs known to have ended are in `data/ended.json`, one row each
 - `src/` the detector: dates, sentences, references, ended agencies and programs, removals
 - `scripts/` download, scan, proof lookup, sampling, scoring and page building
 - `site/` the page's source
-- `docs/rubric.md` what counts as "truly expired"; `docs/final-check.md` the sealed test, written before it was run
+- `docs/rubric.md` what counts as "truly expired"; `docs/final-check.md` the four sealed tests, each written before it was run
 - `docs/methodology.md` how it was built and measured, what was tried and dropped, and what remains uncertain

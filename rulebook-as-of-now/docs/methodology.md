@@ -66,6 +66,17 @@ What those rounds taught, beyond the lessons above:
 - **Half a sentence can stay alive.** "By October 1, 1998, or before beginning service" still binds the next carrier.
 - **Dates that sort people outlive themselves.** Someone who was covered before 2018 may still carry that status.
 
+## Trying to catch more, and why it stalled
+
+After the second check missed the catch target, four things were tried. The sealed results are in [docs/final-check.md](final-check.md) (checks three and four, removals from 2010 to 2016).
+
+- **General clause patterns** (`src/clauses.ts`): an opening limit, a closed span, an end, one act done once. Added listings were right 140 of 160 times, then 65 of 71, then 116 of 120 as faults were fixed. In a study of 900 unlisted passages from the 2000 edition, reviewers marked 158 as expired. The patterns were written after reading half of those, and found 19 of 80 in that half against 3 of 78 in the other.
+- **A learned word-weight table.** Logistic regression on 6,496 judged sentences, scored on sections it had not seen. Its best 100 picks were right about 54% of the time, far below 95%. Dropped.
+- **Older years for practice.** Learning from 2001 to 2009 removals raised the rate there from 30% to 41%, and did nothing visible for 2010 to 2016.
+- **A reading pilot.** Sonnet reviewers read 107 removals hidden among 470 ordinary dated passages, using the same strict rubric. They flagged 43. Readers and rules together reached 49 (46%). So part of the gap is the detector's, and part is the rubric: agencies call a passage obsolete when a start date is long past or everyone in a group has moved on, and we do not claim that.
+
+Two routes remain, and both are Sam's choice. AI readers could go through every unlisted dated passage, which gives up a model-free detector for those entries. Or a separate kind of entry could say only "this start date is long past", which widens what the list claims. Loosening the rubric to reach the number was ruled out.
+
 ## Considered and dropped
 
 - *Everything that mentions an old year.* Tens of thousands of hits, mostly history and citations.
