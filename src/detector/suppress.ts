@@ -48,9 +48,10 @@ const RESOLUTION_REGEX =
  * A contrast ("but", "however") that reports a delay or cancellation, within one
  * clause. Words that make the setback hypothetical, absent, or still ahead stop
  * the match ("but could be delayed", "but no delays were reported").
+ * Negation must govern the setback itself: "did not occur due to delays" confirms the delay.
  */
 const SETBACK_REGEX =
-  /\b(?:but|however)\b(?:(?!\b(?:may|might|could|would|can|should|will|if|no)\b)[^.;]){0,100}?\b(?:delays|delayed|postponed|cancell?ed|scrapped|scrubbed|abandoned|shelved|pushed back|moved to (?:\w+ )?(?:19|20)\d\d)\b/i;
+  /\b(?:but|however)\b(?:(?!\b(?:may|might|could|would|can|should|will|if|no)\b)[^.;]){0,100}?\b(?<!(?:\b(?:not|never)|n['’]t)\s+(?:(?:be|been)\s+)?)(?:delays|delayed|postponed|cancell?ed|scrapped|scrubbed|abandoned|shelved|pushed back|moved to (?:\w+ )?(?:19|20)\d\d)\b/i;
 
 /**
  * A plan stated as an aside, whose main clause then reports a delay or

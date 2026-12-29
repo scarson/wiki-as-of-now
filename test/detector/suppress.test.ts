@@ -123,6 +123,16 @@ describe("suppression", () => {
     // No contrast: the delay is background to a claim still asserted.
     expect(suppressionScore("The line is expected to open in 2022 after it was delayed by floods.", 2022)).toBe(0);
   });
+  it("recognizes a delay that prevented construction from starting", () => {
+    const sentence = "Construction was scheduled to begin in 2009 but did not occur due to delays in the review.";
+    expect(suppressionScore(sentence, 2009)).toBeGreaterThan(0);
+  });
+  it.each(["was not delayed", "was never delayed", "wasn't cancelled", "hasn’t been postponed"])(
+    "keeps the claim when the article says it %s",
+    (denial) => {
+      expect(suppressionScore(`The line is expected to open in 2022, but ${denial} by floods.`, 2022)).toBe(0);
+    },
+  );
   it("does not veto a claim whose revised date has passed too", () => {
     const contrast = "The line was planned to open in 2018 but was delayed and is now expected to open in 2022.";
     const aside = "Originally planned to open in 2018, the line was delayed and is now expected to open by late 2022.";
