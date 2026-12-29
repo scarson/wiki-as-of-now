@@ -1,5 +1,14 @@
 {
 	"round": 2,
+	"opened": [
+		"environmental-protection-agency",
+		"agriculture-department",
+		"transportation-department",
+		"housing-and-urban-development-department",
+		"commerce-department",
+		"education-department",
+		"small-business-administration"
+	],
 	"totalSections": 231385,
 	"heldOutSections": 97373,
 	"agencies": [

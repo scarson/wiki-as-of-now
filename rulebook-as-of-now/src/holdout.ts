@@ -18,6 +18,11 @@ export function isHeldOut(agencySlug: string, round: number): boolean {
 	return digest[0] < TARGET_BYTE;
 }
 
+export interface Split { round: number; /** Held-out agencies whose passages the builder has read since, after a check. */ opened?: string[] }
+
+/** True while an agency's findings must stay unread by the people and agents building the detector. */
+export const isSealed = (agencySlug: string, split: Split) => isHeldOut(agencySlug, split.round) && !(split.opened ?? []).includes(agencySlug);
+
 /**
  * Picks the first salt number whose held-out agencies carry 25–45% of all sections, so
  * the sealed set is neither trivial nor most of the corpus. Uses section counts only.

@@ -1,7 +1,7 @@
 // ABOUTME: Tests for the sealed held-out agency rule.
 // ABOUTME: Guards that the split is stable, whole-agency, and sized 25–45% of sections.
 import { expect, test } from "vitest";
-import { chooseRound, isHeldOut } from "../src/holdout.ts";
+import { chooseRound, isHeldOut, isSealed } from "../src/holdout.ts";
 
 const agencies = new Map(Array.from({ length: 80 }, (_, i) => [`agency-${i}`, 10 + (i % 7) * 30] as const));
 
@@ -40,4 +40,12 @@ test("the chosen round holds out between 25% and 45% of sections", () => {
 
 test("one agency holding everything cannot be split and is reported", () => {
 	expect(() => chooseRound(new Map([["only", 5]]))).toThrow(/no salt round/);
+});
+
+test("an agency opened after a check is no longer sealed, and the others still are", () => {
+	const split = { round: 1, opened: ["agency-0"] };
+	expect(isSealed("agency-0", split)).toBe(false);
+	expect(isSealed("agency-1", split)).toBe(true);
+	expect(isSealed("agency-2", split)).toBe(false);
+	expect(isSealed("agency-0", { round: 1 })).toBe(true);
 });

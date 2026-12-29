@@ -1,19 +1,23 @@
 // ABOUTME: Measures how much of what agencies later removed as obsolete was already on the list made from the frozen copy.
-// ABOUTME: Usage: scripts/run.sh catch-rate <frozen> <freeze-date> <end> <end-date> <builder|held-out> <out.json>
+// ABOUTME: Usage: scripts/run.sh catch-rate <frozen> <freeze-date> <end> <end-date> <builder|opened|sealed|unread-years> <out.json>
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { agencyLookup } from "../src/agencies.ts";
 import { baselineFindings } from "../src/baseline.ts";
 import { findDates } from "../src/dates.ts";
-import { isHeldOut } from "../src/holdout.ts";
+import { isSealed } from "../src/holdout.ts";
 import type { ParsedTitle, Section } from "../src/parse.ts";
 import { endedMatcher } from "../src/ended.ts";
 import { goneFrom, namedRemovals } from "../src/removals.ts";
 import { scanSection, type LocatedFinding } from "../src/scan.ts";
 
 const [frozen, freezeDate, end, endDate, side, outFile] = process.argv.slice(2);
-if (!outFile) throw new Error("usage: catch-rate <frozen> <freeze-date> <end> <end-date> <builder|held-out> <out.json>");
+if (!outFile) throw new Error("usage: catch-rate <frozen> <freeze-date> <end> <end-date> <builder|opened|sealed|unread-years> <out.json>");
 const lookup = agencyLookup(JSON.parse(readFileSync("data/agencies.json", "utf8")));
-const { round } = JSON.parse(readFileSync("data/split.json", "utf8"));
+const split = JSON.parse(readFileSync("data/split.json", "utf8"));
+
+const opened = (parent: string) => split.opened.includes(parent);
+/** "unread-years" is every agency except the opened ones: the builder has read none of their later removals. */
+const onSide = (parent: string) => side === "opened" ? opened(parent) : side === "unread-years" ? !opened(parent) : side === "sealed" ? isSealed(parent, split) : !isSealed(parent, split) && !opened(parent);
 
 const ended = endedMatcher(JSON.parse(readFileSync("data/ended.json", "utf8")));
 const dayBefore = (iso: string) => new Date(Date.parse(`${iso}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
@@ -43,8 +47,8 @@ const has = (copy: string, title: number) => existsSync(`data/work/${copy}/title
 
 const listed = new Map<string, LocatedFinding[]>();
 for (const line of readFileSync(`data/work/${frozen}/findings.jsonl`, "utf8").trim().split("\n")) {
-	const f = JSON.parse(line) as LocatedFinding & { heldOut: boolean };
-	if (f.heldOut !== (side === "held-out")) continue;
+	const f = JSON.parse(line) as LocatedFinding & { parent: string };
+	if (!onSide(f.parent)) continue;
 	const key = `${f.title}|${f.section}`;
 	listed.set(key, [...(listed.get(key) ?? []), f]);
 }
@@ -57,7 +61,7 @@ for (const rule of rules.sort((a, b) => a.publication_date.localeCompare(b.publi
 		const ref = rule.cfr_references.find((c) => String(c.part) === number) ?? (new Set(rule.cfr_references.map((c) => c.title)).size === 1 ? rule.cfr_references[0] : undefined);
 		if (!ref || !has(frozen, ref.title) || !has(end, ref.title)) continue;
 		const s = part(frozen, ref.title, number).find((x) => x.section === r.section);
-		if (!s || isHeldOut(lookup(s.title, s.chapter).parent, round) !== (side === "held-out")) continue;
+		if (!s || !onSide(lookup(s.title, s.chapter).parent)) continue;
 		const key = `${s.title}|${r.section}|${r.label}`;
 		if (seen.has(key)) continue;
 		const inside = s.passages.filter((p) => !r.label || p.label.startsWith(r.label));
@@ -71,7 +75,7 @@ for (const rule of rules.sort((a, b) => a.publication_date.localeCompare(b.publi
 		const baseline = baselineFindings(s, freezeDate).filter((f) => indexes.has(f.passage));
 		const passedDate = gone.some((p) => findDates(p.text).some((d) => d.end < freezeDate));
 		units.push({
-			cite: `${s.title} CFR ${s.section}${r.label}`, agency: lookup(s.title, s.chapter).name, heading: s.heading, rule: rule.citation, ruleUrl: rule.html_url, published: rule.publication_date,
+			cite: `${s.title} CFR ${s.section}${r.label}`, agency: lookup(s.title, s.chapter).name, sealed: isSealed(lookup(s.title, s.chapter).parent, split), heading: s.heading, rule: rule.citation, ruleUrl: rule.html_url, published: rule.publication_date,
 			said: r.sentence, gone: gone.map((p) => p.text.slice(0, 600)).slice(0, 12), gonePassages: gone.length,
 			wholeSection: gone.length === s.passages.length, passedDate, caughtDated: hits.some((h) => h.kind !== "reference"), caught: hits.length > 0, caughtByEve: eve, baseline: baseline.length > 0,
 			hits: hits.map((h) => `${h.kind}: ${h.trigger}`),
