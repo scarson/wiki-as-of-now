@@ -100,7 +100,9 @@ const TARGET_DATE = new RegExp(`^[^.;]{0,60}?\\b(?:in|by|on|for)\\s+(?:${DATELIN
 function revisedTargetHasPassed(afterSetback: string, asOfYear: number): boolean {
   return findExpectationMarkers(afterSetback).some((marker) => {
     const at = markerPattern(marker).exec(afterSetback);
-    const target = at && TARGET_DATE.exec(afterSetback.slice(at.index + at[0].length));
+    // The final word of a marker can introduce the date itself ("scheduled for May 2022").
+    const prefix = marker.replace(/ (?:in|by|on|for)$/, "");
+    const target = at && TARGET_DATE.exec(afterSetback.slice(at.index + prefix.length));
     return !!target && Number(target[1]) < asOfYear;
   });
 }

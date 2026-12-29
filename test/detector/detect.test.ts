@@ -16,6 +16,15 @@ describe("detectStaleClaims", () => {
     expect(years).not.toContain(2030);
     expect(out[0].explanation.length).toBeGreaterThan(0);
   });
+  it.each(["scheduled for", "expected in", "planned for", "expected by", "to be completed by"])(
+    "flags a revised target only once its year has passed (%s)",
+    (marker) => {
+      const wikitext = `The line was planned to open in 2018 but was delayed and is now ${marker} May 2022.`;
+      const article = parseArticle({ title: "T", revisionId: 1, wikitext });
+      expect(detectStaleClaims(article, 2022)).toEqual([]);
+      expect(detectStaleClaims(article, 2026)).toHaveLength(1);
+    },
+  );
   it("is pure: no network, deterministic across runs", () => {
     const wikitext = `== S ==\nplans to launch in 2015.`;
     const a = parseArticle({ title: "T", revisionId: 1, wikitext });
