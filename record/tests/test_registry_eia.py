@@ -69,3 +69,14 @@ def test_kind_is_derived_from_codes():
     assert kind_from_codes("NG", "CA") == "Natural Gas Fired Combined Cycle"
     assert kind_from_codes("BIT", "ST") == "Conventional Steam Coal"
     assert kind_from_codes(None, None) == "All Other"
+
+
+def test_a_code_reused_after_years_of_silence_is_not_an_opening():
+    f = filings([(1, "A", "2002-12-31", "860", "P", "2003-06-01"), (1, "A", "2019-12-31", "860", "OP", None), OTHER])
+    assert unit_table(f, openings([(1, "A", "2019-05-01", None)]), T("2023-12-31")).outcome.tolist() == ["went quiet"]
+
+
+def test_years_in_cancelled_filings_are_not_silence():
+    f = filings([(1, "A", f"{y}-12-31", "860", "P" if y == 2002 else "IP", "2003-06-01" if y == 2002 else None) for y in range(2002, 2012)]
+                + [(1, "A", "2012-12-31", "860", "OP", None), OTHER])
+    assert unit_table(f, openings([(1, "A", "2012-05-01", None)]), T("2023-12-31")).outcome.tolist() == ["opened"]

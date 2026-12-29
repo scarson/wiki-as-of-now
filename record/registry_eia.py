@@ -10,6 +10,8 @@ import itertools
 import pandas as pd
 
 KEYS = ["plant_id_eia", "generator_id"]
+MAX_YEARS_AHEAD = 40  # a later planned date is a typing error in the filing, such as the year 2201
+MAX_SILENCE = 60  # months without any filing after which an operating unit with the same code is not the same project
 # EIA-860 status codes of generators that are promised but not yet operating.
 PROPOSED_CODES = {"P", "L", "T", "U", "V", "TS", "OT"}
 CANCELLED_CODES = {"CN": "cancelled", "IP": "postponed indefinitely"}
@@ -87,6 +89,7 @@ def load_filings(raw: str, cutoff: pd.Timestamp) -> pd.DataFrame:
                           "current_planned_generator_operating_date": "promised",
                           "technology_description": "tech"})
     f["promised"] = pd.to_datetime(f.promised)
+    f.loc[f.promised > f.as_of + pd.DateOffset(years=MAX_YEARS_AHEAD), "promised"] = pd.NaT
     f["status"] = f.status.astype("string").fillna("")
     missing = f.tech.isna()
     codes = f.loc[missing, ["energy_source_code_1", "prime_mover_code"]].astype(object).where(lambda d: d.notna(), None)
@@ -140,6 +143,9 @@ def unit_table(filings: pd.DataFrame, openings: pd.DataFrame, cutoff: pd.Timesta
             promised = [r for r in promised if r.as_of < limit]
         if not promised:
             continue
+        if not pd.isna(opened) and silent_months(g, promised[-1].as_of, opened) > MAX_SILENCE:
+            opened = pd.NaT
+            g = [r for r in g if r.as_of <= promised[-1].as_of]
         steps, prev = [], None
         for r in promised:
             if (r.promised, r.status) != prev:
@@ -167,6 +173,12 @@ def unit_table(filings: pd.DataFrame, openings: pd.DataFrame, cutoff: pd.Timesta
             outcome=outcome, outcome_date=out_date,
             outcome_source=(seen.source, seen.as_of, seen.status) if seen else None))
     return pd.DataFrame(rows)
+
+
+def silent_months(filings: list, last_promise: pd.Timestamp, opened: pd.Timestamp) -> int:
+    """Longest run of months between the last promise and the opening in which no filing mentions the unit."""
+    days = [last_promise, *(r.as_of for r in filings if last_promise < r.as_of < opened), opened]
+    return max(months_between(a, b) for a, b in zip(days, days[1:]))
 
 
 def group_projects(units: pd.DataFrame, plants: pd.DataFrame) -> list[dict]:
