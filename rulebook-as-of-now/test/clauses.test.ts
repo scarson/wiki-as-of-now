@@ -38,6 +38,10 @@ describe("listed", () => {
 	])("%s", (s, kind, date) => expect(kinds(s)).toEqual([[kind, date]]));
 });
 
+test("allotments for a run of years are named whole", () => {
+	expect(kinds("Allotments for fiscal year 1982 through fiscal year 1984 may be held available for the next year.")).toEqual([["period", "1984-09-30"]]);
+});
+
 describe("not listed", () => {
 	test.each([
 		"Until August 5, 2010, the agency gave priority to these entities.",
@@ -54,6 +58,11 @@ describe("not listed", () => {
 		"The date for opening the tapes is August 1, 1997, for persons who later claim ownership.",
 		"Requirements in effect on April 1, 1988 are applicable to units built until May 31, 1989.",
 		"The baseline shall not include emissions in 1995.",
+		"Where forfeiture was declared, the Secretary may pay any part of the benefits to the dependents provided the decision to apportion was authorized prior to September 2, 1959.",
+		"The corporation shall make an alternative designation in writing at the time of issuance, or, in the case of common stock issued on or before June 2, 1981, by August 3, 1981.",
+		"An applicant may request a change of gear designation based on a significant investment in converting a vessel or purchasing gear on or before February 7, 1998, and making a harvest with that gear on or before December 31, 1998.",
+		"With the exception of the provisions of subpart 66.10, which are valid until December 31, 2003, aids to navigation must be in accordance with the federal system.",
+		"Must be issued as part of a lease sale held after January 1, 2001, and before April 1, 2004;",
 		"No interest shall be paid, for any period before March 16, 1960, on any overpayment of the tax imposed for 1957.",
 		"No election under this paragraph may be made before January 1, 2018.",
 		"An application will be deemed received on the receipt date, except that if it is received before December 28, 2020, the application will be deemed received on that day.",

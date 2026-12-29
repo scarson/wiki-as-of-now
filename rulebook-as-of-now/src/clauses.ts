@@ -53,7 +53,7 @@ const GOES_ON = /\b(?:subsequent|later|succeeding|following) (?:fiscal |calendar
 /** The duty belongs to a condition, supplies something lasting, finishes a standing plan, or follows another live clause. */
 function stillBinds(before: string, act: RegExpExecArray): boolean {
 	const lead = before.slice(0, act.index);
-	if (/(?:before|prior to)\s+$/.test(before) && (/^No\b|\bno\b|\bnot\b/.test(before) || /\bdispose\b/.test(act[0]))) return true;
+	if (/(?:before|prior to)\s+$/.test(before) && (/^No\b|\bno\b|\bnot\b|\bprovided (?:that )?the \w+ [^;]*\bwas\b/.test(before) || /\bdispose\b/.test(act[0]))) return true;
 	if (/\b(?:for any period|costs?|charges|data|estimates?)\s*$/.test(before.replace(LAST_DAY, ""))) return true;
 	return COHORT.test(before.replace(LAST_DAY, "")) || /\bapply\b[^;]*\bto\b|\bon (?:or|and) after\b/.test(act[0]) || /\b(?:which|that|who|as (?:the )?[\w ]{1,40})\s*$/.test(lead) || (lead.includes(";") && MODAL.test(lead)) || /\b(?:plan|program)\b[^;]*\bcompleted\b/i.test(before)
 		|| (/^\w+ (?:\w+ly )?(?:provide|furnish|give)\b/i.test(act[0]) && !/\b(?:notice|notification|documentation|documents?|reports?|plans?|statements?|lists?|cop(?:y|ies)|certificat\w*|evidence|information|comments?|data)\b/i.test(act[1]));
@@ -62,7 +62,7 @@ function stillBinds(before: string, act: RegExpExecArray): boolean {
 export function classifyClause(body: string, d: DateMention, all: readonly DateMention[]): FindingKind | null {
 	const before = body.slice(0, d.startOffset);
 	const after = body.slice(d.endOffset);
-	if (GOES_ON.test(after) || /\bexcept\b[^;]*$|^Beginning\b/.test(before)) return null;
+	if (GOES_ON.test(after) || /\bexcept(?:ion)?\b[^;]*$|^Beginning\b|\bat the time of\b[^;]*\bor\b[^;]*$|\b(?:request\b[^;]*\bbased on|issued as part of)\b[^;]*$/.test(before)) return null;
 	const ends = ENDS_CLAUSE.test(after);
 
 	if (OPENING_LIMIT.test(before) && !HISTORY.test(after.slice(0, 160)) && /^,?\s+[a-z]/i.test(after)) return "window";
@@ -89,7 +89,7 @@ export function classifyClause(body: string, d: DateMention, all: readonly DateM
 	if (TO_BE_DONE.test(before)) return "deadline";
 	if (PLANNED_DATE.test(before) && /^\s*(?:[.;]|$)/.test(after)) return "promise";
 
-	if (yearly(d) && all.every(yearly) && MONEY_FOR.test(before) && !/^,? (?:and|or)\b[^.;]{0,30}\b(?:subsequent|later|succeeding|following)\b/.test(after) && /^[^.;]{0,120}\b(?:must|shall|will|may) be\b/.test(after)) return "period";
+	if (yearly(d) && all.every(yearly) && !/^\s*(?:through|to|and)\s+(?:fiscal|calendar|FY)\b/.test(after) && (MONEY_FOR.test(before) || (first && yearly(first) && MONEY_FOR.test(body.slice(0, first.startOffset)))) && !/^,? (?:and|or)\b[^.;]{0,30}\b(?:subsequent|later|succeeding|following)\b/.test(after) && /^[^.;]{0,120}\b(?:must|shall|will|may) be\b/.test(after)) return "period";
 	const season = IN_THE_SEASON.exec(before);
 	if (yearly(d) && season && !SORTS.test(season[1]) && ends) return "period";
 	return null;
