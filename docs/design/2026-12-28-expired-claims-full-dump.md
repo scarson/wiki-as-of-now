@@ -32,7 +32,7 @@ Biographies of living people and disputed articles sit in a separate human-only 
 | Same measure, first detector (`src/detector/detect.ts`) | 27.5% (21–34) | – | 200 random sentences it flags in the same net |
 | Expired sentences caught | about 17% (rough range 9–28%); about 40% of those with a clear time word | – | 1,200 random unlisted sentences, scaled by stratum |
 | Random claims with a settling source | **35%** (25–45); 39% counting sources for the main figure only | 70% | fresh trial on 80 random claims, one reader each. An earlier trial of 60, used while building, gave 30%. |
-| Most-read claims with a settling source | 169 of 400 | – | same method; the last 160 were judged more strictly |
+| Most-read claims with a settling source | 496 of 1,400 (35%) | – | same method: 169 of the first 400, then 327 of the next 1,000 under a stricter reading rule. A second reader checked 60 of the newest settled claims: 51 fully answered, 7 partly, 2 not. |
 | Official-file matches that name the right place | 146 of 150, 1 wrong, 3 unclear | – | read by a separate agent |
 | Sealed check of 500 random claims | not run | 70% | saved until a trial comes near the target, because a sealed set can be used once |
 | Minutes per fix | not measured | 5 | needs real editors |
@@ -46,8 +46,8 @@ The labels come from agents, not from Wikipedia editors. Readers of the same kin
 A source counts only when its words are found again on the page it is said to come from.
 
 - **Official data files** (`src/sources/official-figures.ts`). Statistics files of 15 countries answer about 29,000 claims in ten seconds with no AI: the United States, Switzerland, Spain, Serbia, Sweden, Italy, Mexico, Panama, Estonia, Hungary, Tanzania, Croatia, Japan, Bulgaria and Germany. A place must match by name and by the larger area its article names. Where the file holds the claim's old value, that must match too; elsewhere a size more than twice or less than half the old one is taken for a namesake. The addresses are in `scripts/sources/official-figures.ts`. Some files were first converted to CSV by hand-run scripts that are not in the repository.
-- **Settled or partly settled.** A census sentence often dates people, households and families together. A headcount answers only the first, so such a match is marked `part`. Of the listed sentences, 18,326 are settled and 11,044 partly.
-- **Web pages.** Agents search with neutral queries and name pages to read. `live-pages.ts` opens them, `passages.ts` picks a few word-for-word passages and table rows, a reading agent points at one, and `check-quotes.ts` confirms it. A quoted table row must be a run of whole neighbouring cells of one row.
+- **Settled or partly settled.** A census sentence often dates people, households and families together. A headcount answers only the first, so such a match is marked `part`. Of the listed sentences, 18,653 are settled and 11,051 partly.
+- **Web pages.** Agents search with neutral queries and name pages to read. `live-pages.ts` opens them, `passages.ts` picks a few word-for-word passages and table rows, a reading agent points at one, and `check-quotes.ts` confirms it. A quoted table row must be a run of whole neighbouring cells of one row. For the last 1,000 claims, a newer figure also had to carry a date from 2010 or later in its quote, title or address, or a publication date; ten that did not are shown as related. Searching and reading cost about 9,400 tokens a claim, or 29,000 for each one settled.
 - **Refusals are respected.** The reader obeys robots.txt under its own name and under the names of Anthropic's readers, because its passages go to an AI reader. This costs coverage: one statistics site that turns such readers away would by itself have settled 10 more of the 60 trial claims.
 
 ## Reasoning and dead ends
