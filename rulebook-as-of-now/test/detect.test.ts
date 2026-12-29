@@ -212,6 +212,10 @@ describe("forms agencies later removed as obsolete", () => {
 	test.each([
 		"(a) Vessels built before January 1, 1975. Each vessel must carry a fire pump.",
 		"(a) Mines opened before 1980. The operator must keep a map.",
+		"(B) Sales in taxable year prior to January 1, 1987. The basis of an installment obligation shall equal zero.",
+		"(iv) Specified payments arising in taxable years beginning before January 1, 2018. Section 267A does not apply to such a payment.",
+		"(vii) Business interest carried forward from taxable years beginning before January 1, 2018. Any such interest is excepted.",
+		"(3) Other changes will be considered minor provided they comply with this section and provided, until October 1, 2000, proposed changes to translator stations will be considered minor only if the contour is unchanged.",
 		"(a) Licenses issued prior to May 24, 2003. Any person who intends to engage in business shall file an application.",
 		"This section does not apply to a loan made after December 31, 1999.",
 		"This paragraph does not apply after the applicant files, or after December 31, 1999, to small firms.",

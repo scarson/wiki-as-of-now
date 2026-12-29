@@ -62,7 +62,7 @@ const PROVISION_EXPIRES = /\b(?:requirements?|provisions?|exemptions?|waivers?|r
 const TAKES_OVER = new RegExp(`(?:[,;]|\\band)\\s+(?:on and after|on or after|beginning(?: on)?|starting(?: on)?|effective|after)\\s+(?:${MONTH}|FY|fiscal year)\\s`);
 
 /** A run-in heading that confines its paragraph to a closed period: "Accident years 1988 through 1991." */
-const NOT_A_HEADING = /^(?:§|(?:However|See|Section|For purposes|Applicability|Effective)\b)|\bsee\b|\b(?:evidence|proof|persons?|means|that|who|which|consistent|last|latest|base|declaration|participation|taxes)\b|\b(?:carryovers?|limitation|losses?|property|amounts?) from\b/i;
+const NOT_A_HEADING = /^(?:§|(?:However|See|Section|For purposes|Applicability|Effective)\b)|\bsee\b|\b(?:evidence|proof|persons?|means|that|who|which|consistent|last|latest|base|declaration|participation|taxes|sales|arising|carried)\b|\b(?:carryovers?|limitation|losses?|property|amounts?) from\b/i;
 const LEADS_ELSEWHERE = /\bdo(?:es)? not include\b|\bbase period\b|\b[Ss]ee\b|\bsubsequent\b|\brevised as of\b|\bas (?:it appeared|contained) in\b/;
 const PERIOD_HEADING = /\b(?:(?:taxable|tax|fiscal|cost reporting|calendar|reporting|crop|award|rate) (?:years?|periods?)|distributions?|discharges|services|reports|returns|elections (?:made|filed)|expenditures)\b(?:(?!\b(?:from|sales?|property|held|established|acquired|transferred|grants|deaths?|loans?|declaration|executed|taxes)\b)[^.;,]){0,100}?\b(?:before|prior to|through|until)\s+$/i;
 
@@ -108,7 +108,7 @@ const IN_FORCE = /\b(?:effective|appl(?:y|ies)|applicable|in effect|in force|enf
 const PAYS_FOR = /\b(?:shall|must) pay\b[^.;]{0,80}\bfor the period\s+$/i;
 
 /** A main rule goes on and only an exception or a starting point carries the date. */
-const EXCEPTION = /\b(?:except(?: that| for)|provided,? (?:however,? )?that|beginning with|commencing (?:with|on)|starting with)\b[^;]*$/i;
+const EXCEPTION = /\b(?:except(?: that| for)|provided,? (?:(?:however,? )?that\b|(?=until\b|through\b|before\b))|beginning with|commencing (?:with|on)|starting with)\b[^;]*$/i;
 
 /** Words that turn a clause into a test of who or what is covered. */
 const SORTS = /\b(?:that|which|who|whose|if|when|where|unless|having|with respect to|considered as|including|evidence of|history of)\b/i;

@@ -74,6 +74,8 @@ const FOREIGN_AFTER = /^\s*(?:\([^)]*\)\s*)*,?\s*of\s+(?!this\b|the? ?(?:part|ch
 
 /** The sentence uses the number to name a past choice, a source or itself. */
 const NAMES_ITSELF_OR_PAST = /\b(?:elections? (?:made )?under|filed under|is applying|which implements|provisions? of this|and not(?: under)?)\s+$/i;
+/** Names a rule only to put it aside: the sentence works whether or not that rule is still there. */
+const PUT_ASIDE = /\b(?:in lieu of|instead of|rather than|without regard to|notwithstanding)\b[^.;:]{0,70}$/i;
 /** "(or § 1.2T, as applicable)": the older text is offered beside the current one. */
 const WHERE_IT_FITS = /^[^.;]{0,40}?\bas (?:applicable|appropriate)\b/;
 /** The paragraph sends the reader to a dated edition. */
@@ -163,7 +165,7 @@ export function findDeadReferences(text: string, here: { title: number; part: st
 		return s !== undefined && MENTION_ONLY.test(s.text);
 	};
 	const historic = (from: number, to: number) =>
-		HISTORIC_BEFORE.test(text.slice(0, from)) || NAMES_ITSELF_OR_PAST.test(text.slice(0, from)) || WHERE_IT_FITS.test(text.slice(to)) || HISTORIC_AFTER.test(text.slice(to)) || /^\s*\((?:19|20)\d\d\)/.test(text.slice(to));
+		HISTORIC_BEFORE.test(text.slice(0, from)) || NAMES_ITSELF_OR_PAST.test(text.slice(0, from)) || PUT_ASIDE.test(text.slice(0, from)) || WHERE_IT_FITS.test(text.slice(to)) || HISTORIC_AFTER.test(text.slice(to)) || /^\s*\((?:19|20)\d\d\)/.test(text.slice(to));
 
 	for (const m of text.matchAll(CITED_SECTIONS)) {
 		const end = m.index + m[0].length;
