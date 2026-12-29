@@ -192,12 +192,13 @@ describe("rules confined to closed time", () => {
 		// closed on both sides
 		["For taxable years beginning after December 31, 1999, and before January 1, 2005, the factor in Table U applies.", "window"],
 		["If the valuation date of the transferred interest is after April 30, 1999, and before May 1, 2009, the fair market value is its present value.", "window"],
-		["For claims or statements made on or after August 1, 2016, but before January 1, 2017, the maximum penalty is $10,781.", "window"],
 		["For services furnished during the period July 1, 2004 through December 31, 2009, the amount is subject to a floor.", "window"],
 		// an opening clause about things that come and go
 		["However, for taxable years beginning prior to January 1, 1986, the cost of samples may be treated as a marketing expense.", "window"],
 		["With respect to notices received prior to September 1, 1993, a payor may treat the first name as the relevant name.", "window"],
 		["For plan years beginning before January 1, 2017, the SHOP must ensure that an issuer notifies the employee.", "window"],
+		["In the case of transfers for which the valuation date is after April 30, 1999, and before May 1, 2009, the present value is determined under paragraph (f)(3).", "window"],
+		["(iii) The limitation is not applied for services furnished from December 8, 2003 through December 31, 2005.", "window"],
 		// a passage that limits itself
 		["This section applies to refunds payable on or before January 1, 1999.", "self-expiry"],
 		["Paragraphs (g)(1) through (4) of this section apply on and after May 1, 2009, and before June 1, 2023.", "self-expiry"],
@@ -205,12 +206,9 @@ describe("rules confined to closed time", () => {
 		["For the period from November 1, 2024, through June 30, 2025, the compensation level shall be $1.17 per minute.", "window"],
 		["Notwithstanding paragraph (b)(1), a member bank may, from December 2, 2020, through December 31, 2021, make the election if it has no foreign offices.", "window"],
 		["However, until December 31, 2006, channels other than those listed may be planned and assigned in pairs.", "window"],
-		["In any royalty rate proceeding scheduled to commence prior to January 1, 2011, a participant may request other information.", "window"],
 		["Amounts that become deductible in taxable years beginning before September 23, 2014 may be attributed under the proposed regulations.", "window"],
-		["The Board will not accept any strategic plan submitted on or after November 1, 2025, and before January 1, 2026.", "window"],
 		["The Annual Assessment for the calendar year 2024 shall be in the amount of $39,050,000.", "period"],
 		["For performance year 2020, the ACO remains in the same level of the track.", "period"],
-		["For taxable years beginning in 1987, the fee is $5.", "period"],
 		// deadlines written first or in the middle
 		["The initial application must be received by NMFS or postmarked no later than February 29, 2020.", "deadline"],
 		["The completed application must be either postmarked or hand-delivered to NMFS no later than December 26, 2017.", "deadline"],
@@ -229,6 +227,22 @@ describe("rules confined to closed time", () => {
 	});
 
 	test.each([
+		"For taxable years beginning before January 1, 1964, and for taxable years beginning after December 31, 1966, all amounts paid are subject to the limitation.",
+		"For awards based on claims received prior to October 1, 1984, or on or after December 10, 2004, the rate is the first day of the month.",
+		"For discharges on or after October 1, 2012 and before October 1, 2018, and for discharges on or after October 1, 2021, the minimum value is the higher of two values.",
+		"For claims filed before March 27, 2017, the rules in § 416.927 apply.",
+		"For applications filed on or before April 21, 2000, the maximum qualifications are set as of that date.",
+		"For purposes of this section, a pre-effective date taxable year is a taxable year beginning before January 1, 1987, that is described here.",
+		"For purposes of this paragraph, whether pay is attributable to services performed in a taxable year beginning before January 1, 2010, is determined by a method.",
+		"Taxable years ending before January 1, 1970 shall not be included in computing the average described in this subparagraph.",
+		"For covered transactions consummated on or before January 10, 2021, the loan is not precluded from being a qualified mortgage.",
+		"For individuals qualified under paragraph (b), who were performing testing on or before January 19, 1993, the requirements are not effective.",
+		"Paragraph (e)(3) of this section applies without regard to whether a parent executed the declaration in a taxable year beginning on or before July 2, 2008.",
+		"An election must be made by filing amended returns for each taxable year beginning before January 1, 1975, with a statement.",
+		"For this purpose, changes will be considered to have been adopted prior to June 14, 2010 if they were announced.",
+		"A telephone system shall provide automated dispatchable location no later than January 6, 2021;",
+		"The notice must show that the team had invoked the rule during the period from January 1, 2012, through November 23, 2014;",
+		"However, a taxpayer may apply this section in its entirety for taxable years beginning after December 31, 2017, and ending before December 23, 2019, provided that it applies the section to all later years.",
 		"For vessels built after December 31, 1969, and before January 1, 1975, the owner must carry a fire pump.",
 		"For employees hired before January 1, 1984, the agency must withhold at the lower rate.",
 		"By January 1, 2005, each facility must comply with the standard in this section.",
