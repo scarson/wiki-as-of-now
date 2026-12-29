@@ -45,7 +45,7 @@ const CONTINUES =
 
 const EXAMPLE_PARAGRAPH = /^(?:\([^)\s]{1,5}\)\s*)*Examples?\b/;
 /** Lettered or lone-initial actors ("Employee A", "B paid") mark a made-up story. */
-const STORY = /\b(?:Corporation|Corp\.|Employee|Employer|Taxpayer|Company|Partnership|Bank|Trust|Plan|State|Borrower|Participant|Individual|Member|Firm|Seller|Buyer|Patient|Hospital)\s+(?:[A-HJ-Z]|[A-Z]{2})(?=[\s,.;'’](?!\.))|(?:^|[\s,])(?:[B-HJ-Z]|A(?= (?:is|was|has|had|must|may|will|sells|sold|paid|filed|makes|made|elects|elected)\b))(?=(?:'s|’s)?\s+(?:is|was|has|had|must|may|will|sells|sold|paid|pays|filed|files|makes|made|elects|elected|buys|bought|owns|owned|receives|received|transfers|transferred)\b)|\bthe same facts\b/;
+const STORY = /\bCORP \d|\b(?:Corporation|Corp\.|Employee|Employer|Taxpayer|Company|Partnership|Bank|Trust|Plan|State|Borrower|Participant|Individual|Member|Firm|Seller|Buyer|Patient|Hospital)\s+(?:[A-HJ-Z]|[A-Z]{2})(?=[\s,.;'’](?!\.))|(?:^|[\s,])(?:[B-HJ-Z]|A(?= (?:is|was|has|had|must|may|will|sells|sold|paid|filed|makes|made|elects|elected)\b))(?=(?:'s|’s)?\s+(?:is|was|has|had|must|may|will|sells|sold|paid|pays|filed|files|makes|made|elects|elected|buys|bought|owns|owned|receives|received|transfers|transferred)\b)|\bthe same facts\b/;
 
 /** The passage speaking about itself. */
 const SELF = "(?:section|paragraph|subpart|part|subparagraph|appendix|rule|regulation|regulations|provision|provisions|exemption|exception|waiver|authority|program|requirement|requirements|SFAR|Special Federal Aviation Regulation)";
@@ -63,7 +63,7 @@ const TAKES_OVER = new RegExp(`(?:[,;]|\\band)\\s+(?:on and after|on or after|be
 
 /** A run-in heading that confines its paragraph to a closed period: "Accident years 1988 through 1991." */
 const NOT_A_HEADING = /^(?:§|(?:However|See|Section|For purposes|Applicability|Effective)\b)|\bsee\b|\b(?:evidence|proof|persons?|means|that|who|which|consistent|last|latest|base|declaration|participation|taxes|sales|arising|carried)\b|\b(?:carryovers?|limitation|losses?|property|amounts?) from\b/i;
-const LEADS_ELSEWHERE = /\bdo(?:es)? not include\b|\bbase period\b|\b[Ss]ee\b|\bsubsequent\b|\brevised as of\b|\bas (?:it appeared|contained) in\b/;
+const LEADS_ELSEWHERE = /\bare contained in §|\bdo(?:es)? not include\b|\bbase period\b|\b[Ss]ee\b|\bsubsequent\b|\brevised as of\b|\bas (?:it appeared|contained) in\b/;
 const PERIOD_HEADING = /\b(?:(?:taxable|tax|fiscal|cost reporting|calendar|reporting|crop|award|rate) (?:years?|periods?)|distributions?|discharges|services|reports|returns|elections (?:made|filed)|expenditures)\b(?:(?!\b(?:from|sales?|property|held|established|acquired|transferred|grants|deaths?|loans?|declaration|executed|taxes)\b)[^.;,]){0,100}?\b(?:before|prior to|through|until)\s+$/i;
 
 /** States a past amount or rule: "Prior to 1988, the special tax rates were as follows". */
@@ -114,7 +114,7 @@ const IN_FORCE = /\b(?:effective|appl(?:y|ies)|applicable|in effect|in force|enf
 const PAYS_FOR = /\b(?:shall|must) pay\b[^.;]{0,80}\bfor the period\s+$/i;
 
 /** A main rule goes on and only an exception or a starting point carries the date. */
-const EXCEPTION = /\b(?:except(?: that| for)|provided,? (?:(?:however,? )?that\b|(?=until\b|through\b|before\b))|beginning with|commencing (?:with|on)|starting with)\b[^;]*$/i;
+const EXCEPTION = /\b(?:except(?: that| for| where| when)|provided,? (?:(?:however,? )?that\b|(?=until\b|through\b|before\b))|beginning with|commencing (?:with|on)|starting with)\b[^;]*$/i;
 
 /** Words that turn a clause into a test of who or what is covered. */
 const SORTS = /\b(?:that|which|who|whose|if|when|where|unless|having|with respect to|considered as|including|evidence of|history of)\b/i;
@@ -122,7 +122,7 @@ const SORTS = /\b(?:that|which|who|whose|if|when|where|unless|having|with respec
 /** Things that come and go with the calendar: once the time is past, no further one can arise. */
 const PASSING = /\b(?:(?:taxable|tax|plan|performance|fiscal|calendar|award|crop|reporting|payment|policy|program|school|benefit|contract|rate|water) (?:years?|periods?)|cost reporting periods?|months?|quarters?|payments?|benefits|services|discharges|gifts?|valuation date|returns?|reports?|statements?|notices?|tests?|testing|training|expenditures|refunds?|distributions?|representations|purchases|prospectus(?:es)?|premiums?|dividends|amendments?|redeterminations|elections?)\b/i;
 /** Things that outlast the day they began, so a date only sorts them into groups. */
-const LASTING = /\b(?:vessels?|ships?|aircraft|airplanes?|buildings?|plants?|structures?|facilit(?:y|ies)|equipment|engines?|motors?|vehicles?|mines?|wells?|property|assets?|loans?|bonds?|debts?|obligations?|contracts?(?! (?:years?|periods?))|leases?|permits?|licen[sc]\w*|employees?|employed|hired|appoint\w*|persons? who|individuals? who|who (?:was|were|is|are|has|had)|claims?|applications?|petitions?|certifications?|awards?|transactions|transfers|purposes of|whether|last (?:taxable|fiscal) year|anyone who|those who|veterans?|members? who|born|stock|partnerships?|constructed|installed|built|erected|manufactured|placed in service|acquired|established|carr(?:y|ied|yovers?)|grandfathered|status|installment|annuit(?:y|ies)|trusts? created|decedents?|dying|deaths?)\b/i;
+const LASTING = /\b(?:vessels?|ships?|aircraft|airplanes?|buildings?|plants?|structures?|facilit(?:y|ies)|equipment|engines?|motors?|vehicles?|mines?|wells?|property|assets?|loans?|bonds?|debts?|obligations?|contracts?(?! (?:years?|periods?))|leases?|permits?|licen[sc]\w*|employees?|employed|hired|appoint\w*|persons? who|individuals? who|who (?:was|were|is|are|has|had)|claims?|applications?|petitions?|certifications?|awards?|transactions|transfers|purposes of|whether|last (?:taxable|fiscal) year|hospitals? (?:that|with|which)|most recent|services performed|cases on|anyone who|those who|veterans?|members? who|born|stock|partnerships?|constructed|installed|built|erected|manufactured|placed in service|acquired|established|carr(?:y|ied|yovers?)|grandfathered|status|installment|annuit(?:y|ies)|trusts? created|decedents?|dying|deaths?)\b/i;
 /** The dated years feed a sum or an average, so the date is an ingredient and not an end. */
 const INGREDIENT = /\b(?:included|excluded|disregarded|taken into account|computing|average)\b/;
 const inPassingTime = (words: string) => PASSING.test(words) && !LASTING.test(words.replace(/\btransfers\b(?=[^;]*\bvaluation date\b)/gi, ""));
@@ -209,7 +209,7 @@ function reopens(body: string, all: DateMention[]): boolean {
 
 function classifyConfined(body: string, d: DateMention, all: DateMention[], before: string, after: string): FindingKind | null {
 	if (SELF_LAPSES.test(before)) return "self-expiry";
-	if (reopens(body, all) || /\bprovided that\b|\bin its entirety\b/.test(body)) return null;
+	if (reopens(body, all) || /\bprovided that\b|\bin its entirety\b|\bin no event\b/.test(body)) return null;
 	const applies = SELF_APPLIES.exec(before);
 	if (applies && closes(after) && new RegExp(`\\b${BEFORE}\\s+$`, "i").test(before)) {
 		const words = applies[1];
@@ -225,7 +225,7 @@ function classifyConfined(body: string, d: DateMention, all: DateMention[], befo
 	if (new RegExp(`^${LEAD_IN}(?:until|through)\\s+$`, "i").test(before) && rulesAfter(after)) return "window";
 	if (EXCEPTION.test(before)) return null;
 	if (/\b(?:no|not) later than\s+$/i.test(before) && ((DEADLINE.test(before) && !KEEPS_PROVIDING.test(before)) || /\bmay be (?:submitted|filed|made)\b[^;]{0,90}$/i.test(before))) return "deadline";
-	if ((BY_SENDING.test(before) && !/\b(?:beginning|ending|made|issued|filed|paid)\s+(?:on or )?before\s+$/i.test(before)) || (WITHIN_DAYS.test(before) && ACT_WITHIN.test(before))) return "deadline";
+	if ((BY_SENDING.test(before) && /\b(?:must|shall|may|should)\b/.test(before) && !/\b(?:beginning|ending|made|issued|filed|paid)\s+(?:on or )?before\s+$/i.test(before)) || (WITHIN_DAYS.test(before) && ACT_WITHIN.test(before))) return "deadline";
 	if (DEADLINE_FIRST.test(before) && THEN_ACT.test(after)) return "deadline";
 	if (DUTY_OPEN.test(before) && ACT_NEXT.test(after)) return "deadline";
 	return null;

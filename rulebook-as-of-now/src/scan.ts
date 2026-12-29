@@ -36,8 +36,8 @@ export function scanSection(s: Section, asOf: string, index: RulebookIndex | nul
 	const out: LocatedFinding[] = [];
 	const history = s.history || s.partSource;
 	const base = { title: s.title, chapter: s.chapter, part: s.part, section: s.section, type: s.type, heading: s.heading, history };
-	// A table of contents repeats captions; the captioned text is judged where it stands.
-	const contents = /\b(?:table of contents|outline of)\b/i.test(s.heading);
+	// A table of contents repeats captions, which are judged where they stand; illustrations tell made-up stories.
+	const contents = /\b(?:table of contents|outline of|illustrations?)\b/i.test(s.heading);
 	for (const p of s.passages) {
 		const place = { ...base, label: p.label, passage: p.index, context: p.context };
 		if (!p.example && !contents) for (const f of detectText(p.text, asOf, p.context)) {
