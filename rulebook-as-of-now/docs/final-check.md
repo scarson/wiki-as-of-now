@@ -112,8 +112,8 @@ Written 2026-12-29, before any change made in answer to the second check and bef
 
 **Why more years.** The builder has now read every later removal from 2017 on. The Government Publishing Office keeps yearly editions of the whole Code from before that, so earlier years can supply both new practice material and an unread test.
 
-- **To learn from.** The 2000 edition compared with the 2010 edition, and removals named in rules from 2001 to 2009. Also everything already read.
-- **Sealed for the catch rate.** The 2013 edition compared with the copy of 2017-01-03, and removals named in rules published from 2013-10-02 to 2016-12-31, at every agency. None of these rules, removals or listings will be read before the freeze. Same two questions to reviewers, same rubric. **Target: more than half of the removals visible in the text.**
+- **To learn from.** The 2000 edition compared with the 2010 edition, and removals named in rules from 2001 to 2009. Also everything already read. Removals at the 52 held-back agencies are left out here.
+- **Sealed for the catch rate.** The 2013 edition compared with the 2017 edition (the 2017-01-03 copy lacks four large titles), and removals named in rules published from 2013-10-02 to 2016-12-31, at every agency. None of these rules, removals or listings will be read before the freeze. Same two questions to reviewers, same rubric. **Target: more than half of the removals visible in the text.**
 - **Sealed for precision.** 300 passages from the 52 agencies held back until the second check. That check's reading showed the builder only the seven it got wrong; those and every passage drawn before are left out, and the builder looks at no other finding from these agencies. Two reviewers. **Target: 95%.**
 
 One known limit: the detector knows how agencies wrote in 2017 and later, and much of that text also stood in 2013. The passages in the test, though, had all been removed by 2017.

@@ -1,5 +1,5 @@
 // ABOUTME: Measures how much of what agencies later removed as obsolete was already on the list made from the frozen copy.
-// ABOUTME: Usage: scripts/run.sh catch-rate <frozen> <freeze-date> <end> <end-date> <builder|opened|sealed|unread-years> <out.json>
+// ABOUTME: Usage: scripts/run.sh catch-rate <frozen> <freeze-date> <end> <end-date> <builder|opened|visible|sealed|unread-years|all> <out.json>
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { agencyLookup } from "../src/agencies.ts";
 import { baselineFindings } from "../src/baseline.ts";
@@ -11,13 +11,13 @@ import { goneFrom, namedRemovals } from "../src/removals.ts";
 import { scanSection, type LocatedFinding } from "../src/scan.ts";
 
 const [frozen, freezeDate, end, endDate, side, outFile] = process.argv.slice(2);
-if (!outFile) throw new Error("usage: catch-rate <frozen> <freeze-date> <end> <end-date> <builder|opened|sealed|unread-years> <out.json>");
+if (!outFile) throw new Error("usage: catch-rate <frozen> <freeze-date> <end> <end-date> <builder|opened|visible|sealed|unread-years|all> <out.json>");
 const lookup = agencyLookup(JSON.parse(readFileSync("data/agencies.json", "utf8")));
 const split = JSON.parse(readFileSync("data/split.json", "utf8"));
 
 const opened = (parent: string) => split.opened.includes(parent);
 /** "unread-years" is every agency except the opened ones: the builder has read none of their later removals. */
-const onSide = (parent: string) => side === "opened" ? opened(parent) : side === "unread-years" ? !opened(parent) : side === "sealed" ? isSealed(parent, split) : !isSealed(parent, split) && !opened(parent);
+const onSide = (parent: string) => side === "all" ? true : side === "visible" ? !isSealed(parent, split) : side === "opened" ? opened(parent) : side === "unread-years" ? !opened(parent) : side === "sealed" ? isSealed(parent, split) : !isSealed(parent, split) && !opened(parent);
 
 const ended = endedMatcher(JSON.parse(readFileSync("data/ended.json", "utf8")));
 const dayBefore = (iso: string) => new Date(Date.parse(`${iso}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
