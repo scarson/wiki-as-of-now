@@ -323,7 +323,7 @@ function classifyConfined(body: string, d: DateMention, all: DateMention[], befo
 	if (EXCEPTION.test(before)) return null;
 	if (/\b(?:no|not) later than\s+$/i.test(before) && ((DEADLINE.test(before) && !KEEPS_PROVIDING.test(before) && !/\bmust have been\b/.test(before)) || /\bmay (?:be (?:submitted|filed|made)|submit|file|apply|request|elect)\b[^;]{0,90}$/i.test(before))) return "deadline";
 	if ((BY_SENDING.test(before) && /\b(?:must|shall|may|should)\b/.test(before) && !/\b(?:beginning|ending|made|issued|filed|paid)\s+(?:on or )?before\s+$/i.test(before)) || (WITHIN_DAYS.test(before) && ACT_WITHIN.test(before))) return "deadline";
-	if (DEADLINE_FIRST.test(before) && THEN_ACT.test(after)) return "deadline";
+	if (DEADLINE_FIRST.test(before) && THEN_ACT.test(after) && !/\b(?:establish|implement|develop) and maintain\b/.test(after)) return "deadline";
 	if (DUTY_OPEN.test(before) && ACT_NEXT.test(after)) return "deadline";
 	return null;
 }

@@ -419,6 +419,7 @@ describe("what the first final check showed was missing", () => {
 		"Each owner that operates a vessel built between October 12, 2004 and July 12, 2005 shall carry the certificate.",
 		"You may delay replacing the engine until 2013 or until the vessel is sold.",
 		"Requirements for engines built in 2010 and 2011—(1) Labels.",
+		"On or before September 30, 1971, each operator of a surface mine shall establish and maintain a program of instruction and shall publish a copy.",
 		"The report shall cover vehicles registered by September 30, 2011.",
 		"Vessels documented by September 30, 2011 must file each year.",
 		"Submit the report for facilities built before September 20, 2021.",
