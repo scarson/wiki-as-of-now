@@ -78,3 +78,30 @@ Written 2026-12-29, before any change made in answer to the first check.
 Passages drawn for the first check are left out of the new draw.
 
 The first result stays on record whatever the second one shows.
+
+## Results of the second check (2026-12-29)
+
+The accuracy target was met. The catch-rate target was missed again.
+
+**Precision: 97.7%, target 95%.** Each of two independent reviewers judged 293 of 300 passages truly expired, and they gave the same answer on all 300. That much agreement was checked for copying: their reasons are worded differently and neither opened the other's file. With 300 passages the true share is likely between 95% and 99%.
+
+| Kind | Passages | Judged expired |
+|---|---|---|
+| Dead references | 216 | 212 |
+| Passed dates | 68 | 66 |
+| Ended agencies and programs | 16 | 15 |
+
+The figure leans on dead references, which make up most of the list in these agencies.
+
+**Catch rate: 21%, target more than half.** 287 named removals were found. One reviewer read each; 128 had been taken out because they had run out, and in 53 of those the words themselves showed it.
+
+| Removals counted | Number | Our list | Unchanged WikiAsOfNow detector |
+|---|---|---|---|
+| All that had run out | 128 | 13 (10%) | 6 (5%) |
+| Visible in the text | 53 | 11 (21%) | 3 (6%) |
+| Visible, agencies used in practice, later years | 49 | 11 | 3 |
+| Visible, agencies still sealed | 4 | 0 | 0 |
+
+The figure as of the day before each rule is the same. Practice had shown 28 of 42, on removals the list had been improved on. Most of that gain did not carry over: it came from learning particular wordings, not the general pattern.
+
+Every passage, removal and answer is in `data/final-check-2/`.

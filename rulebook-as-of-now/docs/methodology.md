@@ -38,6 +38,34 @@ Lessons that changed the rules:
 - **Programs have tails.** Closed loan programs still have loans, and closed immigration programs still have cases. Programs with a live tail were left out of the table altogether, at a known cost in catches.
 - **Being named is not being relied on.** "As amended by", clause titles, citation titles and definitions name an ended thing without giving it work.
 
+## After the first sealed check
+
+The first check missed both targets ([docs/final-check.md](final-check.md) has the figures). Two things were wrong: a few sentence shapes let live rules through, and the list was too short.
+
+**Opening some agencies.** Removals from seven of the held-back agencies had now been read, so those agencies became practice material and stay out of any later test. The other 52 stayed sealed, and a second check was written down before any code changed.
+
+**Looking for what the list misses.** Until then, practice rounds only sampled what was listed, which cannot show a gap. In four studies reviewers read random unlisted paragraphs that mention an old date and marked the ones that had run out. The detector as frozen finds 70 of 163, 43 of 113, 52 of 132 and 29 of 118 of those. So the list is still well short of complete: most expired passages worded in unusual ways are not on it.
+
+**Every added sentence shape cost accuracy at first.** Later rounds, dated passages unless noted, each on passages not read before:
+
+| Round | Share right |
+|---|---|
+| 13 | 207 of 240 |
+| 14 | 227 of 240 |
+| 15, all kinds | 286 of 300 |
+| 16, all kinds | 292 of 300 |
+| 17 | 222 of 240; ended agencies and programs 51 of 60 |
+| 18 | 233 of 240 |
+| 19 | 226 of 240; references 58 of 60 |
+| 20 | 223 of 240 |
+| 21 | 230 of 240 |
+
+What those rounds taught, beyond the lessons above:
+
+- **A deadline can start a duty.** "Must comply by" and "must have access by" begin something. "Must submit by" finishes something. The verb decides.
+- **Half a sentence can stay alive.** "By October 1, 1998, or before beginning service" still binds the next carrier.
+- **Dates that sort people outlive themselves.** Someone who was covered before 2018 may still carry that status.
+
 ## Considered and dropped
 
 - *Everything that mentions an old year.* Tens of thousands of hits, mostly history and citations.
@@ -55,6 +83,7 @@ Lessons that changed the rules:
 
 ## Still uncertain
 
+- Dated passages are the harder kind. A mixed sample scores higher because most listings are dead references.
 - Reviewers are AI models. Two that agree may share a blind spot, and a regulatory lawyer might draw the line elsewhere.
 - Agencies clean up unevenly. Text they removed is a convenient yardstick but not a random sample of expired text.
 - Many removals called "obsolete" are moves, mergers or policy changes, with nothing in the words to detect. The catch rate is reported with and without them.
