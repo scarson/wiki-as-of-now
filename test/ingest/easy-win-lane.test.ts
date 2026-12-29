@@ -100,6 +100,7 @@ describe("getEasyWinLane", () => {
     const exec = freshTestExecutor();
     await seedEasyWin(exec);
     await exec.prepare("UPDATE eligibility_verdicts SET gate_version = '1.0.0'").run();
+    await exec.prepare("UPDATE stale_candidates SET detector_version = '1.0.0', sentence_text = 'superseded claim'").run();
     const eligibility = () => evaluatePersistedEligibility(exec, PAGE_ID, REVISION_ID);
     const seeds = () => selectResearchSeeds(exec, { gateVersion: GATE_VERSION, limit: 1, now: NOW.toISOString() });
     expect((await eligibility()).eligibility).toBe("human_only");
@@ -110,7 +111,21 @@ describe("getEasyWinLane", () => {
     const lane = await getEasyWinLane(exec, { fetchFn: seedFetch, now: NOW });
     expect(lane.items.map(item => item.pageId)).toEqual([PAGE_ID]);
     expect((await eligibility()).eligibility).toBe("easy_win");
-    expect(await seeds()).toHaveLength(1);
+    const selected = await seeds();
+    expect(selected).toHaveLength(1);
+    expect(selected[0].input.claimText).not.toBe("superseded claim");
+  });
+
+  it("skips a page whose candidates all disappear on detector revalidation", async () => {
+    const exec = freshTestExecutor();
+    await seedEasyWin(exec);
+    await exec.prepare("UPDATE stale_candidates SET detector_version = '1.0.0'").run();
+    const fetchFn = singleFetch(envelope({ pageId: PAGE_ID, title: "Artemis program",
+      revisionId: REVISION_ID, content: "The mission ended in 2021." }));
+    const lane = await getEasyWinLane(exec, { fetchFn, now: NOW });
+    expect(lane.summary.skipped).toEqual([{ pageId: PAGE_ID, outcome: "no_candidates" }]);
+    expect(lane.items).toEqual([]);
+    expect(await selectResearchSeeds(exec, { gateVersion: GATE_VERSION, limit: 1, now: NOW.toISOString() })).toEqual([]);
   });
 
   it("surfaces a page whose re-fetch is still easy-win at the same revision", async () => {

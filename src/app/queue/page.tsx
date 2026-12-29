@@ -33,13 +33,14 @@ interface EasyWinLaneResult {
     considered: number;
     surfaced: number;
     deferred: number;
-    skipped: { pageId: number; outcome: "demoted" | "revision_drift" | "article_gone" | "fetch_unavailable" }[];
+    skipped: { pageId: number; outcome: "demoted" | "revision_drift" | "article_gone" | "fetch_unavailable" | "no_candidates" }[];
   };
 }
 
 const SKIP_LABELS: Record<string, string> = {
   demoted: "demoted from the lane",
   revision_drift: "revision changed since detection",
+  no_candidates: "no stale claims found on recheck",
   article_gone: "article no longer reachable",
   fetch_unavailable: "Wikimedia fetch unavailable",
 };

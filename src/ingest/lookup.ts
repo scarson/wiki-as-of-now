@@ -8,7 +8,7 @@ import { verdictStatement } from "../db/eligibility-verdicts";
 import { evaluatePersistedEligibility } from "../safelane/persisted-eligibility";
 import { parseArticle } from "../detector/parse";
 import { detectStaleClaims, DETECTOR_VERSION } from "../detector/detect";
-import { fetchArticle, toArticleMetadata, type FetchLike } from "./wikimedia";
+import { fetchArticle, toArticleMetadata, type FetchLike, type FetchedArticle } from "./wikimedia";
 import { evaluateEligibility, GATE_VERSION } from "../safelane/eligibility";
 
 export interface LookupOptions {
@@ -47,10 +47,16 @@ export async function lookupAndPersist(
   title: string,
   options: LookupOptions = {}
 ): Promise<LookupResult> {
-  const asOfYear = options.asOfYear ?? new Date().getUTCFullYear();
-
   const fetched = await fetchArticle(title, { fetchFn: options.fetchFn, userAgent: options.userAgent });
+  return persistFetchedArticle(db, fetched, options);
+}
 
+export async function persistFetchedArticle(
+  db: SqlExecutor,
+  fetched: FetchedArticle,
+  options: Pick<LookupOptions, "asOfYear" | "now">
+): Promise<LookupResult> {
+  const asOfYear = options.asOfYear ?? new Date().getUTCFullYear();
   const parsed = parseArticle({
     title: fetched.title,
     revisionId: fetched.revisionId,

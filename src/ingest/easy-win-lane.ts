@@ -6,6 +6,8 @@ import { selectLanePageIds, upsertVerdict, deleteVerdict } from "../db/eligibili
 import { makeAuditLog } from "../db/audit-log";
 import { fetchArticle, toArticleMetadata, type FetchLike, ArticleNotFoundError, WikimediaUnavailableError, WikimediaResponseError } from "./wikimedia";
 import { evaluateEligibility, GATE_VERSION } from "../safelane/eligibility";
+import { DETECTOR_VERSION } from "../detector/detect";
+import { persistFetchedArticle } from "./lookup";
 
 export const DEFAULT_MAX_PAGES = 25;            // G14 fan-out cap (named, tunable); pagination deferred
 export const DEFAULT_FETCH_TIMEOUT_MS = 10_000; // per-page re-fetch wall-clock bound; a hung fetch can't stall the lane
@@ -21,7 +23,7 @@ async function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | { timedOut
   try { return await Promise.race([p, timeout]); } finally { clearTimeout(timer!); }
 }
 
-type Outcome = "surfaced" | "demoted" | "revision_drift" | "article_gone" | "fetch_unavailable";
+type Outcome = "surfaced" | "demoted" | "revision_drift" | "article_gone" | "fetch_unavailable" | "no_candidates";
 export interface EasyWinItem { pageId: number; title: string; revisionId: number; candidates: PersistedCandidate[]; }
 export interface EasyWinLaneResult {
   items: EasyWinItem[];
@@ -84,8 +86,16 @@ async function revalidate(db: SqlExecutor, pageId: number, storedRev: StoredArti
 
   const decision = evaluateEligibility(toArticleMetadata(fetched), now, GATE_VERSION);
 
-  const candidates = await getCandidatesByPageId(db, pageId);
-  const drifted = fetched.revisionId !== storedRev.revisionId;
+  let candidates = await getCandidatesByPageId(db, pageId);
+  let drifted = fetched.revisionId !== storedRev.revisionId;
+  // A gate approval must not make superseded detections eligible for paid research.
+  const refresh = !drifted && decision.eligibility === "easy_win" &&
+    candidates.some(c => c.detectorVersion !== DETECTOR_VERSION);
+  if (refresh) {
+    const capture = await persistFetchedArticle(db, fetched, { now, asOfYear: now.getUTCFullYear() });
+    candidates = capture.candidates;
+    drifted = capture.revisionId !== fetched.revisionId;
+  }
   const revisionMatches =
     !drifted &&
     candidates.every(c => c.sourceRevisionId === fetched.revisionId); // defense-in-depth: Phase-3 shared-liveRev makes these equal; assert, don't assume
@@ -102,13 +112,17 @@ async function revalidate(db: SqlExecutor, pageId: number, storedRev: StoredArti
   //    revision would be re-selected and re-fetched on every read, eating the maxPages cap.
   if (drifted) {
     await deleteVerdict(db, pageId, storedRev.revisionId, GATE_VERSION);
-  } else {
+  } else if (!refresh) {
     await upsertVerdict(db, { pageId, revisionId: fetched.revisionId, gateVersion: GATE_VERSION,
       eligibility: decision.eligibility, reasons: decision.reasons, evaluatedAt: now.toISOString() });
   }
 
   // POSITIVE ALLOWLIST — the ONLY include path.
   if (decision.eligibility === "easy_win" && fetched.pageId === pageId && revisionMatches) {
+    if (candidates.length === 0) {
+      await audit(decision.eligibility, decision.reasons, fetched.revisionId, "no_candidates");
+      return { outcome: "no_candidates" };
+    }
     await audit(decision.eligibility, decision.reasons, fetched.revisionId, "surfaced");
     return { outcome: "surfaced", item: { pageId, title: fetched.title, revisionId: fetched.revisionId, candidates } };
   }
