@@ -2,9 +2,10 @@
 // ABOUTME: Deterministic (no LLM, G10); supplies asOfYear from the app clock, keeping the detector clockless.
 import type { SqlExecutor } from "../db/client";
 import type { EligibilityDecision } from "../domain/types";
-import { upsertArticle, insertCandidates, getCandidatesByPageId, type PersistedCandidate } from "../db/articles";
-import { makeAuditLog } from "../db/audit-log";
-import { upsertVerdict } from "../db/eligibility-verdicts";
+import { articleStatement, candidateStatements, getArticleCapture, type PersistedCandidate } from "../db/articles";
+import { appendStatement } from "../db/audit-log";
+import { verdictStatement } from "../db/eligibility-verdicts";
+import { evaluatePersistedEligibility } from "../safelane/persisted-eligibility";
 import { parseArticle } from "../detector/parse";
 import { detectStaleClaims, DETECTOR_VERSION } from "../detector/detect";
 import { fetchArticle, toArticleMetadata, type FetchLike } from "./wikimedia";
@@ -66,14 +67,14 @@ export async function lookupAndPersist(
   // One shared revision id: article row, candidates, and verdict all describe this exact snapshot.
   const liveRev = fetched.revisionId;
 
-  await upsertArticle(db, {
+  const article = articleStatement(db, {
     pageId: fetched.pageId,
     title: fetched.title,
     revisionId: liveRev,
-    fetchedAt: new Date().toISOString(),
+    fetchedAt: fetched.fetchedAt,
   });
-  await insertCandidates(db, fetched.pageId, liveRev, candidates);
-  await upsertVerdict(db, {
+  const claims = await candidateStatements(db, fetched.pageId, liveRev, candidates);
+  const verdict = verdictStatement(db, {
     pageId: fetched.pageId,
     revisionId: liveRev,
     gateVersion: GATE_VERSION,
@@ -82,7 +83,7 @@ export async function lookupAndPersist(
     evaluatedAt: new Date().toISOString(),
   });
 
-  await makeAuditLog(db).append({
+  const lookupAudit = appendStatement(db, {
     actor: "system",
     eventType: "article.lookup",
     payload: {
@@ -94,7 +95,7 @@ export async function lookupAndPersist(
   });
 
   // Identifiers/codes only — never title, wikitext, or any document content (G13/R4-7).
-  await makeAuditLog(db).append({
+  const eligibilityAudit = appendStatement(db, {
     actor: "system",
     eventType: "article.eligibility",
     payload: {
@@ -112,14 +113,15 @@ export async function lookupAndPersist(
     },
   });
 
-  const persisted = await getCandidatesByPageId(db, fetched.pageId);
+  await db.batch([article, ...claims, verdict, lookupAudit, eligibilityAudit]);
+
+  // An overlapping capture can win before or after our batch. Return the stored snapshot in either case.
+  const persisted = await getArticleCapture(db, fetched.pageId);
+  const eligibility = await evaluatePersistedEligibility(db, fetched.pageId, persisted.revisionId);
   return {
     pageId: fetched.pageId,
-    title: fetched.title,
-    revisionId: liveRev,
-    candidateCount: persisted.length,
-    candidates: persisted,
-    eligibility: decision.eligibility,
-    reasons: decision.reasons,
+    ...persisted,
+    candidateCount: persisted.candidates.length,
+    ...eligibility,
   };
 }

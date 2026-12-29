@@ -3,12 +3,14 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { lookupAndPersist } from "../../src/ingest/lookup";
-import { getCandidatesByPageId } from "../../src/db/articles";
+import { getArticleByPageId, getCandidatesByPageId } from "../../src/db/articles";
+import { betterSqliteExecutor } from "../../src/db/local-db";
+import { getVerdict } from "../../src/db/eligibility-verdicts";
 import { makeAuditLog } from "../../src/db/audit-log";
 import { parseArticle } from "../../src/detector/parse";
 import { detectStaleClaims, DETECTOR_VERSION } from "../../src/detector/detect";
 import type { FetchLike } from "../../src/ingest/wikimedia";
-import { freshTestExecutor } from "../helpers/db";
+import { freshTestDb, freshTestExecutor } from "../helpers/db";
 import { GATE_VERSION } from "../../src/safelane/eligibility";
 
 const PAGE_ID = 60758751;
@@ -37,7 +39,65 @@ const fixtureFetch: FetchLike = async () => ({
 
 const NOW = new Date("2026-06-06T00:00:00Z");
 
+function captureOptions(revid: number, content: string) {
+  const fetchFn: FetchLike = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      query: { pages: [{
+        pageid: PAGE_ID, ns: 0, title: "Alpha",
+        revisions: [{ revid, timestamp: "2020-01-01T00:00:00Z", slots: { main: { content } } }],
+      }] },
+    }),
+  });
+  return { fetchFn, asOfYear: AS_OF, now: NOW };
+}
+
 describe("lookupAndPersist", () => {
+  it.each(["before", "after"])("returns a coherent capture when a higher revision commits %s its batch", async (when) => {
+    const db = freshTestExecutor();
+    const winner = captureOptions(200, "{{Disputed}}\nThe school will open in 2016.");
+    const interleaved = {
+      ...db,
+      batch: async (statements: Parameters<typeof db.batch>[0]) => {
+        if (when === "before") await lookupAndPersist(db, "Alpha", winner);
+        await db.batch(statements);
+        if (when === "after") await lookupAndPersist(db, "Alpha", winner);
+      },
+    };
+    const result = await lookupAndPersist(interleaved, "Alpha", captureOptions(100, "The station will open in 2017."));
+    expect((await getArticleByPageId(db, PAGE_ID))?.revisionId).toBe(200);
+    const stored = await getCandidatesByPageId(db, PAGE_ID);
+    expect(stored).toMatchObject([{ sourceRevisionId: 200, sentenceText: "The school will open in 2016." }]);
+    expect(result).toMatchObject({ revisionId: 200, candidates: stored, eligibility: "human_only" });
+    expect(result.reasons).toContain("dispute_template:Disputed");
+  });
+
+  it("keeps a higher revision with no candidates when a delayed lookup arrives", async () => {
+    const db = freshTestExecutor();
+    const winner = await lookupAndPersist(db, "Alpha", captureOptions(200, "No candidates."));
+    expect(winner.candidates).toEqual([]);
+    const delayed = await lookupAndPersist(db, "Alpha", captureOptions(100, "The station will open in 2017."));
+    expect(delayed).toEqual(winner);
+    expect(await getCandidatesByPageId(db, PAGE_ID)).toEqual([]);
+  });
+
+  it("preserves the complete previous capture when the eligibility audit fails", async () => {
+    const raw = freshTestDb();
+    const db = betterSqliteExecutor(raw);
+    const first = await lookupAndPersist(db, "Alpha", captureOptions(100, "The station will open in 2017."));
+    const audit = await makeAuditLog(db).read();
+    raw.exec(
+      "CREATE TRIGGER fail_audit BEFORE INSERT ON audit_log WHEN NEW.event_type = 'article.eligibility' " +
+        "BEGIN SELECT RAISE(ABORT, 'injected audit failure'); END"
+    );
+    await expect(lookupAndPersist(db, "Alpha", captureOptions(200, "No candidates."))).rejects.toThrow("injected audit failure");
+    expect((await getArticleByPageId(db, PAGE_ID))?.revisionId).toBe(100);
+    expect(await getCandidatesByPageId(db, PAGE_ID)).toEqual(first.candidates);
+    expect(await getVerdict(db, PAGE_ID, 200, GATE_VERSION)).toBeNull();
+    expect(await makeAuditLog(db).read()).toEqual(audit);
+  });
+
   it("fetches, detects, persists, and returns the persisted candidates", async () => {
     const exec = freshTestExecutor();
     const result = await lookupAndPersist(exec, "Artemis program", { fetchFn: fixtureFetch, asOfYear: AS_OF, now: NOW });

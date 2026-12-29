@@ -1,6 +1,6 @@
 // ABOUTME: Persistence + pre-filter query for safe-lane eligibility verdicts (advisory, never the surfacing authority).
 // ABOUTME: Keyed (page_id, revision_id, gate_version); upsert on re-eval; Stage-1 pre-filter for the easy-win lane.
-import type { SqlExecutor } from "./client";
+import type { SqlExecutor, SqlStatement } from "./client";
 import type { EligibilityDecision } from "../domain/types";
 
 export interface VerdictRecord {
@@ -13,15 +13,19 @@ export interface VerdictRecord {
 }
 
 export async function upsertVerdict(db: SqlExecutor, v: VerdictRecord): Promise<void> {
-  await db
+  await verdictStatement(db, v).run();
+}
+
+/** A revision-bound decision for the batch that persists the article and its claims. */
+export function verdictStatement(db: SqlExecutor, v: VerdictRecord): SqlStatement {
+  return db
     .prepare(
       "INSERT INTO eligibility_verdicts (page_id, revision_id, gate_version, eligibility, reasons_json, evaluated_at) " +
         "VALUES (?, ?, ?, ?, ?, ?) " +
         "ON CONFLICT(page_id, revision_id, gate_version) DO UPDATE SET " +
         "eligibility = excluded.eligibility, reasons_json = excluded.reasons_json, evaluated_at = excluded.evaluated_at"
     )
-    .bind(v.pageId, v.revisionId, v.gateVersion, v.eligibility, JSON.stringify(v.reasons), v.evaluatedAt)
-    .run();
+    .bind(v.pageId, v.revisionId, v.gateVersion, v.eligibility, JSON.stringify(v.reasons), v.evaluatedAt);
 }
 
 /** Removes a single verdict row. The lane prunes a stale (page, old_revision) verdict on

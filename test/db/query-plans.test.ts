@@ -54,7 +54,7 @@ describe("stale_candidates_page_id", () => {
     expect(maxId).toBe("SEARCH stale_candidates");
     expect(pageScoped).toHaveLength(4); // stored ids, mark unmatched, one claim, delete unmatched
     for (const plan of pageScoped) {
-      expect(plan).toContain("SEARCH stale_candidates USING INDEX stale_candidates_page_id (page_id=?");
+      expect(plan).toMatch(/SEARCH stale_candidates USING (?:COVERING )?INDEX stale_candidates_page_id \(page_id=\?/);
     }
   });
 

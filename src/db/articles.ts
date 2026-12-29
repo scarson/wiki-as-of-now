@@ -1,6 +1,6 @@
 // ABOUTME: Persistence for articles and their stale candidates — upsert, replace-on-detect (stable ids), read-back.
 // ABOUTME: Engine-neutral via the async SqlExecutor port; the natural key (page_id) is never fabricated.
-import type { SqlExecutor } from "./client";
+import type { SqlExecutor, SqlStatement } from "./client";
 import { DETECTOR_VERSION } from "../detector/detect";
 import type { StaleCandidate } from "../domain/types";
 
@@ -49,14 +49,19 @@ interface RawCandidateRow {
  * refreshes its title/revision/fetched-at rather than erroring or duplicating.
  */
 export async function upsertArticle(db: SqlExecutor, article: ArticleRecord): Promise<void> {
-  await db
+  await articleStatement(db, article).run();
+}
+
+/** A delayed capture must not move the article behind a revision already committed by another lookup. */
+export function articleStatement(db: SqlExecutor, article: ArticleRecord): SqlStatement {
+  return db
     .prepare(
       "INSERT INTO articles (page_id, title, revision_id, fetched_at) VALUES (?, ?, ?, ?) " +
         "ON CONFLICT(page_id) DO UPDATE SET title = excluded.title, " +
-        "revision_id = excluded.revision_id, fetched_at = excluded.fetched_at"
+        "revision_id = excluded.revision_id, fetched_at = excluded.fetched_at " +
+        "WHERE excluded.revision_id >= articles.revision_id"
     )
-    .bind(article.pageId, article.title, article.revisionId, article.fetchedAt)
-    .run();
+    .bind(article.pageId, article.title, article.revisionId, article.fetchedAt);
 }
 
 /** Marks a row awaiting a match while a replacement batch runs. Real revision ids are positive, and the mark never commits. */
@@ -113,20 +118,33 @@ export async function insertCandidates(
   sourceRevisionId: number,
   candidates: StaleCandidate[]
 ): Promise<void> {
+  await db.batch(await candidateStatements(db, pageId, sourceRevisionId, candidates));
+}
+
+/** Prepared for the same batch as articleStatement. Only a winning capture may mark or insert claims. */
+export async function candidateStatements(
+  db: SqlExecutor,
+  pageId: number,
+  sourceRevisionId: number,
+  candidates: StaleCandidate[]
+): Promise<SqlStatement[]> {
   const [{ maxId }] = await db
     .prepare("SELECT COALESCE(MAX(id), 0) AS maxId FROM stale_candidates")
     .all<{ maxId: number }>();
   const storedIds = await storedIdsByClaim(db, pageId, maxId);
 
-  await db.batch([
-    db.prepare("UPDATE stale_candidates SET source_revision_id = ? WHERE page_id = ?").bind(UNMATCHED_REVISION, pageId),
+  const canReplace = "NOT EXISTS (SELECT 1 FROM articles WHERE page_id = ? AND revision_id > ?)";
+  return [
+    db.prepare("UPDATE stale_candidates SET source_revision_id = ? WHERE page_id = ? AND " + canReplace)
+      .bind(UNMATCHED_REVISION, pageId, pageId, sourceRevisionId),
     ...candidates.map(c =>
       db
         .prepare(
           "INSERT INTO stale_candidates " +
             "(id, page_id, section_heading, sentence_text, year, marker, score, explanation, detector_version, source_revision_id, surrounding_text) " +
-            "VALUES (COALESCE(?, (SELECT id FROM stale_candidates WHERE id > ? AND page_id = ? AND section_heading = ? " +
-            "AND sentence_text = ? AND year = ? AND source_revision_id = ? ORDER BY id LIMIT 1)), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) " +
+            "SELECT COALESCE(?, (SELECT id FROM stale_candidates WHERE id > ? AND page_id = ? AND section_heading = ? " +
+            "AND sentence_text = ? AND year = ? AND source_revision_id = ? ORDER BY id LIMIT 1)), ?, ?, ?, ?, ?, ?, ?, ?, ?, ? " +
+            "WHERE " + canReplace + " " +
             "ON CONFLICT(id) DO UPDATE SET marker = excluded.marker, score = excluded.score, explanation = excluded.explanation, " +
             "detector_version = excluded.detector_version, source_revision_id = excluded.source_revision_id, " +
             "surrounding_text = excluded.surrounding_text"
@@ -148,13 +166,15 @@ export async function insertCandidates(
           c.explanation,
           DETECTOR_VERSION,
           sourceRevisionId,
-          c.surroundingText
+          c.surroundingText,
+          pageId,
+          sourceRevisionId
         )
     ),
     db
       .prepare("DELETE FROM stale_candidates WHERE page_id = ? AND source_revision_id = ?")
       .bind(pageId, UNMATCHED_REVISION),
-  ]);
+  ];
 }
 
 /** Reads a page's persisted candidates, highest score first (stable on id). */
@@ -170,7 +190,11 @@ export async function getCandidatesByPageId(
     .bind(pageId)
     .all<RawCandidateRow>();
 
-  return rows.map(row => ({
+  return rows.map(persistedCandidate);
+}
+
+function persistedCandidate(row: RawCandidateRow): PersistedCandidate {
+  return {
     id: row.id,
     pageId: row.page_id,
     sectionHeading: row.section_heading,
@@ -182,7 +206,26 @@ export async function getCandidatesByPageId(
     detectorVersion: row.detector_version,
     sourceRevisionId: row.source_revision_id,
     surroundingText: row.surrounding_text,
-  }));
+  };
+}
+
+/** Reads the winning title, revision and candidates together, including a capture that found no claims. */
+export async function getArticleCapture(db: SqlExecutor, pageId: number) {
+  type CaptureRow = { title: string; revision_id: number } & (RawCandidateRow | { id: null });
+  const rows = await db
+    .prepare(
+      "SELECT a.title, a.revision_id, c.* FROM articles a " +
+        "LEFT JOIN stale_candidates c ON c.page_id = a.page_id AND c.source_revision_id = a.revision_id " +
+        "WHERE a.page_id = ? ORDER BY c.score DESC, c.id ASC"
+    )
+    .bind(pageId)
+    .all<CaptureRow>();
+  if (!rows.length) throw new Error("Captured article is missing");
+  return {
+    title: rows[0].title,
+    revisionId: rows[0].revision_id,
+    candidates: rows.flatMap(row => row.id === null ? [] : [persistedCandidate(row)]),
+  };
 }
 
 /** Reads a single article's persisted record by its natural key (page_id), or null if unknown. */
