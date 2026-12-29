@@ -23,7 +23,7 @@ const ONCE_DONE = "(?:initiated|designated|revised|developed|promulgated|reviewe
 const OPENING_LIMIT = new RegExp(`^\\d{0,3}(?:(?:However|Provided),?\\s+(?:that,?\\s+)?)?${TO}\\s+$`, "i");
 const ANY_TIME_BEFORE = /\bmay,? at any time (?:before|prior to)\s+$/i;
 /** What stands before the first date of a closed span: nothing but the time itself, or a statement that something is in force. */
-const SPAN_LEAD = /(?:^|[,;:]\s+(?:that\s+)?)(?:effective|(?:at any time |only )?(?:from|between|on or after|beginning(?: on)?)|(?:only )?(?:for|during) the (?:period|years?)(?: (?:from|of|beginning(?: on)?))?)\s+$/i;
+const SPAN_LEAD = /(?:^(?:(?:Notwithstanding|However|In addition|Except)\b[^;:]*,\s+)?|[;:]\s+|\bthat\s+)(?:effective|(?:at any time |only )?(?:from|between|on or after|beginning(?: on)?)|(?:only )?(?:for|during) the (?:period|years?)(?: (?:from|of|beginning(?: on)?))?)\s+$/i;
 const SPAN_IN_FORCE = /\b(?:shall|will) (?:be|remain) (?:effective|in effect|in force|valid|available|open)\s+(?:only\s+)?(?:from|between|for the period|during the period)\s+(?:from\s+)?$/i;
 const SPAN_JOIN = /^,?\s*(?:and|through|to|until|and\s+(?:on or )?before|(?:and\s+)?ending(?: on)?)\s+$/i;
 /** "are applicable until", "is staying the enforcement of … until", "is suspended until" */
@@ -47,9 +47,14 @@ const IN_THE_SEASON = /\b(?:must|shall|may|will) (?:not )?be (?:added|carried|us
 
 const yearly = (d: DateMention) => /year$|^season$/.test(d.kind);
 
+/** "in 2024 …, and will be adjusted in subsequent years", "must close by D, and conduct post-closure activities" */
+const GOES_ON = /\b(?:subsequent|later|succeeding|following) (?:fiscal |calendar |plan )?years?\b|\byears? after (?:19|20)\d\d\b|^(?:[^.;]|\.(?=\d))*\band (?:conduct|maintain|continue|comply|keep)\b|\b(?:be|is|are) final\b/;
+
 /** The duty belongs to a condition, supplies something lasting, finishes a standing plan, or follows another live clause. */
 function stillBinds(before: string, act: RegExpExecArray): boolean {
 	const lead = before.slice(0, act.index);
+	if (/(?:before|prior to)\s+$/.test(before) && (/^No\b|\bno\b|\bnot\b/.test(before) || /\bdispose\b/.test(act[0]))) return true;
+	if (/\b(?:for any period|costs?|charges|data|estimates?)\s*$/.test(before.replace(LAST_DAY, ""))) return true;
 	return COHORT.test(before.replace(LAST_DAY, "")) || /\bapply\b[^;]*\bto\b|\bon (?:or|and) after\b/.test(act[0]) || /\b(?:which|that|who|as (?:the )?[\w ]{1,40})\s*$/.test(lead) || (lead.includes(";") && MODAL.test(lead)) || /\b(?:plan|program)\b[^;]*\bcompleted\b/i.test(before)
 		|| (/^\w+ (?:\w+ly )?(?:provide|furnish|give)\b/i.test(act[0]) && !/\b(?:notice|notification|documentation|documents?|reports?|plans?|statements?|lists?|cop(?:y|ies)|certificat\w*|evidence|information|comments?|data)\b/i.test(act[1]));
 }
@@ -57,6 +62,7 @@ function stillBinds(before: string, act: RegExpExecArray): boolean {
 export function classifyClause(body: string, d: DateMention, all: readonly DateMention[]): FindingKind | null {
 	const before = body.slice(0, d.startOffset);
 	const after = body.slice(d.endOffset);
+	if (GOES_ON.test(after) || /\bexcept\b[^;]*$|^Beginning\b/.test(before)) return null;
 	const ends = ENDS_CLAUSE.test(after);
 
 	if (OPENING_LIMIT.test(before) && !HISTORY.test(after.slice(0, 160)) && /^,?\s+[a-z]/i.test(after)) return "window";
@@ -72,7 +78,7 @@ export function classifyClause(body: string, d: DateMention, all: readonly DateM
 	const holds = HOLDS.exec(before);
 	if (holds && ends && !SORTS.test(holds[1]) && !/\b(?:\w+ed|built|made|sold|born)\s*$/i.test(holds[1])) return "window";
 	if ((ONLY_YEARS.test(before) || NO_ENFORCEMENT.test(before)) && /^\s*(?:[.,;]|$|\s(?:solely|because)\b)/.test(after)) return "window";
-	if (RUNS_OUT.test(before) && !/\bissued\b|\bnumbers?\b[^;]*,/i.test(before) && !/\beffective [^;]*\d,? and\s+expires\s*$/i.test(before) && !SORTS.test(before.slice(-120)) && /^\s*(?:[.;,]|$)/.test(after)) return "self-expiry";
+	if (RUNS_OUT.test(before) && !/\bup until\b/.test(before) && !/\bissued\b|\bnumbers?\b[^;]*,/i.test(before) && !/\beffective [^;]*\d,? and\s+expires\s*$/i.test(before) && !SORTS.test(before.slice(-120)) && /^\s*(?:[.;,]|$)/.test(after)) return "self-expiry";
 
 	const act = ACTIVE.exec(before) ?? PASSIVE.exec(before);
 	if (act && ends && !SORTS.test(act[1]) && !CARRIES_ON.test(before) && !stillBinds(before, act)) return "deadline";
