@@ -123,3 +123,11 @@ One known limit: the detector knows how agencies wrote in 2017 and later, and mu
 **What we expect, written down in advance.** A miss on the catch rate. In a blind pilot, reviewers applying the rubric to the removals from both practice windows, mixed with 470 ordinary passages, flagged 43 of 107. Reviewers and list together reached 49 of 107 (46%), and only 16 of the 53 from after 2021. Much of what agencies remove as obsolete is a start date, a group fixed long ago, or a program whose end the text does not state. The rubric calls those live. So a strict list probably cannot reach half, whoever or whatever does the reading.
 
 Both earlier results stay on record whatever this one shows.
+
+## What the third check found
+
+Run once, 2026-12-29, on the frozen code. Evidence: `data/final-check-3/`.
+
+- **Precision: 177 of 178 (99.4%), both reviewers. Target met.** The plan said 300 passages, but only 178 unread ones were left at the 52 sealed agencies, so every one was judged. Cross-references 121 of 121, dates 52 of 52, ended programs 4 of 5. Both reviewers marked the same error: a protective-order rule for NAFTA panels, which the later agreement keeps alive for old cases (19 CFR 207.93(d)).
+- **Catch rate: 16 of 67 visible removals (24%), 18 (27%) as of the day before each rule. Target missed.** The unchanged detector caught 5 (7%). By what the text shows: dates 14 of 47, programs 0 of 14, cross-references 2 of 6. Of all 132 removals the agency said had run out, 17 (13%) were listed.
+- **Beside the earlier checks.** 12 of 42 (29%), 11 of 53 (21%), 16 of 67 (24%). Different years and mostly different agencies give the same answer: about a quarter.
