@@ -24,6 +24,13 @@ describe("MediaWiki", () => {
     expect(waits).toEqual([7000, 2000]);
     expect(wiki.requests).toBe(3);
   });
+  it("reads many articles at once and follows redirects back to the asked title", async () => {
+    const reply = { query: { redirects: [{ from: "Old", to: "New" }], pages: [{ title: "New", revisions: [{ revid: 5, timestamp: "2020-01-01T00:00:00Z", slots: { main: { content: "x" } } }] }, { title: "Gone", missing: true }] } };
+    const wiki = new MediaWiki(dir(), async () => Response.json(reply));
+    const got = await wiki.newest(["Old", "Gone"]);
+    expect([...got.keys()]).toEqual(["Old"]);
+    expect(got.get("Old")?.id).toBe(5);
+  });
   it("does not retry a refused request", async () => {
     const wiki = new MediaWiki(dir(), async () => new Response("no", { status: 403 }));
     await expect(wiki.list("A")).rejects.toThrow("HTTP 403");

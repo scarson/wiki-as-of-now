@@ -11,19 +11,26 @@ type Json = Record<string, unknown>;
 export type FetchLike = (url: string, init: { headers: Record<string, string> }) => Promise<Response>;
 
 const USER_AGENT = "open-promise-record/0.1 (read-only research; page-history study)";
-const IDS_PER_REQUEST = 20;
+const IDS_PER_REQUEST = 50;
+const TITLES_PER_REQUEST = 20;
+const MAX_TRIES = 10;
+const MAX_WAIT_S = 60;
 
 interface RawRevision { revid: number; timestamp: string; slots?: { main?: { content?: string } } }
-interface RawPage { missing?: boolean; revisions?: RawRevision[] }
+interface RawPage { title?: string; missing?: boolean; revisions?: RawRevision[] }
 
 export class MediaWiki {
   requests = 0;
-  constructor(
-    private cacheDir: string,
-    private fetchImpl: FetchLike = fetch,
-    private sleep: (ms: number) => Promise<void> = ms => new Promise(r => setTimeout(r, ms)),
-    private host = "https://en.wikipedia.org",
-  ) {
+  refused = 0;
+  private cacheDir: string;
+  private fetchImpl: FetchLike;
+  private sleep: (ms: number) => Promise<void>;
+  private host = "https://en.wikipedia.org";
+
+  constructor(cacheDir: string, fetchImpl: FetchLike = fetch, sleep: (ms: number) => Promise<void> = ms => new Promise(r => setTimeout(r, ms))) {
+    this.cacheDir = cacheDir;
+    this.fetchImpl = fetchImpl;
+    this.sleep = sleep;
     mkdirSync(cacheDir, { recursive: true });
   }
 
@@ -36,12 +43,12 @@ export class MediaWiki {
     if (existsSync(file)) return JSON.parse(gunzipSync(readFileSync(file)).toString("utf8")) as Json;
     for (let attempt = 0; ; attempt++) {
       this.requests++;
-      let wait = 2 ** attempt * 1000;
+      let wait = Math.min(2 ** attempt, MAX_WAIT_S) * 1000;
       let failure: string;
       try {
         const res = await this.fetchImpl(url, { headers: { "User-Agent": USER_AGENT, "Accept-Encoding": "gzip" } });
         const retry = Number(res.headers.get("retry-after"));
-        if (retry > 0) wait = retry * 1000;
+        if (retry > 0) wait = Math.max(wait, retry * 1000);
         if (res.ok) {
           const body = (await res.json()) as Json & { error?: { code: string } };
           if (!body.error) {
@@ -54,13 +61,14 @@ export class MediaWiki {
           failure = body.error.code;
         } else {
           failure = `HTTP ${res.status}`;
+          this.refused++;
           if (res.status < 500 && res.status !== 429) throw new Fatal(failure);
         }
       } catch (e) {
         if (e instanceof Fatal) throw e;
         failure = String(e);
       }
-      if (attempt >= 5) throw new Error(`gave up after ${attempt + 1} tries: ${failure}`);
+      if (attempt >= MAX_TRIES - 1) throw new Error(`gave up after ${attempt + 1} tries: ${failure}`);
       await this.sleep(wait);
     }
   }
@@ -76,11 +84,40 @@ export class MediaWiki {
     return out;
   }
 
-  /** Every revision's id and time, oldest first. */
-  async list(title: string): Promise<RevisionStub[]> {
-    const pages = await this.pages({ titles: title, rvprop: "ids|timestamp", rvlimit: "500" });
+  /** Ids and times, oldest first, up to the end of month `until` (YYYY-MM) when given. */
+  async list(title: string, until: string | null = null): Promise<RevisionStub[]> {
+    const end: Record<string, string> = until ? { rvend: `${until}-28T23:59:59Z` } : {};
+    const pages = await this.pages({ titles: title, rvprop: "ids|timestamp", rvlimit: "500", rvdir: "newer", ...end });
     return pages.flatMap(p => p.revisions ?? []).map(r => ({ id: r.revid, timestamp: r.timestamp }))
       .sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+  }
+
+  /** The newest text of many articles, keyed by the title that was asked for. */
+  async newest(titles: string[]): Promise<Map<string, Revision>> {
+    const out = new Map<string, Revision>();
+    for (let i = 0; i < titles.length; i += TITLES_PER_REQUEST) {
+      const asked = titles.slice(i, i + TITLES_PER_REQUEST);
+      const renamed = new Map<string, string>();
+      let more: Record<string, string> = {};
+      const byTitle = new Map<string, Revision>();
+      do {
+        const body = await this.call({ action: "query", prop: "revisions", redirects: "1", titles: asked.join("|"), rvprop: "ids|timestamp|content", rvslots: "main", ...more });
+        const q = (body.query ?? {}) as { pages?: RawPage[]; normalized?: Rename[]; redirects?: Rename[] };
+        for (const r of [...(q.normalized ?? []), ...(q.redirects ?? [])]) renamed.set(r.from, r.to);
+        for (const p of q.pages ?? []) {
+          const r = p.revisions?.[0], text = r?.slots?.main?.content;
+          if (p.title && r && text !== undefined) byTitle.set(p.title, { id: r.revid, timestamp: r.timestamp, wikitext: text });
+        }
+        more = (body.continue as Record<string, string> | undefined) ?? {};
+      } while (Object.keys(more).length > 0);
+      for (const t of asked) {
+        let name = t;
+        for (let hop = 0; hop < 3 && renamed.has(name); hop++) name = renamed.get(name)!;
+        const r = byTitle.get(name);
+        if (r) out.set(t, r);
+      }
+    }
+    return out;
   }
 
   async contents(ids: number[]): Promise<Revision[]> {
@@ -97,6 +134,8 @@ export class MediaWiki {
     return out;
   }
 }
+
+interface Rename { from: string; to: string }
 
 class Fatal extends Error {}
 

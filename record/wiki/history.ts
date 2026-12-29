@@ -23,6 +23,8 @@ export interface WikiProject {
   /** Oldest revision read and the last one read before the first promise, which bound when the promise appeared. */
   history_from: string;
   silent_until: string | null;
+  /** Set when the article was created after the project opened, so it can hold no promise. */
+  page_started_after?: true;
   promises: Dated[];
   first_promise: string | null;
   outcome: "opened" | "cancelled" | "unfinished" | "conflict";
