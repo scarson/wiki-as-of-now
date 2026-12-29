@@ -1,5 +1,6 @@
 // ABOUTME: Finds passages whose own stated date or period has passed, from regulation text alone.
 // ABOUTME: Deterministic and model-free; the as-of date is always injected, never read from the clock.
+import { classifyClause, COHORT } from "./clauses.ts";
 import { findDates, type DateMention } from "./dates.ts";
 import { splitSentences } from "./sentences.ts";
 
@@ -101,9 +102,6 @@ const BY_SENDING = new RegExp(`\\bby (?:filing|sending|submitting|mailing|notify
 
 const AGENCY = "(?:the (?:\\w+ ){0,3}(?:secretary|commission|administrator|department|agency|board|director|commissioner|corporation|bureau|service|office|council|under secretary|assistant secretary)|we|[A-Z]{2,6}|the [A-Z]{2,6})";
 const PROMISE = new RegExp(`(?:^|[,.]\\s+|\\)\\s*)(${AGENCY})\\s+(?:will|shall|expects? to|plans? to|intends? to|is scheduled to|anticipates?)\\s+(?:\\w+ )?(?:publish|issue|review|record|evaluate|conduct|complete|report|propose|determine|develop|establish|initiate|begin|submit|prepare|reexamine|reevaluate|consider|promulgate|announce)\\b[^;]{0,200}?\\b(?:${BY}|in |during )$`, "i");
-
-/** A class of things fixed by when they came into being; the rule about them can still be live. */
-const COHORT = /\b(?!(?:need|used|required|permitted|allowed|authorized)\b)(?<!\b(?:be|been|is|are|being)\s+(?:\w+\s+){0,2})(?:\w+ed|built|made|sold|held|begun|paid|existing|in effect|in existence|in operation|in service|on hand|born|known|begin|began|beginning|ending|commenc\w+|entered into|written|laid|taken|given)\b(?:(?!\b(?:must|shall|should|will|may)\b)[^,;]){0,40}$/i;
 
 /** "shall not apply until D" says when something starts, not when it ends. */
 const NOT_UNTIL = /\b(?:not|no|never)\b[^.;]{0,120}\b(?:until|before|prior to)\s+$/i;
@@ -294,7 +292,7 @@ function classifyShape(d: DateMention, all: DateMention[], body: string, enclosi
 	if (DONE_ONCE_BY.test(before) && /^\s*[.,;]/.test(after)) return "deadline";
 	if (year && SELF_COVERS.test(before) && closes(after)) return "period";
 	if (year && (REPORTING_PERIOD_IS.test(before) || (PAID_FOR_YEARS.test(before) && closes(after)))) return "period";
-	if (d.kind === "year" && /^In\s+$/.test(before) && /^,[^;]{0,120}\b(?:must|shall|may|(?:is|are) required to)\b/.test(after)) return "period";
+	if (d.kind === "year" && /^In\s+$/.test(before) && /^,(?:(?!\b\w+ed (?:the|an?|its|official|final|new)\b)[^;]){0,120}\b(?:must|shall|may|(?:is|are) required to)\b/.test(after)) return "period";
 	return null;
 }
 
@@ -370,7 +368,7 @@ function classifyConfined(body: string, d: DateMention, all: DateMention[], befo
 	if (closesConfinedSpan(body, d, all) && !/^If (?:you|the|an?) (?:\w+ ){0,3}?\w+ed\b/.test(before) && !/\b(?:unpaid|outstanding)\b/.test(after) && !EXCEPTION.test(before) && (rulesAfter(after) || /\b(?:must|shall|may|will),\s+(?:from|between)\s[^;]*$/i.test(before) || (closes(after) && /\b(?:must|shall|may|will|appl(?:y|ies)|(?:is|are) (?:not )?(?:applied|available|limited|subject))\b/.test(before) && !/\b(?:had|show\w*|evidence)\b/.test(before)))) return "window";
 	if (YEARS_BEFORE.test(before) && !LASTING.test(before) && /^,?\s+(?:must|shall|may|will|is|are)\b/.test(after)) return "window";
 	if (/year$/.test(d.kind) && !all.some((o) => o.kind === "day") && OPENS_YEAR.test(before) && /^,/.test(after) && (rulesAfter(after) || /^,[^;.]{0,60}\bremains\b/.test(after))) return "period";
-	if ((d.kind === "calendar-year" || d.kind === "fiscal-year" || d.kind === "season") && /^[^;]{0,160}\bfor (?:the )?$/i.test(before) && !/\b(?:index|baseline|base)\b/i.test(before) && /^\s+(?:is|are|shall be|will be)\b/.test(after)) return "period";
+	if ((d.kind === "calendar-year" || d.kind === "fiscal-year" || d.kind === "season") && /^[^;]{0,160}\bfor (?:the )?$/i.test(before) && !/\b(?:index|baseline|base)\b/i.test(before) && /^\s+(?:is|are|shall be|will be)\b(?! the (?:base|basis|baseline)\b)/.test(after)) return "period";
 	if (d.kind === "fiscal-year" && /^The\s+$/.test(before) && /^[^;]{0,160}\b(?:is|are|shall be|will be)\s+(?:\$|\d)/.test(after)) return "period";
 	if (d.kind === "day" && /\b(?:must|shall) be (?:filed|submitted|received|postmarked)\b[^;]{0,60}\bon\s+$/i.test(before) && closes(after)) return "deadline";
 	if (new RegExp(`^${LEAD_IN}(?:until|through|before|prior to)\\s+$`, "i").test(before) && rulesAfter(after)) return "window";
@@ -416,9 +414,10 @@ function hasLivingClause(before: string): boolean {
 }
 
 function classify(body: string, d: DateMention, all: DateMention[], enclosing: string): FindingKind | null {
-	const kind = classifyDate(body, d, all, enclosing);
 	const before = body.slice(0, d.startOffset);
 	const after = body.slice(d.endOffset);
+	const readByItself = !outlivesDate(body, d, all, before, after) && !CONDITION_LIST.test(enclosing) && !reopens(body, all);
+	const kind = classifyDate(body, d, all, enclosing) ?? (readByItself ? classifyClause(body, d, all) : null);
 	if ((kind === "deadline" || kind === "promise") && (hasLivingHalf(after) || LIVING_FIRST_HALF.test(before) || GIVES_REASON.test(before) || STARTS_LASTING_DUTY.test(before) || /\b(?:occurring|arising) (?:prior to|before)\s+$/.test(before) || /\bmust maintain\b/.test(before) || /\betc\.?$|^,? or (?:on or )?before \w+ing\b|^, or as (?:specified|provided) in\b/.test(after))) return null;
 	if (kind === "self-expiry" ? /\badjustments\b[^;]*\bgifts\b|\boptions granted\b|\band which (?:will|would) expire\b/.test(before) : SORTS_PAST.test(before)) return null;
 	if (kind === "period" && (/^,?\s*(?:through|to)\s+(?:19|20)\d\d/.test(after) || /\bfor (?:FY|fiscal year) (?:19|20)\d\d\b/.test(after) || /^This (?:section|part|subpart) (?:prescribes|describes|establishes)\b/.test(body))) return null;
@@ -426,17 +425,28 @@ function classify(body: string, d: DateMention, all: DateMention[], enclosing: s
 	return kind;
 }
 
+function namesLaterRule(d: DateMention, all: DateMention[], before: string, after: string): boolean {
+	if (/\b(?:amendment|revision) (?:changes|extends|revises)\b/i.test(before)) return true;
+	// "Prior to D1, for one group, and prior to D2, for another": the first date does not end the sentence.
+	if (/^,? for\b[^.;]{0,140}\band (?:prior to|until|before)\s/.test(after) && WINDOW_OPEN.test(before.replace(/^However, /, "")) && all.some((o) => o.end > d.end)) return true;
+	// "until 2019 …, and after January 1, 2020, …": the sentence as a whole still sets a live rule.
+	return TAKES_OVER.test(after) || /^,?\s*after which\b/.test(after);
+}
+
+/** The date is an aside, or the sentence says what follows once it has passed. */
+function returnsToDate(body: string, d: DateMention, after: string): boolean {
+	return inParentheses(body, d) || /^[^;]{0,200}?\b(?:after|beginning|since)\s+(?:that date|such date)\b/i.test(after) || new RegExp(`\\b(?:after|beginning(?: on)?|on and after)\\s+${escape(d.text)}`, "i").test(after);
+}
+
+const outlivesDate = (body: string, d: DateMention, all: DateMention[], before: string, after: string) => namesLaterRule(d, all, before, after) || returnsToDate(body, d, after);
+
 function classifyDate(body: string, d: DateMention, all: DateMention[], enclosing: string): FindingKind | null {
 	const before = body.slice(0, d.startOffset);
 	const after = body.slice(d.endOffset);
 
-	if (/\b(?:amendment|revision) (?:changes|extends|revises)\b/i.test(before)) return null;
-	// "Prior to D1, for one group, and prior to D2, for another": the first date does not end the sentence.
-	if (/^,? for\b[^.;]{0,140}\band (?:prior to|until|before)\s/.test(after) && WINDOW_OPEN.test(before.replace(/^However, /, "")) && all.some((o) => o.end > d.end)) return null;
-	// "until 2019 …, and after January 1, 2020, …": the sentence as a whole still sets a live rule.
-	if (TAKES_OVER.test(after) || /^,?\s*after which\b/.test(after)) return null;
+	if (namesLaterRule(d, all, before, after)) return null;
 	if (closes(after) && !EXCEPTION.test(before) && (SELF_STOPS.test(before) || PROVISION_EXPIRES.test(before) || PAPERS_EXPIRE.test(before))) return "self-expiry";
-	if (inParentheses(body, d) || /^[^;]{0,200}?\b(?:after|beginning|since)\s+(?:that date|such date)\b/i.test(after) || new RegExp(`\\b(?:after|beginning(?: on)?|on and after)\\s+${escape(d.text)}`, "i").test(after)) return null;
+	if (returnsToDate(body, d, after)) return null;
 	if (closes(after) && endsPaidPeriod(body, d, all)) return "window";
 	// Inside a list of conditions, only a sentence with its own time and its own rule is read by itself.
 	const own = /^(?:For|During)\b(?! applications)/.test(body) && /^,/.test(after) && rulesAfter(after);
