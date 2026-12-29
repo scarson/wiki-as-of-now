@@ -1,1 +1,315 @@
-[]
+[
+	{
+		"type": "agency",
+		"name": "Interstate Commerce Commission",
+		"aliases": [],
+		"ended": "1996-01-01",
+		"what": "Congress abolished the Interstate Commerce Commission on January 1, 1996; remaining rail functions went to the Surface Transportation Board.",
+		"proofTitle": "Public Law 104-88, sections 2 and 101",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/PLAW-104publ88/html/PLAW-104publ88.htm",
+		"quote": "The Interstate Commerce Commission is abolished."
+	},
+	{
+		"type": "agency",
+		"name": "Office of Thrift Supervision",
+		"aliases": [],
+		"ended": "2011-10-19",
+		"what": "The Office of Thrift Supervision was abolished on October 19, 2011, under the Dodd-Frank Act.",
+		"proofTitle": "Federal Register proposed rule 2014-06860 (appraisal management companies)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2014-04-09/html/2014-06860.htm",
+		"quote": "The OTS was abolished on October 19, 2011."
+	},
+	{
+		"type": "agency",
+		"name": "Federal Home Loan Bank Board",
+		"aliases": [],
+		"ended": "1989-10-08",
+		"what": "The Federal Home Loan Bank Board was abolished on October 8, 1989; its successor was the Office of Thrift Supervision.",
+		"proofTitle": "Federal Register proposed rule 08-1015 (RESPA), footnote",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2008-03-14/html/08-1015.htm",
+		"quote": "The Federal Home Loan Bank Board (FHLBB) was abolished effective October 8, 1989"
+	},
+	{
+		"type": "agency",
+		"name": "Federal Savings and Loan Insurance Corporation",
+		"aliases": [],
+		"ended": "1989-08-09",
+		"what": "Congress abolished the Federal Savings and Loan Insurance Corporation on August 9, 1989.",
+		"proofTitle": "12 U.S.C. 1437 note (Public Law 101-73, section 401)",
+		"proofUrl": "https://www.govinfo.gov/link/uscode/12/1437?link-type=html",
+		"quote": "Effective on the date of the enactment of this Act [Aug. 9, 1989], the Federal Savings and Loan Insurance Corporation established under section 402 of the National Housing Act [former 12 U.S.C. 1725] is abolished."
+	},
+	{
+		"type": "agency",
+		"name": "Resolution Trust Corporation",
+		"aliases": [],
+		"ended": "1995-12-31",
+		"what": "The Resolution Trust Corporation terminated on December 31, 1995.",
+		"proofTitle": "12 CFR 1510.2",
+		"proofUrl": "https://www.ecfr.gov/api/versioner/v1/full/2026-01-05/title-12.xml?part=1510&section=1510.2",
+		"quote": "which terminated on December 31, 1995, pursuant to section 21A(m) of the Act."
+	},
+	{
+		"type": "agency",
+		"name": "Federal Housing Finance Board",
+		"aliases": [],
+		"ended": "2009-07-30",
+		"what": "The Federal Housing Finance Board was abolished on July 30, 2009; the Federal Housing Finance Agency succeeded it.",
+		"proofTitle": "Federal Register proposed rule 2010-7889 (FHFA Equal Access to Justice Act)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2010-04-07/html/2010-7889.htm",
+		"quote": "The Office of Federal Housing Enterprise Oversight (OFHEO) and the Federal Housing Finance Board (FHFB) were abolished on July 30, 2009"
+	},
+	{
+		"type": "agency",
+		"name": "Office of Federal Housing Enterprise Oversight",
+		"aliases": [],
+		"ended": "2009-07-30",
+		"what": "The Office of Federal Housing Enterprise Oversight was abolished on July 30, 2009; the Federal Housing Finance Agency succeeded it.",
+		"proofTitle": "Federal Register proposed rule 2010-7889 (FHFA Equal Access to Justice Act)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2010-04-07/html/2010-7889.htm",
+		"quote": "The Office of Federal Housing Enterprise Oversight (OFHEO) and the Federal Housing Finance Board (FHFB) were abolished on July 30, 2009"
+	},
+	{
+		"type": "agency",
+		"name": "Immigration and Naturalization Service",
+		"aliases": [],
+		"ended": "2003-03-01",
+		"what": "The Immigration and Naturalization Service was abolished on March 1, 2003, when its functions moved to the Department of Homeland Security.",
+		"proofTitle": "Federal Register final rule 03-5146",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2003-03-06/html/03-5146.htm",
+		"quote": "transfer to DHS on March 1, 2003, and the INS is abolished on that date."
+	},
+	{
+		"type": "agency",
+		"name": "Civil Aeronautics Board",
+		"aliases": [],
+		"ended": "1984-12-31",
+		"what": "The Civil Aeronautics Board was abolished on December 31, 1984; remaining functions went to the Department of Transportation.",
+		"proofTitle": "Federal Register final rule 95-13708 (SFAR 38-2)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-1995-06-06/html/95-13708.htm",
+		"quote": "Congress directed that the Civil Aeronautics Board (CAB) be abolished on December 31, 1984"
+	},
+	{
+		"type": "agency",
+		"name": "United States Information Agency",
+		"aliases": [],
+		"ended": "1999-10-01",
+		"what": "The United States Information Agency (other than its broadcasting bodies) was abolished on October 1, 1999.",
+		"proofTitle": "22 U.S.C. 6531 and effective date note",
+		"proofUrl": "https://www.govinfo.gov/link/uscode/22/6531?link-type=html",
+		"quote": "The United States Information Agency (other than the Broadcasting Board of Governors and the International Broadcasting Bureau) is abolished."
+	},
+	{
+		"type": "agency",
+		"name": "United States Arms Control and Disarmament Agency",
+		"aliases": [
+			"Arms Control and Disarmament Agency"
+		],
+		"ended": "1999-04-01",
+		"what": "The Arms Control and Disarmament Agency was abolished on April 1, 1999.",
+		"proofTitle": "22 U.S.C. 6511 and effective date note",
+		"proofUrl": "https://www.govinfo.gov/link/uscode/22/6511?link-type=html",
+		"quote": "The United States Arms Control and Disarmament Agency is abolished."
+	},
+	{
+		"type": "agency",
+		"name": "Bureau of Ocean Energy Management, Regulation and Enforcement",
+		"aliases": [
+			"Bureau of Ocean Energy Management, Regulation, and Enforcement"
+		],
+		"ended": "2011-10-01",
+		"what": "BOEMRE was replaced on October 1, 2011, by the Bureau of Ocean Energy Management and the Bureau of Safety and Environmental Enforcement.",
+		"proofTitle": "Federal Register rule 2011-22675",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2011-10-18/html/2011-22675.htm",
+		"quote": "This name, BOEMRE, will be in effect until the new organizations are in place October 1, 2011."
+	},
+	{
+		"type": "agency",
+		"name": "Civil Service Commission",
+		"aliases": [
+			"United States Civil Service Commission",
+			"U.S. Civil Service Commission"
+		],
+		"ended": "1979-01-01",
+		"what": "The Civil Service Commission was redesignated the Merit Systems Protection Board on January 1, 1979, with personnel management functions going to the Office of Personnel Management.",
+		"proofTitle": "Executive Order 12107, in 5 U.S.C. 1101 note",
+		"proofUrl": "https://www.govinfo.gov/link/uscode/5/1101?link-type=html",
+		"quote": "The redesignation of the Civil Service Commission as the Merit Systems Protection Board and of the Commissioners as Members of the Board as provided in Section 201 of Reorganization Plan No. 2 of 1978 shall be effective on January 1, 1979."
+	},
+	{
+		"type": "agency",
+		"name": "Atomic Energy Commission",
+		"aliases": [],
+		"ended": "1975-01-19",
+		"what": "The Atomic Energy Commission was abolished on January 19, 1975; its functions went to the Energy Research and Development Administration and the Nuclear Regulatory Commission.",
+		"proofTitle": "42 U.S.C. 5814 (date in 42 U.S.C. 5801 note)",
+		"proofUrl": "https://www.govinfo.gov/link/uscode/42/5814?link-type=html",
+		"quote": "The Atomic Energy Commission is hereby abolished."
+	},
+	{
+		"type": "agency",
+		"name": "Federal Power Commission",
+		"aliases": [],
+		"ended": "1977-10-01",
+		"what": "The Federal Power Commission was terminated on October 1, 1977; its functions went to the Department of Energy and the Federal Energy Regulatory Commission.",
+		"proofTitle": "16 U.S.C. 792 note (date in 42 U.S.C. 7341 note)",
+		"proofUrl": "https://www.govinfo.gov/link/uscode/16/792?link-type=html",
+		"quote": "The Federal Power Commission was terminated, and its functions, personnel, property, funds, etc., were transferred to the Secretary of Energy"
+	},
+	{
+		"type": "agency",
+		"name": "Federal Energy Administration",
+		"aliases": [],
+		"ended": "1977-10-01",
+		"what": "The Federal Energy Administration was terminated on October 1, 1977; its functions went to the Department of Energy.",
+		"proofTitle": "15 U.S.C. 761 note (date in 42 U.S.C. 7341 note)",
+		"proofUrl": "https://www.govinfo.gov/link/uscode/15/761?link-type=html",
+		"quote": "Federal Energy Administration terminated and functions vested by law in Administration or in its Administrator, officers, and components transferred to Secretary of Energy"
+	},
+	{
+		"type": "agency",
+		"name": "Energy Research and Development Administration",
+		"aliases": [],
+		"ended": "1977-10-01",
+		"what": "The Energy Research and Development Administration was terminated on October 1, 1977; its functions went to the Department of Energy.",
+		"proofTitle": "42 U.S.C. 5811 note (date in 42 U.S.C. 7341 note)",
+		"proofUrl": "https://www.govinfo.gov/link/uscode/42/5811?link-type=html",
+		"quote": "Energy Research and Development Administration terminated and functions vested by law in Administrator thereof transferred to Secretary of Energy"
+	},
+	{
+		"type": "agency",
+		"name": "Office of Economic Opportunity",
+		"aliases": [],
+		"ended": "1975-01-04",
+		"what": "The Community Services Administration succeeded the Office of Economic Opportunity on January 4, 1975.",
+		"proofTitle": "Public Law 93-644, section 9 (88 Stat. 2310)",
+		"proofUrl": "https://www.govinfo.gov/link/statute/88/2310",
+		"quote": "which shall be, in all respects and for all purposes, the successor authority to the Office of Economic Opportunity."
+	},
+	{
+		"type": "agency",
+		"name": "Bureau of Alcohol, Tobacco and Firearms",
+		"aliases": [],
+		"ended": "2003-01-24",
+		"what": "On January 24, 2003, the Treasury's Bureau of Alcohol, Tobacco and Firearms was split into the Justice Department's Bureau of Alcohol, Tobacco, Firearms, and Explosives and the Treasury's Alcohol and Tobacco Tax and Trade Bureau.",
+		"proofTitle": "Federal Register final rule 03-1657",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2003-01-24/html/03-1657.htm",
+		"quote": "The Homeland Security Act of 2002 divides the Bureau of Alcohol, Tobacco and Firearms, Department of the Treasury, into two separate agencies"
+	},
+	{
+		"type": "agency",
+		"name": "Agricultural Stabilization and Conservation Service",
+		"aliases": [],
+		"ended": "1994-10-20",
+		"what": "The Secretary of Agriculture abolished the Agricultural Stabilization and Conservation Service on October 20, 1994, in the USDA reorganization.",
+		"proofTitle": "Federal Register notice 94-29603 (Department Reorganization)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-1994-12-27/html/94-29603.htm",
+		"quote": "The following agencies and offices within USDA were abolished: (A) Agricultural Stabilization and Conservation Service. (B) Farmers Home Administration. (C) Rural Electrification Administration."
+	},
+	{
+		"type": "agency",
+		"name": "Farmers Home Administration",
+		"aliases": [
+			"FmHA"
+		],
+		"ended": "1994-10-20",
+		"what": "The Secretary of Agriculture abolished the Farmers Home Administration on October 20, 1994, in the USDA reorganization.",
+		"proofTitle": "Federal Register notice 94-29603 (Department Reorganization)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-1994-12-27/html/94-29603.htm",
+		"quote": "The following agencies and offices within USDA were abolished: (A) Agricultural Stabilization and Conservation Service. (B) Farmers Home Administration. (C) Rural Electrification Administration."
+	},
+	{
+		"type": "agency",
+		"name": "Soil Conservation Service",
+		"aliases": [],
+		"ended": "1994-10-20",
+		"what": "The Secretary of Agriculture abolished the Soil Conservation Service on October 20, 1994, in the USDA reorganization.",
+		"proofTitle": "Federal Register notice 94-29603 (Department Reorganization)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-1994-12-27/html/94-29603.htm",
+		"quote": "(F) Soil Conservation Service."
+	},
+	{
+		"type": "agency",
+		"name": "Cooperative State Research Service",
+		"aliases": [],
+		"ended": "1994-10-20",
+		"what": "The Secretary of Agriculture abolished the Cooperative State Research Service on October 20, 1994, in the USDA reorganization.",
+		"proofTitle": "Federal Register notice 94-29603 (Department Reorganization)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-1994-12-27/html/94-29603.htm",
+		"quote": "(G) Cooperative State Research Service."
+	},
+	{
+		"type": "agency",
+		"name": "Packers and Stockyards Administration",
+		"aliases": [],
+		"ended": "1994-10-20",
+		"what": "The Secretary of Agriculture abolished the Packers and Stockyards Administration on October 20, 1994, in the USDA reorganization.",
+		"proofTitle": "Federal Register notice 94-29603 (Department Reorganization)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-1994-12-27/html/94-29603.htm",
+		"quote": "(K) Packers and Stockyards Administration."
+	},
+	{
+		"type": "agency",
+		"name": "Rural Electrification Administration",
+		"aliases": [],
+		"ended": "1994-10-20",
+		"what": "The Rural Electrification Administration was abolished on October 20, 1994, and the Rural Utilities Service was established.",
+		"proofTitle": "Federal Register rule 94-31520",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-1994-12-27/html/94-31520.htm",
+		"quote": "On October 20, 1994, the Secretary of Agriculture (Secretary), in Secretary's Memorandum 1010-1, abolished the Rural Electrification Administration (REA)"
+	},
+	{
+		"type": "agency",
+		"name": "Defense Mapping Agency",
+		"aliases": [],
+		"ended": "1996-10-01",
+		"what": "The Defense Mapping Agency's functions moved to the National Imagery and Mapping Agency on October 1, 1996.",
+		"proofTitle": "10 U.S.C. 441 note (Public Law 104-201, sections 1111 and 1115)",
+		"proofUrl": "https://www.govinfo.gov/link/uscode/10/441?link-type=html",
+		"quote": "are transferred to the National Imagery and Mapping Agency [now National Geospatial-Intelligence Agency]: \"(1) The Defense Mapping Agency."
+	},
+	{
+		"type": "agency",
+		"name": "General Services Administration Board of Contract Appeals",
+		"aliases": [
+			"General Services Board of Contract Appeals"
+		],
+		"ended": "2007-01-06",
+		"what": "The General Services Administration Board of Contract Appeals was terminated on January 6, 2007; its cases went to the Civilian Board of Contract Appeals.",
+		"proofTitle": "Federal Register rule 07-3064",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2007-07-05/html/07-3064.htm",
+		"quote": "Effective January 6, 2007, the boards of contract appeals that existed at the General Services Administration and the Departments of Agriculture, Energy, Housing and Urban Development, Interior, Labor, Transportation, and Veterans Affairs were terminated"
+	},
+	{
+		"type": "agency",
+		"name": "Employment Standards Administration",
+		"aliases": [],
+		"ended": "2009-11-08",
+		"what": "The Department of Labor abolished the Employment Standards Administration effective November 8, 2009; its component offices now stand alone.",
+		"proofTitle": "Federal Register rule 2010-11639",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2010-05-20/html/2010-11639.htm",
+		"quote": "effective November 8, 2009, the Department abolished the Employment Standards Administration (``ESA'')"
+	},
+	{
+		"type": "agency",
+		"name": "Financial Management Service",
+		"aliases": [],
+		"ended": "2012-10-07",
+		"what": "The Financial Management Service was consolidated into the Bureau of the Fiscal Service on October 7, 2012.",
+		"proofTitle": "Federal Register rule 2014-27284",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2014-12-04/html/2014-27284.htm",
+		"quote": "The Department of the Treasury consolidated FMS and BPD into a new entity, the Bureau of the Fiscal Service. This consolidation was effective on October 7, 2012."
+	},
+	{
+		"type": "agency",
+		"name": "Bureau of the Public Debt",
+		"aliases": [
+			"Bureau of Public Debt"
+		],
+		"ended": "2012-10-07",
+		"what": "The Bureau of the Public Debt was consolidated into the Bureau of the Fiscal Service on October 7, 2012.",
+		"proofTitle": "Federal Register rule 2014-27284",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2014-12-04/html/2014-27284.htm",
+		"quote": "The Department of the Treasury consolidated FMS and BPD into a new entity, the Bureau of the Fiscal Service. This consolidation was effective on October 7, 2012."
+	}
+]

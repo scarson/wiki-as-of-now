@@ -13,7 +13,8 @@ You see one passage from the US Code of Federal Regulations, the words that got 
    - it applies only until, or only during, a window or named period that has closed (including a payment rate, threshold or formula for one past year);
    - it requires or invites a one-time act (file, submit, elect, report, publish, decide) by a date that has passed;
    - an agency said it would do something by a date that has passed;
-   - it sends the reader to a CFR section or part that existed once and is not there now.
+   - it sends the reader to a CFR section or part that existed once and is not there now;
+   - it gives a present task to an agency that was abolished, or sends people, money or papers to it, or sets a present rule for a program that has ended, as the cited official document states. The task may well have passed to another agency; the listing says only that the named one has ended.
 
 A passage can be expired and still matter for old tax years, old claims or old records. That does not stop it being `expired`. We say only that its date has passed.
 
@@ -24,9 +25,14 @@ A passage can be expired and still matter for old tax years, old claims or old r
 - The date is history, a citation, an edition of a standard, or the name of a law.
 - It is a worked example or sample text.
 - The same sentence also keeps a live rule going for later periods, so that the sentence as a whole is still operating ("for 2004 and each later year").
+- The abolished agency or ended program is only mentioned as history, as the source of an old order or standard, or as one name in a list that works without it.
 - The reference still leads somewhere: the section exists under that number, the text means a different code (a State code, the U.S. Code, another title), or it deliberately cites an older edition.
 - The reference is only a bookkeeping mention, such as a list of form-control numbers or an amendment history.
 
 ## Mark `unsure` only when the text shown cannot settle it
 
 Say what is missing. `unsure` counts against the list in our figures.
+
+## Changes
+
+- 2026-12-29: added the ended-agency and ended-program case, before any passage of that kind was judged. The list gained that kind because the request names programs, and because agencies' own clean-ups showed it was missing. No earlier figure is affected.
