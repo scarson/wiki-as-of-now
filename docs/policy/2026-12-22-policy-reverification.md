@@ -3,6 +3,9 @@
 
 # Policy re-verification, 2026-12-22
 
+> **Status, 2026-12-29:** Sam approved all 13 proposed amendments (S1–S5 and N1–N8 in section 6). They are in version 1.1 of
+> the contract. The rest of this report describes the contract as it was on 2026-12-22.
+
 This report checks the compliance contract ([wikipedia-genai-compliance.md](wikipedia-genai-compliance.md),
 last reviewed 2026-06-04) against live English Wikipedia. It proposes amendments and makes
 none: the contract is unchanged, and every amendment below needs the owner's decision under

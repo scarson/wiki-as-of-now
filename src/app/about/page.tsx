@@ -40,7 +40,7 @@ export default function AboutPage() {
         <h2 className="mb-3 font-serif text-lg font-medium text-ink-white">The guardrails</h2>
         <p className="mb-3 text-sm text-dust-gray">
           These are the project&apos;s binding invariants, written to keep the tool inside Wikipedia&apos;s
-          generative-AI guideline{" "}
+          generative-AI policy{" "}
           <a href={c.wikipediaPolicyUrl} className="text-iron-gall underline underline-offset-2">
             {c.wikipediaPolicyTitle}
           </a>

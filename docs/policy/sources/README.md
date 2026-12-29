@@ -36,4 +36,9 @@ fetch date; the fetch timestamp is in each file's frontmatter.)
 **Maintenance:** Wikipedia pages evolve. Re-run `url-to-markdown` on these URLs on a
 recurring cadence and before any public republication of the contract, and reconcile any
 changed wording. The `content_hash_sha256` in each file's frontmatter makes drift
-detection cheap.
+detection cheap, but an unchanged hash or a complete-looking capture does not prove that nothing is missing: check the
+raw wikitext alongside the skill's output.
+
+**Checked 2026-12-28:** the two policies the contract relies on most, at revisions 1393672744 (writing articles with large
+language models) and 1393309304 (AI agent policy). Their text matched the 2026-12-22 captures except for "See also" links
+and a shortcut.

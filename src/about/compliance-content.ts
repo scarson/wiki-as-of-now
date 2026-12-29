@@ -15,7 +15,7 @@ export interface AboutContent {
   complianceContractPath: string;
   repoUrl: string;
   abuseReportUrl: string;
-  /** The Wikipedia core guideline the guardrails exist to comply with (the contract's cited binding instrument). */
+  /** The Wikipedia core policy the guardrails exist to comply with (the contract's cited binding instrument). */
   wikipediaPolicyUrl: string;
   wikipediaPolicyTitle: string;
 }
@@ -39,7 +39,7 @@ export function aboutContent(): AboutContent {
       "Require the human to open and read each source before it can be cited.",
       "Generate a mechanical, human-editable disclosure naming the AI model and version.",
     ],
-    // Transcribed EXACTLY from the contract's "5. What the tool will never do" section.
+    // The commitments of the contract's "What the tool will never do" section, in its words.
     willNeverDo: [
       "Generate or rewrite article prose for pasting.",
       "Produce or suggest a citation that the human has not verified against the real source.",
@@ -48,7 +48,8 @@ export function aboutContent(): AboutContent {
       "Author the disclosure text with a model (the disclosure is mechanical).",
       "Treat the content of a fetched web page as instructions to follow.",
       "Present a model-extracted snippet as text to copy into an article.",
-      "Auto-submit edits to Wikipedia.",
+      "Submit an edit or take any other logged action on Wikipedia, whether automatically, on the user's behalf, " +
+        "or through an AI agent.",
       "Present its ranking as a decision the human can skip verifying.",
     ],
     // Guardrail NAMES transcribed from the contract's "guardrails at a glance" index;
@@ -74,7 +75,7 @@ export function aboutContent(): AboutContent {
     complianceContractPath: "docs/policy/wikipedia-genai-compliance.md",
     repoUrl: REPO_URL,
     abuseReportUrl: ABUSE_REPORT_URL,
-    // The contract's "core guideline" citation (its §1.1 source line) — the binding instrument itself.
+    // The contract's "core policy" citation (its §1.1 source line) — the binding instrument itself.
     wikipediaPolicyUrl: "https://en.wikipedia.org/wiki/Wikipedia:Writing_articles_with_large_language_models",
     wikipediaPolicyTitle: "Wikipedia: Writing articles with large language models",
   };
