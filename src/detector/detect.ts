@@ -3,6 +3,7 @@
 import { findExpectationMarkers, extractYears, MARKER_STRENGTH } from "./markers";
 import { governedYears } from "./governs";
 import { scoreClaim } from "./score";
+import { unresolvedClauses } from "./suppress";
 import type { ParsedArticle, StaleCandidate } from "../domain/types";
 
 /** Semantic version of the deterministic detector algorithm. */
@@ -46,7 +47,8 @@ export function detectStaleClaims(
     const section = article.sections[sectionIndex];
 
     for (let sentenceIndex = 0; sentenceIndex < section.sentences.length; sentenceIndex++) {
-      const text = section.sentences[sentenceIndex].text;
+      const sentenceText = section.sentences[sentenceIndex].text;
+      const text = unresolvedClauses(sentenceText, asOfYear);
 
       // Step 1: require at least one expectation marker.
       const markers = findExpectationMarkers(text);
@@ -97,10 +99,10 @@ export function detectStaleClaims(
       const surroundingText =
         prev === undefined && next === undefined
           ? null
-          : [prev, text, next].filter((s): s is string => s !== undefined).join(" ");
+          : [prev, sentenceText, next].filter((s): s is string => s !== undefined).join(" ");
 
       candidates.push({
-        sentenceText: text,
+        sentenceText,
         sectionHeading: section.heading,
         year: chosenYear,
         marker: chosenMarker,

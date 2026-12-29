@@ -196,6 +196,21 @@ export function suppressionScore(sentence: string, year: number, asOfYear: numbe
     rulesHit++;
   }
 
+  return SUPPRESSION_PENALTY * (rulesHit + reportedSetbacks(sentence, asOfYear));
+}
+
+/**
+ * A setback resolves only its own plan. Exclude resolved clauses before choosing the marker and year,
+ * keeping a semicolon followed by a contrast ("; however, ...") with the clause it answers.
+ */
+export function unresolvedClauses(sentence: string, asOfYear: number): string {
+  if (!sentence.includes(";")) return sentence;
+  const clauses = sentence.split(/;(?!\s*(?:but|however)\b)/i);
+  return clauses.filter(clause => reportedSetbacks(clause, asOfYear) === 0).join(";").trim();
+}
+
+function reportedSetbacks(sentence: string, asOfYear: number): number {
+  let rulesHit = 0;
   // Rule 5 — reported setback.
   // Fires when a claim is followed in the same sentence by a contrast reporting
   // that it was delayed or cancelled (SETBACK_REGEX), i.e. the article already
@@ -220,5 +235,5 @@ export function suppressionScore(sentence: string, year: number, asOfYear: numbe
     rulesHit++;
   }
 
-  return SUPPRESSION_PENALTY * rulesHit;
+  return rulesHit;
 }

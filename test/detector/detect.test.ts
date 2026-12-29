@@ -25,6 +25,16 @@ describe("detectStaleClaims", () => {
       expect(detectStaleClaims(article, 2026)).toHaveLength(1);
     },
   );
+  it.each([
+    "The line will open in 2022; a branch was planned for 2019 but was cancelled.",
+    "A branch was planned for 2019 but was cancelled; the line will open in 2022.",
+    "The line will open in 2022; a branch was planned for 2019; however, it was cancelled.",
+    "The line will open in 2022; originally planned for 2019, the branch was cancelled.",
+  ])("keeps the independent claim's marker and year in %s", (wikitext) => {
+    const article = parseArticle({ title: "T", revisionId: 1, wikitext });
+    expect(detectStaleClaims(article, 2026)).toMatchObject([{ year: 2022, marker: "will", sentenceText: wikitext }]);
+    expect(detectStaleClaims(article, 2022)).toEqual([]);
+  });
   it("is pure: no network, deterministic across runs", () => {
     const wikitext = `== S ==\nplans to launch in 2015.`;
     const a = parseArticle({ title: "T", revisionId: 1, wikitext });
