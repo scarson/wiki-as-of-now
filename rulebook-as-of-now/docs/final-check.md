@@ -131,3 +131,12 @@ Run once, 2026-12-29, on the frozen code. Evidence: `data/final-check-3/`.
 - **Precision: 177 of 178 (99.4%), both reviewers. Target met.** The plan said 300 passages, but only 178 unread ones were left at the 52 sealed agencies, so every one was judged. Cross-references 121 of 121, dates 52 of 52, ended programs 4 of 5. Both reviewers marked the same error: a protective-order rule for NAFTA panels, which the later agreement keeps alive for old cases (19 CFR 207.93(d)).
 - **Catch rate: 16 of 67 visible removals (24%), 18 (27%) as of the day before each rule. Target missed.** The unchanged detector caught 5 (7%). By what the text shows: dates 14 of 47, programs 0 of 14, cross-references 2 of 6. Of all 132 removals the agency said had run out, 17 (13%) were listed.
 - **Beside the earlier checks.** 12 of 42 (29%), 11 of 53 (21%), 16 of 67 (24%). Different years and mostly different agencies give the same answer: about a quarter.
+
+# The fourth check
+
+Written 2026-12-29, after the third check's misses were read and before any rule published between 2010-10-02 and 2013-10-01 was read.
+
+The third check's misses included plain sentences the detector should have read, such as a list entry reading "Hops … until January 1, 2013" (7 CFR 205.606(l)). Those shapes were added. The fair test of that change is years nobody has read, and one such stretch is left: the 2010 edition compared with the 2013 edition, and removals named in rules published from 2010-10-02 to 2013-10-01, at every agency.
+
+- Same two questions to reviewers, same rubric, run once. **Target: more than half of the removals visible in the text.** We again expect a miss, for the reasons given under the third check.
+- No unread passages are left at the sealed agencies, so precision is not tested again. Newly added listings are reviewed as practice only.
