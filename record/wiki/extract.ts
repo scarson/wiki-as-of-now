@@ -38,10 +38,12 @@ const OPENED =
   /\b(?:(?:was|were) (?:officially |formally |finally )?(?:opened|completed|inaugurated|commissioned|launched)|(?:officially |formally |finally )?opened|entered (?:revenue |commercial )?(?:service|operation)|began (?:operations?|operating|commercial operation|service)|became operational)\b/i;
 const CANCELLED =
   /\b(?:(?:was|were|has been|have been|is) (?:officially |formally |later |subsequently |eventually )?(?:cancell?ed|abandoned|scrapped|shelved|terminated)|(?:cancell?ed|abandoned|never[- ]built|never[- ]completed) (?:project|proposal|plan|proposed))\b/i;
+/** Words for being in use, which outrank completion when a sentence dates both. */
+const IN_USE = /\b(?:(?:was|were) (?:officially |formally |finally )?(?:opened|inaugurated)|(?:officially |formally |finally )?opened|entered (?:revenue |commercial )?(?:service|operation)|began (?:operations?|operating|commercial operation|service)|became operational)\b/i;
 /** A sentence about one part of a project is not a promise about the whole. */
 const PART_OF_PROJECT =
   /\b(?:phase|stage|extension|expansion|renovat\w*|refurbish\w*|redevelop\w*|second|third|section|segment|unit \d|units|replacement|rebuilt|reopen\w*|re-open\w*|demoli\w*|construction (?:is|was|will|would|to) (?:begin|start|commence)\w*|begin construction|start(?:ing)? construction|groundbreaking|contract)\b/i;
-const NEGATED = /\b(?:not (?:be )?(?:open|complet)|delayed from|originally|initially|previously|had been|was (?:to have|expected|scheduled|planned|due|supposed)|were (?:expected|scheduled|planned))\b/i;
+const NEGATED = /\b(?:ahead of schedule|before its scheduled|with (?:a|the) (?:new )?[^,.;]{1,60} to open|not (?:be )?(?:open|complet)|delayed from|originally|initially|previously|had been|was (?:to have|expected|scheduled|planned|due|supposed)|were (?:expected|scheduled|planned))\b/i;
 
 const SUBJECT_NOUN =
   /^(?:it|the (?:\w+ ){0,2}(?:project|line|railway|station|stadium|arena|ballpark|bridge|tunnel|tower|building|skyscraper|dam|plant|power station|facility|airport|terminal|port|hospital|museum|park|mission|spacecraft|satellite|telescope|probe|rocket|ship|vessel|aircraft|system|network|highway|motorway|road|venue|complex|farm|reactor|hotel|resort|mall|pipeline|canal|metro|tramway))\b/i;
@@ -154,7 +156,7 @@ export function extractText(article: ParsedArticle, timestamp: string): Statemen
           continue;
         }
       }
-      const done = OPENED.exec(text);
+      const done = IN_USE.exec(text) ?? OPENED.exec(text);
       const neighbour = done && /\b(?:which|that|whose|who)\s+(?:\w+\s+)?$/i.test(text.slice(0, done.index));
       if (done && !forward && !neighbour) {
         const d = governingDate(text, done.index);

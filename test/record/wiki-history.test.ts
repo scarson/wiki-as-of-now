@@ -46,6 +46,10 @@ describe("buildProject", () => {
     const text = "'''Harbour Arena''' is a stadium. The arena is south of Grand Hall, which opened in 2014.";
     expect(buildProject("Harbour Arena", [rev(9, "2020-01-01", text)]).outcome).toBe("unfinished");
   });
+  it("prefers the start of service over completion in the same sentence", () => {
+    const text = "'''Harbour Arena''' is an airport. It was completed on 30 June 2019 and began operations on 26 September 2019.";
+    expect(buildProject("Harbour Arena", [rev(9, "2022-01-01", text)]).outcome_date).toBe("2019-09");
+  });
   it("records a cancellation", () => {
     const p = buildProject("Harbour Arena", [...history.slice(0, 2), rev(5, "2018-01-01", "'''Harbour Arena''' was a proposed stadium. It was cancelled in May 2017.")]);
     expect(p).toMatchObject({ outcome: "cancelled", outcome_date: "2017-05", first_promise: "2017-06" });
@@ -58,6 +62,8 @@ describe("what it must refuse", () => {
     "'''Harbour Arena''' is a stadium. A second phase is expected to open in 2018.",
     "'''Harbour Arena''' is a stadium. Construction is expected to begin in 2016.",
     "'''Harbour Arena''' is a stadium. The city expects the nearby Grand Hotel to open in 2017.",
+    "'''Harbour Arena''' is a stadium. The arena closed in 2014, with a new Port Interchange to open in late 2016.",
+    "'''Harbour Arena''' is a stadium. It was finished ahead of schedule, before its scheduled 2015 completion date.",
     "'''Harbour Arena''' is a stadium. It was originally expected to open in 2013.",
   ])("%s", text => expect(promises(text)).toEqual([]));
   it("skips infobox fields holding several units' dates", () => {
