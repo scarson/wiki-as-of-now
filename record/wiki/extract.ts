@@ -27,6 +27,7 @@ export interface Statement {
 /** Infobox fields that hold the opening, completion, launch or entry into service. */
 const OPENING_FIELD =
   /^(?:opened|open|opening|opening[_ ]?date|date[_ ]?opened|opened[_ ]?date|open[_ ]?date|completion[_ ]?date|completed|completed[_ ]?date|date[_ ]?completed|est[_ ]?completion|estimated[_ ]?completion|commissioned|ps[_ ]commissioned|ship[_ ]commissioned|commission[_ ]?date|dam[_ ]opening|dam[_ ]?completed|inaugurated|inauguration[_ ]?date|launch[_ ]?date|service[_ ]?entry|introduction|introduced|first[_ ]?flight|began[_ ]?operation|start[_ ]?of[_ ]?operation|operation[_ ]?began)$/i;
+const COMPLETION_FIELD = /complet/i;
 const STATUS_FIELD = /^(?:status|current[_ ]status|ship[_ ]status)$/i;
 const PLANNED_WORD = /\b(?:expected|planned|scheduled|proposed|projected|estimated|est\.|anticipated|target|tbd|due|will)\b/i;
 
@@ -72,6 +73,7 @@ export function infoboxFields(wikitext: string): { name: string; value: string; 
 /** Turns date templates and links in a field value into plain words. */
 export function plainValue(value: string): string {
   return value
+    .replace(/&nbsp;/gi, " ")
     .replace(/<ref[^>/]*\/>/gi, "")
     .replace(/<ref[^>]*>[^<]*(?:<(?!\/ref>)[^<]*)*<\/ref>/gi, "")
     .replace(/<!--[^>]*-->/g, "")
@@ -121,6 +123,7 @@ function governingDate(sentence: string, eventAt: number): FoundDate | null {
 export function extractInfobox(rev: Revision): Statement[] {
   const now = rev.timestamp.slice(0, 7);
   const out: Statement[] = [];
+  const completions = new Set<Statement>();
   for (const f of infoboxFields(rev.wikitext)) {
     if (STATUS_FIELD.test(f.name) && /\b(?:cancell?ed|abandoned|scrapped|never built)\b/i.test(f.value)) {
       out.push({ type: "cancelled", month: null, precision: null, quote: f.line, where: "infobox", via: "infobox" });
@@ -136,9 +139,12 @@ export function extractInfobox(rev: Revision): Statement[] {
     const promised = planned || d.month > now;
     // A year with no month cannot say whether the opening is past or to come until that year is over.
     if (!planned && d.precision === "year" && d.year === Number(now.slice(0, 4))) continue;
-    out.push({ type: promised ? "promise" : "opened", month: d.month, precision: d.precision, quote: f.line, where: "infobox", via: "infobox" });
+    const statement: Statement = { type: promised ? "promise" : "opened", month: d.month, precision: d.precision, quote: f.line, where: "infobox", via: "infobox" };
+    if (COMPLETION_FIELD.test(f.name)) completions.add(statement);
+    out.push(statement);
   }
-  return out;
+  // A building is often finished before it opens, so completion counts only when no opening of the same type is given.
+  return out.filter(s => !completions.has(s) || !out.some(o => o.type === s.type && !completions.has(o)));
 }
 
 export function extractText(article: ParsedArticle, timestamp: string): Statement[] {

@@ -96,6 +96,13 @@ describe("what it must refuse", () => {
   it("still reads a promise that names the project by its own words", () => {
     expect(promises("'''Harbour Arena''' is a stadium. The new Harbour stadium is expected to open in 2018.")).toHaveLength(1);
   });
+  it("reads a date whose parts are joined by a no-break space entity", () => {
+    expect(extractInfobox(rev(1, "2020-01-01", box("opened = August&nbsp;19, 2011")))).toMatchObject([{ month: "2011-08", precision: "day" }]);
+  });
+  it("prefers the opening field over the completion field", () => {
+    const both = box("completion_date = 21 September 2011\n| opening_date = 23 November 2011");
+    expect(extractInfobox(rev(1, "2020-01-01", both))).toMatchObject([{ type: "opened", month: "2011-11" }]);
+  });
   it("skips infobox fields holding several units' dates", () => {
     const wikitext = readFileSync("test/fixtures/vogtle_electric_generating_plant.wikitext", "utf8");
     expect(extractInfobox(rev(1, "2025-01-01", wikitext))).toEqual([]);
