@@ -38,6 +38,10 @@ describe("buildProject", () => {
     const p = buildProject("Harbour Arena", [rev(9, "2020-01-01", box("opened = 6 October 2018") + "'''Harbour Arena''' is a stadium. It opened on 4 May 2016.")]);
     expect(p.outcome).toBe("conflict");
   });
+  it("does not let a side event further down the article dispute the opening", () => {
+    const text = box("opened = 26 March 2008") + "'''Harbour Arena''' is a stadium.\n\n== History ==\nIt was completed in 1932 and used as a parade ground.";
+    expect(buildProject("Harbour Arena", [rev(9, "2020-01-01", text)])).toMatchObject({ outcome: "opened", outcome_date: "2008-03" });
+  });
   it("records a cancellation", () => {
     const p = buildProject("Harbour Arena", [...history.slice(0, 2), rev(5, "2018-01-01", "'''Harbour Arena''' was a proposed stadium. It was cancelled in May 2017.")]);
     expect(p).toMatchObject({ outcome: "cancelled", outcome_date: "2017-05", first_promise: "2017-06" });

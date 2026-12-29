@@ -18,6 +18,8 @@ export interface Statement {
   /** Exact text: an article sentence, or the infobox line as written. */
   quote: string;
   where: "infobox" | "text";
+  /** True for a sentence in the article's introduction. */
+  lead?: boolean;
   /** Which reader found it; "detector" means the shipped stale-claim detector flagged the sentence. */
   via: "infobox" | "detector" | "phrase";
 }
@@ -139,7 +141,7 @@ export function extractText(article: ParsedArticle, timestamp: string): Statemen
       if (inLead && CANCELLED.test(text)) {
         const at = text.search(CANCELLED);
         const d = governingDate(text, at);
-        out.push({ type: "cancelled", month: d?.month ?? null, precision: d?.precision ?? null, quote: text, where: "text", via: "phrase" });
+        out.push({ type: "cancelled", month: d?.month ?? null, precision: d?.precision ?? null, quote: text, where: "text", lead: true, via: "phrase" });
         continue;
       }
       if (PART_OF_PROJECT.test(text)) continue;
@@ -155,7 +157,7 @@ export function extractText(article: ParsedArticle, timestamp: string): Statemen
       const done = OPENED.exec(text);
       if (done && !forward) {
         const d = governingDate(text, done.index);
-        if (d && d.month <= now) out.push({ type: "opened", month: d.month, precision: d.precision, quote: text, where: "text", via: "phrase" });
+        if (d && d.month <= now) out.push({ type: "opened", month: d.month, precision: d.precision, quote: text, where: "text", lead: inLead, via: "phrase" });
       }
     }
   }

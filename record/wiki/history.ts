@@ -70,6 +70,12 @@ function agree(a: Statement, b: Statement): boolean {
   return Math.abs(monthsBetween(a.month, b.month)) <= 2;
 }
 
+/** Later sections also date foundations, extensions and trains, so they count only when nothing better exists. */
+function strongest(all: Statement[]): Statement[] {
+  const front = all.filter(s => s.where === "infobox" || s.lead);
+  return front.length > 0 ? front : all;
+}
+
 export function buildProject(title: string, revisions: Revision[]): WikiProject {
   const revs = [...revisions].sort((a, b) => a.timestamp.localeCompare(b.timestamp));
   const read = revs.map(rev => ({ rev, statements: readRevision(title, rev) }));
@@ -80,7 +86,7 @@ export function buildProject(title: string, revisions: Revision[]): WikiProject 
 
   // The newest revision decides the outcome; it has had the longest to be corrected.
   const last = read[read.length - 1];
-  const opened = last.statements.filter(s => s.type === "opened");
+  const opened = strongest(last.statements.filter(s => s.type === "opened"));
   const cancelled = last.statements.find(s => s.type === "cancelled");
   const chosen = best(opened);
   if (chosen) {
