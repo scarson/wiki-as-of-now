@@ -15,7 +15,7 @@
  },
  "open_records": 9745,
  "sealed_records": 5222,
- "sealed_sha256": "9808b4f34b45853d68aa4d91618303d3ee65ad897f6256d6039bd7a36379288b",
+ "sealed_sha256": "9eb59ff45ef7fbd4776fa2a63836c60d82a92319f498c1d2d70bd2742c09ac31",
  "raw_sha256": {
   "core_eia860__scd_generators.parquet": "daa04be9efc6179f6929bed80aca8e6b09fc8b41254e52418e335f9739873da0",
   "core_eia860__scd_plants.parquet": "689331ef984394b073be090c086af832227073e975ccc1e10fa42040ffee9dc2",

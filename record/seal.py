@@ -14,10 +14,11 @@ import random
 import pandas as pd
 
 from record import registry_eia as eia
+from record.confirm_eia import Originals, confirm
 
 SEAL_DAY = pd.Timestamp("2023-12-31")
 SEED = 20231231
-RESOLVED = {"opened", "cancelled", "postponed", "went quiet"}
+RESOLVED = {"opened", "cancelled", "postponed", "cancelled or postponed", "went quiet"}
 
 
 def draw_holdouts(records: list[dict]) -> dict:
@@ -43,18 +44,21 @@ def split(at_seal: list[dict], today: list[dict], holdouts: dict) -> tuple[list[
     return open_records, sealed
 
 
-def build(raw: str, cutoff: pd.Timestamp) -> list[dict]:
+def build(raw: str, original: str, cutoff: pd.Timestamp) -> list[dict]:
     units = eia.unit_table(eia.load_filings(raw, cutoff), eia.load_openings(raw, cutoff), cutoff)
-    return eia.group_projects(units, eia.load_plants(raw))
+    records = eia.group_projects(units, eia.load_plants(raw))
+    wanted = {(int(r["id"].split("-")[1]), r["units"][0]) for r in records}
+    originals = Originals(pd.read_parquet(original), wanted, cutoff)
+    return [confirm(r, originals) for r in records]
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    for a in ("raw", "open", "sealed"):
+    for a in ("raw", "original", "open", "sealed"):
         ap.add_argument(f"--{a}", required=True)
     a = ap.parse_args()
     with concurrent.futures.ProcessPoolExecutor(2) as pool:
-        at_seal, today = pool.map(build, [a.raw] * 2, [SEAL_DAY, pd.Timestamp("2100-01-01")])
+        at_seal, today = pool.map(build, [a.raw] * 2, [a.original] * 2, [SEAL_DAY, pd.Timestamp("2100-01-01")])
     saved = pathlib.Path(__file__).parent / "data" / "holdouts.json"
     if not saved.exists():
         saved.write_text(json.dumps(draw_holdouts(at_seal), indent=1) + "\n")
@@ -73,6 +77,11 @@ def main() -> None:
     print(json.dumps({k: v for k, v in manifest.items() if k != "raw_sha256"}, indent=1))
     print("at-seal records", len(at_seal), collections.Counter(r["outcome"] for r in at_seal))
     print("all records today", len(today))
+    for side in ("promise", "outcome"):
+        seen = [r["checked"][side] for r in today if r["checked"][side] is not None]
+        print(f"{side} side matches the original file: {sum(seen)} of {len(seen)}")
+    both = [r for r in today if r["outcome"] == "opened"]
+    print("opened, both sides match:", sum(all(r["checked"].values()) for r in both), "of", len(both))
 
 
 if __name__ == "__main__":

@@ -50,3 +50,9 @@ def test_yearly_filing_counts_only_once_published():
     r = rec(last_url="https://x/eia860/a.zip")
     assert features(r, ym("2020-12"))["official"] == ym("2020-10")
     assert features(r, ym("2021-09"))["official"] == ym("2021-05")
+
+
+def test_original_date_is_used_only_after_its_filing_is_published():
+    r = rec(first_promise="2019-03", original_known="2019-12")
+    assert np.isnan(features(r, ym("2020-08"))["from_original"])
+    assert features(r, ym("2020-09"))["from_original"] == ym("2020-10") - ym("2019-03")

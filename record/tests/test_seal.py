@@ -18,3 +18,10 @@ def test_held_out_groups_and_later_outcomes_stay_sealed():
 def test_holdouts_are_repeatable():
     rs = [rec(str(i), region=f"S{i % 6}", kind=f"K{i % 5}") for i in range(900)]
     assert draw_holdouts(rs) == draw_holdouts(rs)
+
+
+def test_scoring_attaches_only_the_outcome_not_later_filings():
+    from record.score_sealed import attach_outcomes
+    old = dict(id="eia-1-A-202001", units=["A"], outcome="unfinished", outcome_date=None, promises=["then"])
+    now = dict(id="eia-1-A-202001", units=["A"], outcome="opened", outcome_date="2025-03", promises=["then", "later"])
+    assert attach_outcomes([old], [now]) == [dict(old, outcome="opened", outcome_date="2025-03")]

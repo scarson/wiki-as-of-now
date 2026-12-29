@@ -45,6 +45,8 @@ def features(rec: dict, day: int) -> dict:
     official, first = dates[-1], dates[0]
     moves = [(ym(p["as_of"]), b - a) for p, a, b in zip(seen[1:], dates, dates[1:]) if b != a]
     age = day - born
+    known = rec.get("original_known")  # the yearly filing that states the original date, once published
+    original = ym(rec["first_promise"]) if known and ym(known) + PUBLISH_LAG <= day else None
     pushes = [d for _, d in moves if d > 0]
     recent = sum(d for t, d in moves if t > day - 12)
     return dict(
@@ -52,6 +54,7 @@ def features(rec: dict, day: int) -> dict:
         moves=len(moves), slipped=official - first, slip_rate=(official - first) / max(age, 6),
         recent_slip=recent, since_move=day - (moves[-1][0] if moves else born),
         first_lead=first - born, pulled_in=sum(d < 0 for _, d in moves),
+        from_original=official - original if original is not None else np.nan,
         stale=day - max(ym(p["as_of"]) for p in seen), last_push=pushes[-1] if pushes else 0,
         push_rate=len(pushes) / max(age, 6) * 12, lead_left=(official - day) / max(official - born, 1),
         unit_mw=rec["unit_mw"] if rec["unit_mw"] is not None else np.nan, month=official % 12, year=day // 12,
@@ -59,7 +62,7 @@ def features(rec: dict, day: int) -> dict:
 
 
 NUMERIC = ["ahead", "status", "age", "moves", "slipped", "slip_rate", "recent_slip", "since_move", "first_lead",
-           "pulled_in", "unit_mw", "month", "stale", "last_push", "push_rate", "lead_left"]
+           "pulled_in", "unit_mw", "month", "stale", "last_push", "push_rate", "lead_left", "from_original"]
 
 
 def snapshot(records: list[dict], day: int, horizon: int = HORIZON) -> list[dict]:

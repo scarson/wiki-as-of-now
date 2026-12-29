@@ -19,6 +19,7 @@ STATUS_TEXT = {
     "TS": "construction complete, not yet operating", "OT": "other",
     "CN": "cancelled", "IP": "indefinitely postponed",
 }
+LATEST_YEARLY = 2025  # the newest yearly filing sits outside the archive folder
 MONTHS = [m.lower() for m in calendar.month_name]
 
 
@@ -52,6 +53,8 @@ def kind_from_codes(fuel: str | None, mover: str | None) -> str:
 
 def filing_url(source: str, as_of: pd.Timestamp) -> str:
     base = "https://www.eia.gov/electricity/data"
+    if source == "860" and as_of.year == LATEST_YEARLY:
+        return f"{base}/eia860/xls/eia860{as_of.year}.zip"
     if source == "860":
         return f"{base}/eia860/archive/xls/eia860{as_of.year}.zip"
     return f"{base}/eia860m/archive/xls/{MONTHS[as_of.month]}_generator{as_of.year}.xlsx"
