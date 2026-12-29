@@ -73,4 +73,8 @@ Written 2026-12-29, before any change made in answer to the first check.
 - **Still sealed for precision.** The other 52 held-back agencies, led by Defense, General Services, FDIC, Federal Trade Commission and the Agency for International Development. The builder has read none of their findings. 300 passages (or all, if fewer), two reviewers, same rubric. **Target: 95%.**
 - **Still sealed for the catch rate.** Removals after 2021-01-04 at every agency except the seven opened ones. No later removal at any of these has been read by the builder. For the agencies used in practice this tests later years only; the 52 test both. The two groups are reported apart. **Target: more than half of the removals visible in the text.**
 
+**Frozen on 2026-12-29 at commit `20d807e`**, before any of this check's passages or removals was drawn or read. Last practice figures on passages from visible and opened agencies that had not been read before: 223 of 240, then 230 of 240 dated passages (95.8%), and 58 of 60 references. Practice catch rate: 28 of 42 visible removals at the opened agencies and 18 of 35 for 2017 to 2021. Both catch figures flatter the list, because it was improved on those same removals.
+
+Passages drawn for the first check are left out of the new draw.
+
 The first result stays on record whatever the second one shows.
