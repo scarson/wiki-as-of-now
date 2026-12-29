@@ -12,9 +12,11 @@ reviewed by Sam.
 - **Everything is on [pull request 66](https://github.com/scarson/wiki-as-of-now/pull/66)**, branch
   `claude/dreamy-pascal-uz5y6s`, base `dev`. It is a draft and **not merged**. `dev` is merged in up to 373d69d.
 - **Classification: Review**, because it touches source fetching, rate limits and spending caps, and upgrades Next.js.
-- **Merging deploys dev and applies two migrations** there: `0011_page_and_day_indexes.sql` (two indexes) and
-  `0012_research_failures.sql` (one new table). Neither changes existing rows. Releasing to `main` does the same in production.
-- **Tests:** 1,242 node and 91 worker tests pass, with type check, lint and production build.
+- **Merging deploys dev and applies three migrations** there: `0011_page_and_day_indexes.sql` (two indexes),
+  `0012_research_failures.sql` (one new table) and `0013_purge_empty_research_packs.sql`. **0013 deletes data:** every research
+  pack without evidence, and its quota ledger row. Releasing to `main` does the same in production. D1 can be restored to any
+  minute of the last 30 days on the paid plan (`wrangler d1 time-travel restore`), which also undoes everything written since.
+- **Tests:** 1,252 node and 92 worker tests pass, with type check, lint and production build.
 - Nothing is running, and no agent holds unfinished work.
 - A security review was given to Sam directly. It has open items and is kept out of this public repository. Ask Sam for it
   before working on authentication, abuse limits or deployment settings, and keep details out of commits and pull requests.
@@ -23,7 +25,7 @@ reviewed by Sam.
 
 | Work | Record |
 |---|---|
-| Bug hunt by four reviewers: 38 problems, 37 fixed | [Consolidated report](../bug-hunts/2026-12-22-full-codebase-consolidated.md) |
+| Bug hunt by four reviewers: 38 problems, all fixed (one in part) | [Consolidated report](../bug-hunts/2026-12-22-full-codebase-consolidated.md) |
 | Page and accessibility review at desktop and phone width | [UI review](../bug-hunts/2026-12-22-ui-review.md) |
 | Detector: fewer false flags, new phrases, version 1.1.0 | [Error analysis](../design/2026-12-22-detector-error-analysis.md) |
 | Database: two indexes, cost of each request | [Database report](../performance/2026-12-22-database-and-request-cost.md) |
@@ -37,19 +39,16 @@ reviewed by Sam.
 
 ## Decisions waiting for Sam
 
-### Policy (most urgent)
+### Decided on 2026-12-29
 
-1. **The compliance contract is out of date.** Wikipedia's rule on AI-written articles became a policy on 2026-12-05, the
-   core sentence we quote is gone, and an AI agent policy dated 2026-12-20 also covers coding agents. The product still
-   complies. The re-verification report has 13 ready-to-apply amendments. Agents may not apply them without Sam's
-   sign-off. The About page also still says "guideline".
-2. **`CLAUDE.md` and `AGENTS.md` say a fetch tool invented the 44–2 vote tally. The tally is real.** The example should be
-   corrected with the contract.
+1. **The 13 policy amendments are approved and applied** (contract v1.1, the About page, and the tally example in `CLAUDE.md` and
+   `AGENTS.md`). The live wording was re-checked on 2026-12-28 first and had not changed.
+2. **Stored results without evidence are deleted** by migration 0013. The old code did not record why a result was empty, so
+   genuine ones go too and are researched again within the daily caps.
+3. **Non-English Wikipedia URLs are refused** with a message, for now.
 
 ### Before or soon after merging
 
-3. **Stored empty results.** Some "no evidence" packs were written when nothing had been read. Purge them, or change the
-   gate version, or accept them. Purging deletes stored rows, so it needs explicit approval.
 4. **Re-look-up listed articles before seeding again.** Rows from detector 1.0.0 stay until an article is captured again. Claims
    whose target year changes lose the link to their earlier pack.
 5. **Limits I chose:** runs without a result have a daily budget equal to the pack caps, per user and in total; a claim is not
@@ -60,14 +59,13 @@ reviewed by Sam.
 
 ### Product
 
-7. **Non-English Wikipedia URLs** open the English article with the same title. Recommended: refuse with a clear message.
-8. **Home page wording** tells signed-in users to request research, but only the easy-win list has that control.
-9. **"Provider unavailable"** is shown for claims that nobody has researched.
-10. **`POST /api/feedback`** has no control in the interface.
-11. **Two malformed model replies in a row** store a permanent empty result.
-12. **Detector questions,** including two gold labels: section 7 of the error analysis.
-13. **The two design proposals** each end with a "Decisions for Sam" section.
-14. **User-Agent contact:** does Sam control `wikiasofnow.com`? Requests for source pages name it as the contact address.
+7. **Home page wording** tells signed-in users to request research, but only the easy-win list has that control.
+8. **"Provider unavailable"** is shown for claims that nobody has researched.
+9. **`POST /api/feedback`** has no control in the interface.
+10. **Two malformed model replies in a row** store a permanent empty result.
+11. **Detector questions,** including two gold labels: section 7 of the error analysis.
+12. **The two design proposals** each end with a "Decisions for Sam" section.
+13. **User-Agent contact:** does Sam control `wikiasofnow.com`? Requests for source pages name it as the contact address.
 
 ### Carried over
 
@@ -103,8 +101,8 @@ reviewed by Sam.
 1. Sam reviews and merges pull request 66, or asks for it to be split.
 2. After the dev deploy: confirm migrations 0011 and 0012 applied, look up one article, request research on one claim, and
    check that a pack or a `research_failures` row appears.
-3. Apply the policy amendments Sam accepts, then the tally correction.
-4. Re-look-up listed articles, then settle the stored empty results (decision 3).
+3. After each deploy, check the `research.empty_packs_purged` audit row for the number of packs removed.
+4. Re-look-up listed articles before seeding resumes (decision 4).
 5. Run the 41-quote labelling test in the categorical label design. It decides whether that design is worth building.
 6. Retrieval changes in the order the design gives.
 7. Smaller cleanups with no decision needed: check the quota once per batch, and merge the easy-win list's two queries.
@@ -124,7 +122,7 @@ reviewed by Sam.
 > WikiAsOfNow (Cloudflare Workers, Next.js 16, D1). Read `docs/plans/session-handoff-2026-12-28.md` first, then
 > `docs/policy/wikipedia-genai-compliance.md` before touching detection, research, AI, audit-log or citation code. Check whether
 > pull request 66 has merged. If it has, do step 2 under "Next steps". If not, check that it has no conflict with `dev` and that CI is
-> green, and ask Sam about the open decisions. Do not apply policy amendments or purge packs without Sam's approval. Security
+> green, and ask Sam about the open decisions. Security
 > review details stay out of this public repository.
 
 ## Review of this handoff

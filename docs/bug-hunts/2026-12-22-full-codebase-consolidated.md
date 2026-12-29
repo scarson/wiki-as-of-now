@@ -10,8 +10,7 @@
 [differential](2026-12-22-full-codebase-differential.md) (DIFF, 19),
 [multipass](2026-12-22-full-codebase-multipass.md) (MP, 27). A [UI review](2026-12-22-ui-review.md) ran beside them.
 
-The 90 findings describe 38 separate problems. 37 are fixed, one of them in part, and one needs a product
-decision. None was a false positive. Commit ids are on the branch of pull request 66.
+The 90 findings describe 38 separate problems. All are fixed, one of them in part. None was a false positive. Commit ids are on the branch of pull request 66.
 
 A separate security review was given to the owner directly and is not in this repository. Where a finding here has a
 part that is still open for that reason, this file says so without details.
@@ -82,14 +81,12 @@ part that is still open for that reason, this file says so without details.
 
 ## Needs a decision
 
-**A non-English Wikipedia URL looks up the English article of the same title** (H17, DIFF-11, MP-21).
-`src/app/queue/parse-wiki-target.ts` accepts any language and an existing test pins that. Options: refuse other
-languages with a clear message (recommended, because the captured article can be a different subject), or support them.
+Two questions have been decided. A non-English Wikipedia URL (H17, DIFF-11, MP-21) used to look up the English article of
+the same title and is now refused with a clear message. Results stored without evidence before these fixes are removed by
+migration 0013, because they cannot be told apart from genuine ones.
 
-Design concerns raised by the hunters that also need the owner:
+Design concerns raised by the hunters that still need the owner:
 
-- **Existing empty packs.** Results stored before these fixes may say "no evidence" when nothing was read. They are
-  write-once, so only a deliberate purge or a gate-version change makes those claims researchable again.
 - **Two malformed model replies in a row** still store a permanent empty pack.
 - **A claim nobody has researched** says "provider unavailable", which reads as an outage.
 - **Queue message validation** does not check the claim fields. All current senders fill them.
