@@ -46,7 +46,7 @@ export function endedMatcher(table: Ended[]): (text: string, asOf: string) => En
 				const hit = name.exec(s.text);
 				if (!hit || out.some((o) => o.name === row.name)) continue;
 				// One of several named bodies: the sentence still works through the others.
-				if (row.type === "agency" && (/\b(?:or|and)\s+(?:(?:by|from|to|with)\s+)?(?:the\s+)?(?:[A-Z][a-z]+,?\s+(?:of\s+)?(?:the\s+)?){0,2}$/.test(s.text.slice(0, hit.index)) || /^,\s+(?:or|and)\s+(?:the\s+)?[A-Z]/.test(s.text.slice(hit.index + hit[0].length)))) continue;
+				if (/\b(?:or|and)\s+(?:(?:by|from|to|with)\s+)?(?:the\s+)?(?:[A-Z][a-z]+,?\s+(?:of\s+)?(?:the\s+)?){0,2}$/.test(s.text.slice(0, hit.index)) || /^,\s+(?:or|and)\s+(?:the\s+)?[A-Z]/.test(s.text.slice(hit.index + hit[0].length)) || (row.type === "program" && /^\s+(?:or|and)\s+(?:the\s+)?[A-Z]/.test(s.text.slice(hit.index + hit[0].length)))) continue;
 				if (row.type === "agency" ? !acts.test(s.text) && !receives.test(s.text) : !MODAL.test(s.text)) continue;
 				out.push({ name: row.name, date: row.ended, trigger: hit[0], sentence: s.text, offset: s.offset, what: row.what, proofTitle: row.proofTitle, proofUrl: row.proofUrl });
 			}

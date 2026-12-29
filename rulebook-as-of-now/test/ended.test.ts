@@ -39,6 +39,8 @@ describe("mentions that do not rely on it", () => {
 		"The payment may not exceed the AFDC payment standard in effect as of July 16, 1996.",
 		"The Interstate Commerce Commission was abolished and its functions must be read as those of the Board.",
 		"The program shall follow the BICC manual.",
+		"A good of an AFDC or TANF country may be marked by means of a tag.",
+		"A family that receives TANF or AFDC must report income.",
 		"The authority may be exercised by the Deputy Attorney General or by the Director, Office of Thrift Supervision, but may not be further delegated.",
 		"Accounts must be insured by the Federal Deposit Insurance Corporation, Office of Thrift Supervision, or the National Credit Union Administration.",
 		"The question shall be determined without regard to rules under the accounts prescribed by the Interstate Commerce Commission.",

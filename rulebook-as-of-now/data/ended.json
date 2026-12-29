@@ -311,5 +311,216 @@
 		"proofTitle": "Federal Register rule 2014-27284",
 		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2014-12-04/html/2014-27284.htm",
 		"quote": "The Department of the Treasury consolidated FMS and BPD into a new entity, the Bureau of the Fiscal Service. This consolidation was effective on October 7, 2012."
+	},
+	{
+		"type": "program",
+		"name": "semiautomatic assault weapon",
+		"aliases": [
+			"semiautomatic assault weapons"
+		],
+		"ended": "2004-09-13",
+		"what": "The federal ban on semiautomatic assault weapons expired on September 13, 2004.",
+		"proofTitle": "ATF final rule, Removal of Expired Regulations Concerning Commerce in Firearms and Ammunition (FR Doc. 2019-06264)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2019-04-01/html/2019-06264.htm",
+		"quote": "The Act expired on September 13, 2004"
+	},
+	{
+		"type": "program",
+		"name": "large capacity ammunition feeding device",
+		"aliases": [
+			"large capacity ammunition feeding devices",
+			"large capacity feeding devices"
+		],
+		"ended": "2004-09-13",
+		"what": "The federal ban on large capacity ammunition feeding devices expired on September 13, 2004.",
+		"proofTitle": "ATF final rule, Removal of Expired Regulations Concerning Commerce in Firearms and Ammunition (FR Doc. 2019-06264)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2019-04-01/html/2019-06264.htm",
+		"quote": "as well as large capacity feeding devices. The Act expired on September 13, 2004"
+	},
+	{
+		"type": "program",
+		"name": "Term Asset-Backed Securities Loan Facility",
+		"aliases": [
+			"TALF"
+		],
+		"ended": "2020-12-31",
+		"what": "The Term Asset-Backed Securities Loan Facility stopped making loans when it expired on December 31, 2020.",
+		"proofTitle": "Senate Banking hearing 116-shrg-43349, The Quarterly CARES Act Report to Congress",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/CHRG-116shrg43349/html/CHRG-116shrg43349.htm",
+		"quote": "(TALF) were supported using funds allocated to the U.S. Department of the Treasury (Treasury) in section 4003 of the Coronavirus Aid, Relief, and Economic Security Act (CARES Act). These facilities expired on December 31, 2020",
+		"stillAlive": "Loans already made could remain outstanding until repaid."
+	},
+	{
+		"type": "program",
+		"name": "Job Opportunities and Basic Skills Training program",
+		"aliases": [
+			"Job Opportunities and Basic Skills Training Program",
+			"JOBS program"
+		],
+		"ended": "1997-07-01",
+		"what": "The Job Opportunities and Basic Skills Training program (title IV-F) was repealed effective no later than July 1, 1997.",
+		"proofTitle": "Public Law 104-193, sections 103, 108(e) and 116(a)(1)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/PLAW-104publ193/html/PLAW-104publ193.htm",
+		"quote": "this title and the amendments made by this title shall take effect on July 1, 1997."
+	},
+	{
+		"type": "program",
+		"name": "Job Training Partnership Act",
+		"aliases": [
+			"JTPA"
+		],
+		"ended": "2000-07-01",
+		"what": "The Job Training Partnership Act was repealed effective July 1, 2000.",
+		"proofTitle": "Public Law 105-220, section 199(c)(2)(B)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/PLAW-105publ220/html/PLAW-105publ220.htm",
+		"quote": "Job training partnership act.--The repeal made by subsection (b)(2) shall take effect on July 1, 2000."
+	},
+	{
+		"type": "program",
+		"name": "Comprehensive Employment and Training Act",
+		"aliases": [
+			"CETA"
+		],
+		"ended": "1982-10-13",
+		"what": "The Comprehensive Employment and Training Act was repealed on October 13, 1982.",
+		"proofTitle": "Public Law 97-300, section 184(a)(1), 96 Stat. 1357 (approved October 13, 1982)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/STATUTE-96/pdf/STATUTE-96-Pg1322.pdf",
+		"quote": "SEC. 184. (a) Effective on the date of enactment of this Act— (1) the Comprehensive Employment and Training Act is",
+		"stillAlive": "Participants enrolled on September 30, 1983 could stay in programs under the Job Training Partnership Act, itself since repealed."
+	},
+	{
+		"type": "program",
+		"name": "Workforce Investment Act of 1998",
+		"aliases": [
+			"Workforce Investment Act"
+		],
+		"ended": "2015-07-01",
+		"what": "The Workforce Investment Act of 1998 was repealed and replaced by the Workforce Innovation and Opportunity Act on July 1, 2015.",
+		"proofTitle": "Department of Labor final rule, Workforce Innovation and Opportunity Act (FR Doc. 2016-15975)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2016-08-19/html/2016-15975.htm",
+		"quote": "Most provisions in WIOA took effect on July 1, 2015, the first full program year after enactment",
+		"stillAlive": "Some WIA rules, such as performance reporting for the first program year, carried over until mid-2016."
+	},
+	{
+		"type": "program",
+		"name": "North American Free Trade Agreement",
+		"aliases": [
+			"NAFTA"
+		],
+		"ended": "2020-07-01",
+		"what": "The North American Free Trade Agreement was replaced by the United States-Mexico-Canada Agreement on July 1, 2020.",
+		"proofTitle": "CBP interim final rule on the USMCA (FR Doc. 2021-14264)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2021-07-06/html/2021-14264.htm",
+		"quote": "NAFTA is not applicable to goods entered for consumption, or withdrawn from warehouse for consumption, on or after July 1, 2020",
+		"stillAlive": "NAFTA rules still govern claims and verifications for goods entered before July 1, 2020."
+	},
+	{
+		"type": "program",
+		"name": "Consumer Assistance to Recycle and Save",
+		"aliases": [
+			"Car Allowance Rebate System"
+		],
+		"ended": "2009-08-25",
+		"what": "The Cash for Clunkers program stopped accepting new submissions on August 25, 2009.",
+		"proofTitle": "NHTSA rule, Consumer Assistance To Recycle and Save Program (FR Doc. E9-28428)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2009-11-27/html/E9-28428.htm",
+		"quote": "On August 25, 2009, approximately one month after the CARS program began, the agency stopped accepting new submissions"
+	},
+	{
+		"type": "program",
+		"name": "peanut quotas",
+		"aliases": [
+			"peanut quota"
+		],
+		"ended": "2002-05-13",
+		"what": "The federal peanut marketing quota program was repealed on May 13, 2002.",
+		"proofTitle": "Public Law 107-171, section 1309(a)(1) (approved May 13, 2002)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/PLAW-107publ171/html/PLAW-107publ171.htm",
+		"quote": "relating to peanuts, is repealed.",
+		"stillAlive": "The repealed rules continued to apply to the 2001 crop."
+	},
+	{
+		"type": "program",
+		"name": "Physician Quality Reporting System",
+		"aliases": [
+			"PQRS"
+		],
+		"ended": "2018-12-31",
+		"what": "The Physician Quality Reporting System and its payment adjustment ended at the end of 2018.",
+		"proofTitle": "CMS proposed rule, Merit-Based Incentive Payment System (FR Doc. 2016-10032)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2016-05-09/html/2016-10032.htm",
+		"quote": "The PQRS, MU, and VM payment adjustments will sunset at the end of 2018.",
+		"stillAlive": "Its quality measures were folded into the Merit-based Incentive Payment System."
+	},
+	{
+		"type": "program",
+		"name": "value-based payment modifier",
+		"aliases": [],
+		"ended": "2018-12-31",
+		"what": "The Medicare value-based payment modifier ended at the end of 2018.",
+		"proofTitle": "CMS proposed rule, Merit-Based Incentive Payment System (FR Doc. 2016-10032)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2016-05-09/html/2016-10032.htm",
+		"quote": "The PQRS, MU, and VM payment adjustments will sunset at the end of 2018.",
+		"stillAlive": "Parts of it continue inside the Merit-based Incentive Payment System."
+	},
+	{
+		"type": "program",
+		"name": "Medicaid Promoting Interoperability Program",
+		"aliases": [
+			"Medicaid EHR Incentive Program"
+		],
+		"ended": "2021-12-31",
+		"what": "The Medicaid Promoting Interoperability (EHR incentive) Program ended with calendar year 2021.",
+		"proofTitle": "CMS final rule, FY 2021 hospital inpatient payment (FR Doc. 2020-19637)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2020-09-18/html/2020-19637.htm",
+		"quote": "the program will end with CY 2021 in accordance with section 1903(t)(5)(D) of the Act",
+		"stillAlive": "Audits and recoupment of past payments can continue."
+	},
+	{
+		"type": "program",
+		"name": "LIFE Legalization",
+		"aliases": [],
+		"ended": "2003-06-04",
+		"what": "The application period for LIFE Act Legalization ended on June 4, 2003.",
+		"proofTitle": "INS final rule on LIFE Act Legalization (FR Doc. 02-13918)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2002-06-04/html/02-13918.htm",
+		"quote": "the application period commenced with the publication of the interim rule, June 1, 2001, and will end on June 4, 2003.",
+		"stillAlive": "Status already granted and any remaining appeals continue."
+	},
+	{
+		"type": "program",
+		"name": "Aviation Security Infrastructure Fee",
+		"aliases": [
+			"ASIF"
+		],
+		"ended": "2014-10-01",
+		"what": "TSA's authority to collect the Aviation Security Infrastructure Fee from air carriers was repealed effective October 1, 2014.",
+		"proofTitle": "TSA final rule, Cessation of the Aviation Security Infrastructure Fee (FR Doc. 2014-22617)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2014-09-23/html/2014-22617.htm",
+		"quote": "repealed TSA's authority to impose the fee on carriers, effective October 1, 2014.",
+		"stillAlive": "Fees owed for earlier periods remain subject to collection and audit."
+	},
+	{
+		"type": "program",
+		"name": "Irish Peace Process Cultural and Training Program",
+		"aliases": [
+			"Irish Peace Process Cultural Exchange and Training Program"
+		],
+		"ended": "2008-09-30",
+		"what": "The Irish Peace Process visa program (Q-2) expired on September 30, 2008.",
+		"proofTitle": "DHS final rule removing the program regulations (FR Doc. 2026-26100)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2026-12-22/html/2026-26100.htm",
+		"quote": "expired on September 30, 2008."
+	},
+	{
+		"type": "program",
+		"name": "SDB certification",
+		"aliases": [],
+		"ended": "2008-09-30",
+		"what": "SBA stopped performing Small Disadvantaged Business certifications as of September 30, 2008.",
+		"proofTitle": "SBA interim final rule, Small Disadvantaged Business Program (FR Doc. E8-23472)",
+		"proofUrl": "https://www.govinfo.gov/content/pkg/FR-2008-10-03/html/E8-23472.htm",
+		"quote": "SBA must cease performing SDB certifications as of September 30, 2008.",
+		"stillAlive": "Small disadvantaged business status itself continues through self-representation and the 8(a) program."
 	}
 ]

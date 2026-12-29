@@ -13,3 +13,4 @@ You are an independent reviewer. You did not build the list and have no stake in
 6. Do not open the detector's code, other batches or other reviewers' answers.
 7. Write one JSON line per item to the answer file: `{"n": 1, "verdict": "expired", "why": "one short sentence"}`. The verdict is `expired`, `not_expired` or `unsure`. Check there is exactly one line for every `n`.
 8. Reply with the three counts only.
+9. Keep any scratch files of yours in a new private folder, never beside the batch files.
