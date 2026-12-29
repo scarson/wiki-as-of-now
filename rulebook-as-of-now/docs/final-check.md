@@ -140,3 +140,5 @@ The third check's misses included plain sentences the detector should have read,
 
 - Same two questions to reviewers, same rubric, run once. **Target: more than half of the removals visible in the text.** We again expect a miss, for the reasons given under the third check.
 - No unread passages are left at the sealed agencies, so precision is not tested again. Newly added listings are reviewed as practice only.
+
+**Frozen on 2026-12-29 at commit `f46dd1b`**, before any rule or removal in this check was read.
