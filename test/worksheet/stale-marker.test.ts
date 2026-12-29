@@ -5,6 +5,15 @@ import { splitSentenceAroundMarker } from "../../src/worksheet/stale-marker";
 import { MARKER_STRENGTH, findExpectationMarkers } from "../../src/detector/markers";
 
 describe("splitSentenceAroundMarker", () => {
+  it("underlines the repeated marker for the selected year, skipping the cancelled plan", () => {
+    const prefix = "A branch was planned for 2019 but was cancelled; the line is ";
+    const sentence = prefix + "planned for 2022.";
+    expect(splitSentenceAroundMarker(sentence, "planned for", 2022)).toEqual({
+      before: prefix, staleSpan: "planned for", after: " 2022.",
+    });
+    expect(splitSentenceAroundMarker(sentence, "planned for", 2019).before).toBe("A branch was ");
+  });
+
   it("splits a sentence into before / staleSpan / after around the first marker occurrence", () => {
     const r = splitSentenceAroundMarker("The program is expected to deliver in 2020.", "expected to");
     expect(r).toEqual({

@@ -89,7 +89,10 @@ export default function Home() {
           }`}
         >
           {authStatus === "authenticated" ? (
-            <>You&apos;re signed in — select a claim and request research on it.</>
+            <>
+              Request research by selecting claims in the{" "}
+              <Link href="/queue" className="text-iron-gall underline underline-offset-2">easy-win lane</Link>.
+            </>
           ) : (
             <>
               Browsing as a guest — detected claims are open to read.{" "}
@@ -176,7 +179,7 @@ export default function Home() {
                     href={`/worksheet/${c.id}`}
                     className="block text-sm leading-relaxed text-iron-gall underline-offset-2 hover:underline"
                   >
-                    <StaleSentence sentenceText={c.sentenceText} marker={c.marker} />
+                    <StaleSentence sentenceText={c.sentenceText} marker={c.marker} year={c.year} />
                   </Link>
                   <p className="mt-2 text-sm text-dust-gray">{c.explanation}</p>
                   <div className="mt-3 flex flex-wrap gap-2 font-mono text-xs">

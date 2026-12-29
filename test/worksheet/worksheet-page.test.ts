@@ -89,7 +89,7 @@ describe("worksheet page research-record link", () => {
 
   it("has no link when the claim was never researched", async () => {
     const html = await renderWorksheet(candidateId);
-    expectBanner(html, "provider_unavailable");
+    expectBanner(html, "no_research_result");
     expect(html).not.toContain("/transparency");
     expectNoEvidenceUi(html);
   });

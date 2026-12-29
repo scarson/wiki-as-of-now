@@ -66,7 +66,7 @@ export default async function WorksheetPage({ params }: { params: Promise<{ cand
       )}
 
       <blockquote className="mt-4 text-[0.95rem] leading-relaxed">
-        <StaleSentence sentenceText={view.claim.sentenceText} marker={view.claim.marker} />
+        <StaleSentence sentenceText={view.claim.sentenceText} marker={view.claim.marker} year={view.claim.year} />
       </blockquote>
       <p className="mt-2 text-sm text-dust-gray">{view.claim.explanation}</p>
 

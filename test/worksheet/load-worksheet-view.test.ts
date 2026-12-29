@@ -64,11 +64,11 @@ describe("loadWorksheetView", () => {
     expect(view.cards).toEqual([]); // a drifted pack is NOT surfaced as current (Phase 2 returns revision_drift)
   });
 
-  it("returns provider_unavailable honesty when no pack was ever committed (same revision)", async () => {
+  it("reports a missing result when no pack was ever committed (same revision)", async () => {
     const candidateId = await seedArticleAndCandidate(db);
     const view = await loadWorksheetView(db, candidateId);
     if (view === null) throw new Error("expected a view");
-    expect(view.honesty.kind).toBe("provider_unavailable");
+    expect(view.honesty.kind).toBe("no_research_result");
     expect(view.cards).toEqual([]);
   });
 

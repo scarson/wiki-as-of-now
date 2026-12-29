@@ -334,7 +334,7 @@ export default function QueuePage() {
                                 className="block text-sm leading-relaxed text-iron-gall underline-offset-2 hover:underline"
                                 onClick={(e) => e.stopPropagation()}
                               >
-                                <StaleSentence sentenceText={c.sentenceText} marker={c.marker} />
+                                <StaleSentence sentenceText={c.sentenceText} marker={c.marker} year={c.year} />
                               </Link>
                               <span className="mt-2 block text-sm text-dust-gray">{c.explanation}</span>
                               <span className="mt-3 flex flex-wrap gap-2 font-mono text-xs">

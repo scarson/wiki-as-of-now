@@ -9,10 +9,15 @@ const ALL_KINDS: WorksheetHonestyKind[] = [
   "possible_update_weak_support",
   "likely_stale_no_strong_source",
   "provider_unavailable",
+  "no_research_result",
   "article_changed_since_detection",
 ];
 
 describe("honestyBannerText", () => {
+  it("does not imply a provider outage when a result is absent", () => {
+    expect(honestyBannerText("no_research_result")).toBe("no research result yet");
+  });
+
   it("returns the four spec degradation strings verbatim", () => {
     expect(honestyBannerText("likely_stale_no_strong_source")).toBe("likely stale, no strong current source");
     expect(honestyBannerText("possible_update_weak_support")).toBe("possible update, weak support");
