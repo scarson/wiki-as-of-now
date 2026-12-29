@@ -379,6 +379,43 @@ describe("selectResearchSeeds — claims whose research failed", () => {
     expect(await select(exec, 5)).toEqual([3, 4, 2, 1, 0].map(sentence));
   });
 
+  it("counts failures across NFC and NFD spellings of the same claim, even when only one spelling remains", async () => {
+    const exec = freshTestExecutor();
+    await seedClaims(exec, 2);
+    await fail(exec, 0, 1);
+    const nfc = "Caf\u00e9";
+    const nfd = "Cafe\u0301";
+    const claimKey = await computeClaimKey(1, nfc, sentence(2), 2020);
+    await insertCandidate(exec, 1, nfd, sentence(2), 2020, 100);
+    const failSpelling = (sectionHeading: string) => recordResearchFailure(
+      exec, { claimKey, sourceRevisionId: 100, pageId: 1, sectionHeading, sentenceText: sentence(2), year: 2020 },
+      "u_alice", "2026-06-07",
+    );
+    await failSpelling(nfc);
+    await failSpelling(nfc);
+    expect(await select(exec, 1)).toEqual([sentence(1)]);
+    expect(await select(exec, 3)).toEqual([sentence(1), sentence(0), sentence(2)]);
+
+    await insertCandidate(exec, 1, nfc, sentence(2), 2020, 100);
+    for (let n = 2; n < MAX_FAILED_RUNS_PER_CLAIM; n++) await failSpelling(nfc);
+    expect(await select(exec, 3)).toEqual([sentence(1), sentence(0)]);
+    const later = await selectResearchSeeds(exec, { gateVersion: GATE_VERSION, limit: 3, now: "2026-06-14T00:00:00.000Z" });
+    expect(later.filter((row) => row.claimKey === claimKey)).toHaveLength(1);
+  });
+
+  it("reaches an untried claim beyond a window full of alternate spellings of failed claims", async () => {
+    const exec = freshTestExecutor();
+    await seedClaims(exec, 1);
+    for (let i = 1; i <= 4; i++) {
+      const claimKey = await computeClaimKey(1, "Caf\u00e9", sentence(i), 2020);
+      await recordResearchFailure(exec, {
+        claimKey, sourceRevisionId: 100, pageId: 1, sectionHeading: "Caf\u00e9", sentenceText: sentence(i), year: 2020,
+      }, "u_alice", "2026-06-07");
+      await insertCandidate(exec, 1, "Cafe\u0301", sentence(i), 2020, 100);
+    }
+    expect(await select(exec, 1)).toEqual([sentence(0)]);
+  });
+
   it("are no longer seeded after MAX_FAILED_RUNS_PER_CLAIM failures, until the article has a new revision", async () => {
     const exec = freshTestExecutor();
     await seedClaims(exec, 2);

@@ -15,9 +15,7 @@ import type { ResearchMessage } from "./research-jobs";
  * Absorbs the shrinkage from SQL DISTINCT non-dedup and the in-memory claimKey/packed-skip
  * filters so the final set can still reach the requested `limit` after both filter passes.
  *
- * A fixed multiplier suffices because the SQL already leaves out byte-identical packed claims; only
- * NFC/NFD twins of packed claims reach the in-memory filters, so the window does not fill up as packs
- * accumulate.
+ * If failed claims or NFC/NFD twins fill a window, selection continues in page order.
  */
 export const OVERSELECT_FACTOR = 3;
 
@@ -47,39 +45,27 @@ interface SeedRow {
   article_title: string;
 }
 
-/** Live-revision easy-win candidates without a pack. `extraJoin` and `where` narrow it further. */
-function seedQuery(extraJoin: string, where: string, orderFirst: string): string {
-  return (
+/** Live-revision easy-win candidates without a byte-identical pack. */
+const SEED_CLAIMS =
     "SELECT DISTINCT c.page_id, c.section_heading, c.sentence_text, c.year, c.source_revision_id, c.surrounding_text, a.title AS article_title " +
     "FROM stale_candidates c " +
     "JOIN articles a ON a.page_id = c.page_id AND c.source_revision_id = a.revision_id " +
     "JOIN eligibility_verdicts v ON v.page_id = a.page_id AND v.revision_id = a.revision_id " +
       "AND v.gate_version = ? AND v.eligibility = 'easy_win' " +
-    `LEFT JOIN research_packs p ON ${sameClaim("p")} ` +
-    extraJoin +
-    `WHERE p.claim_key IS NULL AND ${where} ` +
-    `ORDER BY ${orderFirst}c.page_id, c.section_heading, c.year, c.sentence_text ` +
-    "LIMIT ?"
-  );
+    "LEFT JOIN research_packs p ON p.page_id = c.page_id AND p.source_revision_id = c.source_revision_id " +
+      "AND p.section_heading = c.section_heading AND p.sentence_text = c.sentence_text AND p.year = c.year " +
+    "WHERE p.claim_key IS NULL " +
+    "ORDER BY c.page_id, c.section_heading, c.year, c.sentence_text, c.surrounding_text " +
+    "LIMIT ? OFFSET ?";
+
+/** The daily budget bounds this window. Only the canonical key and revision identify a claim across spellings. */
+async function recentFailureCounts(db: SqlExecutor, windowStart: string): Promise<Map<string, number>> {
+  const rows = await db.prepare(
+    "SELECT claim_key, source_revision_id, COUNT(*) AS failed_runs FROM research_failures " +
+      "WHERE utc_day >= ? GROUP BY claim_key, source_revision_id",
+  ).bind(windowStart).all<{ claim_key: string; source_revision_id: number; failed_runs: number }>();
+  return new Map(rows.map((row) => [`${row.claim_key}:${row.source_revision_id}`, row.failed_runs]));
 }
-
-/** Join condition on the raw claim fields, for a table that stores them next to its claim_key. */
-function sameClaim(alias: string): string {
-  return (
-    `${alias}.page_id = c.page_id AND ${alias}.source_revision_id = c.source_revision_id ` +
-    `AND ${alias}.section_heading = c.section_heading AND ${alias}.sentence_text = c.sentence_text AND ${alias}.year = c.year`
-  );
-}
-
-const UNTRIED_CLAIMS = seedQuery(`LEFT JOIN research_failures f ON ${sameClaim("f")} `, "f.claim_key IS NULL", "");
-
-const FAILED_CLAIMS = seedQuery(
-  "JOIN (SELECT page_id, source_revision_id, section_heading, sentence_text, year, SUM(utc_day >= ?) AS failed_runs " +
-    "FROM research_failures GROUP BY claim_key, source_revision_id) f " +
-    `ON ${sameClaim("f")} `,
-  `f.failed_runs < ${MAX_FAILED_RUNS_PER_CLAIM}`,
-  "f.failed_runs, ",
-);
 
 // ---------------------------------------------------------------------------
 // selectResearchSeeds
@@ -110,22 +96,21 @@ export async function selectResearchSeeds(
   opts: { gateVersion: string; limit: number; now: string },
 ): Promise<ResearchMessage[]> {
   const { gateVersion, limit, now } = opts;
+  if (limit <= 0) return [];
   const windowStart = utcDayKey(new Date(Date.parse(now) - (FAILURE_WINDOW_DAYS - 1) * 86_400_000).toISOString());
   const seen = new Set<string>();
-  const messages: ResearchMessage[] = [];
+  const byFailures = Array.from({ length: MAX_FAILED_RUNS_PER_CLAIM }, (): ResearchMessage[] => []);
+  const pageSize = limit * OVERSELECT_FACTOR;
+  const page = (offset: number) => db.prepare(SEED_CLAIMS).bind(gateVersion, pageSize, offset).all<SeedRow>();
+  let rows = await page(0);
+  if (rows.length === 0) return [];
+  const failures = await recentFailureCounts(db, windowStart);
 
-  const queries: [sql: string, params: unknown[]][] = [
-    [UNTRIED_CLAIMS, [gateVersion]],
-    [FAILED_CLAIMS, [gateVersion, windowStart]],
-  ];
-  for (const [sql, params] of queries) {
-    if (messages.length >= limit) break;
-    const rows = await db.prepare(sql).bind(...params, limit * OVERSELECT_FACTOR).all<SeedRow>();
-
+  for (let offset = pageSize; ; offset += pageSize) {
     for (const row of rows) {
-      if (messages.length >= limit) break;
-
       const claimKey = await computeClaimKey(row.page_id, row.section_heading, row.sentence_text, row.year);
+      const count = failures.get(`${claimKey}:${row.source_revision_id}`) ?? 0;
+      if (count >= MAX_FAILED_RUNS_PER_CLAIM || byFailures[count].length >= limit) continue;
 
       // Layer 1: packExists dedup — matches the consumer's has() identity exactly.
       if (await packExists(db, claimKey, row.source_revision_id)) continue;
@@ -134,7 +119,7 @@ export async function selectResearchSeeds(
       if (seen.has(claimKey)) continue;
       seen.add(claimKey);
 
-      messages.push({
+      byFailures[count].push({
         claimKey,
         pageId: row.page_id,
         sourceRevisionId: row.source_revision_id,
@@ -148,8 +133,11 @@ export async function selectResearchSeeds(
           ...(row.surrounding_text !== null ? { surroundingText: row.surrounding_text } : {}),
         },
       });
+      if (byFailures[0].length >= limit) return byFailures[0];
     }
+    if (rows.length < pageSize) break;
+    rows = await page(offset);
   }
 
-  return messages;
+  return byFailures.flat().slice(0, limit);
 }
