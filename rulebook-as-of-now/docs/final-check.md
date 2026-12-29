@@ -10,6 +10,10 @@ Written 2026-12-28, before the detector was frozen and before anyone building it
 - **Agencies.** 59 of 147 agencies, chosen by a hash of their name (`src/holdout.ts`), holding 42% of all sections. They include Environmental Protection, Agriculture, Transportation, Housing, Defense, Commerce and Education. The scan counts their findings but never shows them.
 - **Years.** Building used the copy of 2017-01-03 and removals up to 2021-01-04. The final check uses the copy of 2021-01-04 and removals after it.
 
+## What was frozen
+
+Frozen on 2026-12-29 at commit `58408c0`, before any sealed finding was drawn or read. The detector, the reference check, the ended-program table and the split are all as they stand in that commit. The last practice rounds on fresh passages from the visible agencies were 286 of 300 and 292 of 300; the practice catch rate was 20 of 42 removals whose words show they had run out.
+
 ## Question 1: is what we list truly expired?
 
 300 passages are drawn at random from everything publishable in the held-out agencies in the latest copy. Reviewers who have not seen the code judge each against [the rubric for "truly expired"](rubric.md). `unsure` counts as wrong. A second reviewer judges the same 300 independently; both figures and their agreement are reported. **Target: 95%.**
