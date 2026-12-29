@@ -55,7 +55,7 @@ const PATTERNS: { kind: DateKind; re: RegExp; group?: number; resolve: Resolve }
 	{ kind: "fiscal-year", re: new RegExp(`\\b${YEAR_LIST}\\s+fiscal\\s+years?\\b`, "gi"), resolve: fiscal },
 	{ kind: "season", re: new RegExp(`\\b${YEAR_LIST}\\s+(?:[a-z]+\\s+)?${SEASON}\\b`, "gi"), resolve: season },
 	{ kind: "season", re: new RegExp(`\\b${SEASON}\\s+${YEAR_LIST}\\b`, "gi"), resolve: season },
-	{ kind: "calendar-year", re: new RegExp(`\\bcalendar\\s+years?\\s+${YEAR_LIST}\\b`, "gi"), resolve: calendar },
+	{ kind: "calendar-year", re: new RegExp(`\\b(?:calendar\\s+years?|CYs?)\\s+${YEAR_LIST}\\b`, "gi"), resolve: calendar },
 	{ kind: "month", re: new RegExp(`\\b${MONTH},?\\s+(?:of\\s+)?${YEAR}\\b`, "gi"), resolve: (m) => {
 		const mo = monthNumber(m[1]);
 		return { start: iso(+m[2], mo, 1), end: iso(+m[2], mo, daysIn(+m[2], mo)) };

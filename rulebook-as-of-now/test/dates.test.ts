@@ -20,6 +20,7 @@ test.each([
 	["performance year 2020", [["2020", "year", "2020-12-31"]]],
 	["plan years 2014 and 2015", [["2014 and 2015", "year", "2016-12-31"]]],
 	["calendar year 2001", [["calendar year 2001", "calendar-year", "2001-12-31"]]],
+	["within CY 2022 and", [["CY 2022", "calendar-year", "2022-12-31"]]],
 	["through 2006", [["2006", "year", "2006-12-31"]]],
 ])("%s", (text, expected) => {
 	expect(ends(text)).toEqual(expected);

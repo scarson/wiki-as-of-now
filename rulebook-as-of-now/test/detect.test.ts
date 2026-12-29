@@ -272,6 +272,57 @@ test("days counted from a date run out only when they are over", () => {
 	expect(detectText(text, "2027-02-01")[0]).toMatchObject({ kind: "deadline", date: "2027-01-17", dateText: "November 18, 2026", why: "The passage sets a one-time deadline within 60 days of November 18, 2026. That time has passed." });
 });
 
+test.each([
+	["However, for awards and commitments in process prior to the December 23, 1989 effective date of these provisions, but not made before December 23, 1989, disclosure forms shall not be required at time of award or commitment but shall be filed within 30 days.", "window"],
+	["For awards and commitments in process prior to December 23, 1989, but not made before that date, certifications shall be required at award or commitment, covering activities occurring between December 23, 1989, and the date of award or commitment.", "window"],
+	["Notwithstanding any other provision of this part, a potential applicant for a license may until July 23, 2005 elect to use the licensing procedures of this part.", "window"],
+	["(m) Products purporting to be beverages that contain juices are exempted from the provisions of this section until May 8, 1994.", "window"],
+	["The following is required until April 7, 2026.", "window"],
+	["The provisions of this subpart apply to facility services furnished before January 1, 2008.", "self-expiry"],
+	["This section shall cease to be effective after the reporting period that ends March 31, 2021.", "self-expiry"],
+	["For the purposes of enforcement, actual notice will be used from December 9, 2020 until December 17, 2020.", "window"],
+	["Note: Prior to November 6, 2017, manufacturers must make any representations in accordance with this appendix.", "window"],
+	["During the period ending on January 18, 2013, an alien may, upon application, be classified as an investor.", "window"],
+	["Notwithstanding paragraph (f)(4) of this section, commencing July 1, 2018 and ending June 30, 2023, the maximum total dollar amount a carrier must impute is limited as follows:", "window"],
+	["This paragraph (b)(3) applies for calendar years 2014 through 2018.", "period"],
+	["In 2022, eligible hospitals are required to report on the measure in paragraph (e)(4)(iv) of this section, but no points are available for this measure.", "period"],
+	["If a hospital has not demonstrated it is a user in a prior year, the reporting period is any continuous 90-day period within CY 2019 and applies for the FY 2019 payment adjustment year.", "period"],
+	["(9) Eligible hospitals whose first payment year is FY 2019 may receive such payments for FYs 2019 through 2021.", "period"],
+	["A person in charge who is not a licensed engineer on August 15, 2013 must obtain that license from a U.S. State by August 15, 2014.", "deadline"],
+	["For fees due pursuant to paragraph (d)(4)(i) of this section, the public broadcasting entity shall pay the required royalty rate to GMR not later than January 31, 2023.", "deadline"],
+	["You must have your vessel response plan updated and submitted to the Coast Guard by February 22, 2011.", "deadline"],
+	["The Judges shall commence a proceeding to determine the initial assessment by publication no later than July 8, 2019, of a notice in the Federal Register.", "deadline"],
+	["Owner/operators are required to notify TSA of applicability within 30 days of June 22, 2020.", "deadline"],
+	["Associations that hold metal must dispose of such metal as soon as practicable, but not later than one year from April 1, 2018.", "deadline"],
+	["Until March 31, 2015, a qualified employee climbing poles need not use fall protection equipment, unless conditions could cause the employee to lose grip.", "window"],
+	["A completed claim must be filed within 90 days of January 1, 2010 (the effective date of these provisions), unless that day is a Federal holiday or Sunday in which case it will fall to the next business day.", "deadline"],
+])("time run out in another shape: %s", (text, kind) => {
+	expect(kinds(text).map((k) => k[0])).toEqual([kind]);
+});
+
+test.each([
+	"Until March 31, 2015, the permit is valid, unless extended by the Administrator.",
+	"In 2010, the agency was required to report on the measure.",
+	"In 2010, the standards are based on the census.",
+	"The operator must obtain a license before January 1, 2010 if the vessel is in service.",
+	"A company in business prior to December 23, 1989, but not registered before that date, must register each vessel.",
+	"The section applies to vessels for calendar years 2014 through 2018 and each later year.",
+	"Licensees must dispose of waste within one year of receipt after January 1, 2010.",
+])("still not listed: %s", (text) => {
+	expect(kinds(text)).toEqual([]);
+});
+
+test("a span of named years ends with its last year", () => {
+	expect(detectText("(ii) For CY 2010 through CY 2018, the update is the Consumer Price Index.", "2026-12-28")[0]).toMatchObject({ kind: "window", dateText: "CY 2018", date: "2018-12-31" });
+	expect(kinds("For CY 2009 and for subsequent calendar years, the conversion factor is reduced by 2.0 percentage points.")).toEqual([]);
+});
+
+test("a year counted from a date runs out a year later", () => {
+	const text = "Owners must dispose of such metal not later than one year from April 1, 2026.";
+	expect(detectText(text, "2026-12-28")).toEqual([]);
+	expect(detectText(text, "2027-05-01")[0]).toMatchObject({ kind: "deadline", date: "2027-04-01", why: "The passage sets a one-time deadline within one year of April 1, 2026. That time has passed." });
+});
+
 describe("forms agencies later removed as obsolete", () => {
 	test.each([
 		["(b) The provisions of this section do not apply on and after May 24, 2003.", "self-expiry"],
@@ -279,6 +330,7 @@ describe("forms agencies later removed as obsolete", () => {
 		["The provisions of this section cease to apply on March 1, 2010.", "self-expiry"],
 		["Notification requirements resulting from donors tested before February 20, 2008 will expire on August 24, 2015.", "self-expiry"],
 		["(1) Taxable years beginning before January 1, 1997. An S corporation adjusts basis as follows.", "window"],
+		["(a) Explosives transaction record for distribution of explosive materials prior to May 24, 2003. (1) A licensee shall not distribute explosive materials to any person, unless he records the transaction.", "window"],
 		["(2) Cost reporting periods beginning before October 1, 1997. The amount is the lesser of the two limits.", "window"],
 		["(a) Prior to January 1, 1988, the special (occupational) tax rates were as follows:", "window"],
 		["(a) Explosives transaction record for distribution of explosive materials prior to May 24, 2003. A licensee shall record each transaction.", "window"],
