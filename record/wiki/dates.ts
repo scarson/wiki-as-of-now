@@ -16,6 +16,9 @@ export interface FoundDate {
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
 const MONTH = "(January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept|Sep|Oct|Nov|Dec)\\.?";
 const YEAR = "((?:19|20)\\d\\d)";
+const GAP = "(?:,\\s*|\\s+)";
+/** "After 2015" bounds a date from below, so it says neither when something will happen nor when it did. */
+const ONLY_AFTER = /(?:\bafter|\bpost-?|\bnot before|\bno earlier than)\s*$/i;
 const ORDINAL: Record<string, number> = { first: 1, second: 2, third: 3, fourth: 4, "1st": 1, "2nd": 2, "3rd": 3, "4th": 4 };
 const SEASON: Record<string, number> = { spring: 5, summer: 8, autumn: 11, fall: 11, winter: 12 };
 const PART: Record<string, number> = { early: 4, beginning: 4, start: 4, mid: 8, middle: 8, late: 12, end: 12 };
@@ -30,8 +33,8 @@ type Rule = { re: RegExp; precision: Precision; read: (m: RegExpExecArray) => [n
 
 // Most specific first; a later rule never re-reads characters an earlier rule claimed.
 const RULES: Rule[] = [
-  { re: new RegExp(`\\b\\d{1,2}(?:st|nd|rd|th)? ${MONTH},? ${YEAR}\\b`, "gi"), precision: "day", read: m => [Number(m[2]), monthNumber(m[1])] },
-  { re: new RegExp(`\\b${MONTH} \\d{1,2}(?:st|nd|rd|th)?,? ${YEAR}\\b`, "gi"), precision: "day", read: m => [Number(m[2]), monthNumber(m[1])] },
+  { re: new RegExp(`\\b\\d{1,2}(?: ?(?:st|nd|rd|th))? ${MONTH}${GAP}${YEAR}\\b`, "gi"), precision: "day", read: m => [Number(m[2]), monthNumber(m[1])] },
+  { re: new RegExp(`\\b${MONTH} \\d{1,2}(?: ?(?:st|nd|rd|th))?${GAP}${YEAR}\\b`, "gi"), precision: "day", read: m => [Number(m[2]), monthNumber(m[1])] },
   { re: new RegExp(`\\b${YEAR}-(0[1-9]|1[0-2])-(?:0[1-9]|[12]\\d|3[01])\\b`, "g"), precision: "day", read: m => [Number(m[1]), Number(m[2])] },
   { re: new RegExp(`\\b${MONTH},?(?: of)? ${YEAR}\\b`, "gi"), precision: "month", read: m => [Number(m[2]), monthNumber(m[1])] },
   { re: new RegExp(`\\bQ([1-4])(?: of)?,? ${YEAR}\\b`, "gi"), precision: "quarter", read: m => [Number(m[2]), Number(m[1]) * 3] },
@@ -53,7 +56,7 @@ export function findDates(text: string): FoundDate[] {
       out.push({ month: iso(year, month), year, precision: rule.precision, text: m[0], start, end });
     }
   }
-  return out.sort((a, b) => a.start - b.start);
+  return out.filter(d => !ONLY_AFTER.test(text.slice(0, d.start))).sort((a, b) => a.start - b.start);
 }
 
 /** Whole months from a to b, both YYYY-MM. */

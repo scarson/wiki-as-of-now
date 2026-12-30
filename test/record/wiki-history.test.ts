@@ -14,6 +14,7 @@ describe("findDates", () => {
     ["on 5 May 2019", "2019-05", "day"], ["on May 5, 2019", "2019-05", "day"], ["in March 2020", "2020-03", "month"],
     ["in the third quarter of 2021", "2021-09", "quarter"], ["Q2 2022", "2022-06", "quarter"], ["by summer 2018", "2018-08", "season"],
     ["in mid-2017", "2017-08", "part"], ["by the end of 2016", "2016-12", "part"], ["by 2025", "2025-12", "year"],
+    ["on July 5,2009", "2009-07", "day"], ["on february 27 th 2008", "2008-02", "day"], ["before May 1,2010", "2010-05", "day"],
   ])("%s", (text, month, precision) => {
     expect(findDates(text)).toMatchObject([{ month, precision }]);
   });
@@ -102,6 +103,22 @@ describe("what it must refuse", () => {
   it("prefers the opening field over the completion field", () => {
     const both = box("completion_date = 21 September 2011\n| opening_date = 23 November 2011");
     expect(extractInfobox(rev(1, "2020-01-01", both))).toMatchObject([{ type: "opened", month: "2011-11" }]);
+  });
+  it("does not read a date something will happen after as a promise", () => {
+    expect(extractInfobox(rev(1, "2012-12-30", box("opened = After 2015")))).toEqual([]);
+    expect(extractInfobox(rev(1, "2010-12-30", box("opened = post-2011")))).toEqual([]);
+  });
+  it("does not take a return to service as the opening", () => {
+    const text = "'''Harbour Arena''' is a ship.\n\n== History ==\nOn 20 December 2015 Harbour Arena re-entered service after a dry dock.";
+    expect(buildProject("Harbour Arena", [rev(9, "2020-01-01", text)]).outcome).toBe("unfinished");
+  });
+  it("does not take a later event beside the project, told further down, as its opening", () => {
+    const text = "'''Harbour Highway''' is a road.\n\n== Services ==\nThere are few services alongside the highway, though a pair of roadhouses opened in 2017.\n\n== History ==\nIn January 2021 electrification of the line past Harbour Highway was completed.";
+    expect(buildProject("Harbour Highway", [rev(9, "2022-01-01", text)]).outcome).toBe("unfinished");
+  });
+  it("still reads the project's own opening further down", () => {
+    const text = "'''Harbour Highway''' is a road.\n\n== History ==\nHarbour Highway was opened on 20 September 2009.";
+    expect(buildProject("Harbour Highway", [rev(9, "2022-01-01", text)]).outcome_date).toBe("2009-09");
   });
   it("skips infobox fields holding several units' dates", () => {
     const wikitext = readFileSync("test/fixtures/vogtle_electric_generating_plant.wikitext", "utf8");

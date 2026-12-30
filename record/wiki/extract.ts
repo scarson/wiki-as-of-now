@@ -36,11 +36,11 @@ const FORWARD =
 const EVENT =
   /\b(?:open(?:s|ed|ing)?|complet(?:e|es|ed|ion)|finish(?:ed)?|operational|commission(?:ed|ing)?|inaugurat(?:e|ed|ion)|launch(?:ed)?|enter(?:s|ed|ing)?(?: into)?(?: revenue| commercial)? (?:service|operation)|(?:begin|start|commence)s? (?:operations?|operating|service|commercial operation)|in service|ready|first flight|maiden flight)\b/i;
 const OPENED =
-  /\b(?:(?:was|were) (?:officially |formally |finally )?(?:opened|completed|inaugurated|commissioned|launched)|(?:officially |formally |finally )?opened|entered (?:revenue |commercial )?(?:service|operation)|began (?:operations?|operating|commercial operation|service)|became operational)\b/i;
+  /(?<!-)\b(?:(?:was|were) (?:officially |formally |finally )?(?:opened|completed|inaugurated|commissioned|launched)|(?:officially |formally |finally )?opened|entered (?:revenue |commercial )?(?:service|operation)|began (?:operations?|operating|commercial operation|service)|became operational)\b/i;
 const CANCELLED =
   /\b(?:(?:was|were|has been|have been|is) (?:officially |formally |later |subsequently |eventually )?(?:cancell?ed|abandoned|scrapped|shelved|terminated)|(?:cancell?ed|abandoned|never[- ]built|never[- ]completed) (?:project|proposal|plan|proposed))\b/i;
 /** Words for being in use, which outrank completion when a sentence dates both. */
-const IN_USE = /\b(?:(?:was|were) (?:officially |formally |finally )?(?:opened|inaugurated)|(?:officially |formally |finally )?opened|entered (?:revenue |commercial )?(?:service|operation)|began (?:operations?|operating|commercial operation|service)|became operational)\b/i;
+const IN_USE = /(?<!-)\b(?:(?:was|were) (?:officially |formally |finally )?(?:opened|inaugurated)|(?:officially |formally |finally )?opened|entered (?:revenue |commercial )?(?:service|operation)|began (?:operations?|operating|commercial operation|service)|became operational)\b/i;
 /** A sentence about one part of a project is not a promise about the whole. */
 const PART_OF_PROJECT =
   /\b(?:phase|stage|extension|expansion|renovat\w*|refurbish\w*|redevelop\w*|second|third|section|segment|unit \d|units|replacement|rebuilt|reopen\w*|re-open\w*|demoli\w*|construction (?:is|was|will|would|to) (?:begin|start|commence)\w*|begin construction|start(?:ing)? construction|groundbreaking|undergo(?:es)? construction|contract)\b/i;
@@ -92,8 +92,18 @@ export function plainValue(value: string): string {
 
 const STOP = new Set(["the", "and", "for", "of", "in", "at", "station", "line", "project", "railway"]);
 
+function titleWords(title: string): string[] {
+  return title.replace(/\([^)]*\)/g, "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 2 && !STOP.has(w));
+}
+
+/** Body sections mention the project in passing, so there it must open the sentence to be what opened. */
+function startsWithSubject(sentence: string, title: string): boolean {
+  const first = titleWords(title)[0];
+  return SUBJECT_NOUN.test(sentence) || (first !== undefined && sentence.toLowerCase().slice(0, 40).includes(first));
+}
+
 function isAboutSubject(sentence: string, title: string, inLead: boolean, index: number): boolean {
-  const words = title.replace(/\([^)]*\)/g, "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 2 && !STOP.has(w));
+  const words = titleWords(title);
   const noun = SUBJECT_NOUN.exec(sentence);
   // "The Digital Port project" names something else unless its capitalised words are in the title.
   const names = noun ? (noun[0].slice(4).match(/\p{Lu}[\p{L}\p{N}]+/gu) ?? []) : [];
@@ -176,7 +186,7 @@ export function extractText(article: ParsedArticle, timestamp: string): Statemen
       }
       const done = IN_USE.exec(text) ?? OPENED.exec(text);
       const neighbour = done && /\b(?:which|that|whose|who)\s+(?:\w+\s+)?$/i.test(text.slice(0, done.index));
-      if (done && !forward && !neighbour && !isInsideSubject(text.slice(0, done.index), article.title)) {
+      if (done && !forward && !neighbour && (inLead || startsWithSubject(text, article.title)) && !isInsideSubject(text.slice(0, done.index), article.title)) {
         const d = governingDate(text, done.index);
         if (d && d.month <= now) out.push({ type: "opened", month: d.month, precision: d.precision, quote: text, where: "text", lead: inLead, via: "phrase" });
       }
